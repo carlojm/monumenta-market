@@ -87,7 +87,7 @@ const COMMENT_COLUMNS = `
 `;
 const getApprovedComments = db.prepare(`
   SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN accounts a ON a.id = c.account_id
-  WHERE c.shop_id = ? AND c.status = 'approved' ORDER BY c.created_at DESC, c.id DESC
+  WHERE c.shop_id = ? AND c.status = 'approved' AND c.deleted_at IS NULL ORDER BY c.created_at DESC, c.id DESC
 `);
 const getComment = db.prepare(`
   SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN accounts a ON a.id = c.account_id WHERE c.id = ?
@@ -122,7 +122,7 @@ function latestStatus(plotId) {
 const lastEditOf = db.prepare(`
   SELECT max(at) FROM (
     SELECT COALESCE(reviewed_at, created_at) AS at FROM revisions WHERE shop_id = @id AND status = 'approved'
-    UNION ALL SELECT created_at FROM comments WHERE shop_id = @id AND is_system = 1)
+    UNION ALL SELECT created_at FROM comments WHERE shop_id = @id AND is_system = 1 AND deleted_at IS NULL)
 `).pluck();
 
 function shopWithDetails(shop) {
@@ -147,7 +147,7 @@ app.get('/api/plots', (req, res) => {
        ORDER BY i.id DESC LIMIT 1) AS icon,
       (SELECT COUNT(*) FROM images i WHERE i.shop_id = s.id AND i.kind = 'gallery' AND i.status = 'approved') AS image_count,
       (SELECT GROUP_CONCAT(body, ' ') FROM comments c
-       WHERE c.shop_id = s.id AND c.status = 'approved' AND c.is_system = 0
+       WHERE c.shop_id = s.id AND c.status = 'approved' AND c.is_system = 0 AND c.deleted_at IS NULL
          AND ${NOT_OUTDATED}) AS comment_text
     FROM plots p
     LEFT JOIN shops s ON s.plot_id = p.id AND s.closed_at IS NULL
@@ -270,7 +270,7 @@ app.post('/api/comments/:id/vote', limits.votes, (req, res) => {
   if (!req.account) return res.status(401).json({ error: 'Link your Minecraft account to vote.' });
   const { vote } = req.body;
   if (!VOTES.includes(vote)) return res.status(400).json({ error: `vote must be one of ${VOTES.join(', ')}` });
-  const comment = db.prepare('SELECT id, is_system FROM comments WHERE id = ?').get(req.params.id);
+  const comment = db.prepare('SELECT id, is_system FROM comments WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
   if (!comment) return res.status(404).json({ error: 'Comment not found' });
   if (comment.is_system) return res.status(400).json({ error: 'Log entries can\'t be voted on' });
 
@@ -289,7 +289,7 @@ app.delete('/api/comments/:id', (req, res) => {
   // Look it up first so the mod log keeps a copy of what was removed.
   const comment = db.prepare(`
     SELECT c.body, s.plot_id, s.owner FROM comments c JOIN shops s ON s.id = c.shop_id
-    WHERE c.id = ? AND c.account_id = ? AND c.is_system = 0
+    WHERE c.id = ? AND c.account_id = ? AND c.is_system = 0 AND c.deleted_at IS NULL
   `).get(req.params.id, req.account.id);
   if (!comment) return res.status(404).json({ error: 'Comment not found' });
   db.prepare('DELETE FROM comments WHERE id = ?').run(req.params.id);
@@ -392,7 +392,7 @@ const searchAdminComments = db.prepare(`
   FROM comments c
   JOIN shops s ON s.id = c.shop_id
   LEFT JOIN accounts a ON a.id = c.account_id
-  WHERE c.is_system = 0 AND (
+  WHERE c.is_system = 0 AND c.deleted_at IS NULL AND (
     @q = '' OR c.body LIKE @like OR COALESCE(a.name, c.author) LIKE @like
     OR s.plot_id LIKE @like OR s.owner LIKE @like OR s.shop_name LIKE @like OR s.guild_name LIKE @like
   )
@@ -409,18 +409,32 @@ app.get('/api/admin/comments', requireModerator, (req, res) => {
   res.json({ comments: rows.slice(0, ADMIN_COMMENTS_PAGE), hasMore: rows.length > ADMIN_COMMENTS_PAGE });
 });
 
+const commentForStaff = db.prepare(`
+  SELECT c.id, COALESCE(a.name, c.author, 'Anonymous') AS author, c.body, c.deleted_at, s.plot_id
+  FROM comments c JOIN shops s ON s.id = c.shop_id LEFT JOIN accounts a ON a.id = c.account_id
+  WHERE c.id = ?
+`);
+
+// Hides the comment (2.10); the Mod log entry has its id, for Restore.
 app.delete('/api/admin/comments/:id', requireModerator, (req, res) => {
-  // Look it up first so the mod log keeps a copy of what was removed.
-  const comment = db.prepare(`
-    SELECT COALESCE(a.name, c.author, 'Anonymous') AS author, c.body, s.plot_id
-    FROM comments c JOIN shops s ON s.id = c.shop_id LEFT JOIN accounts a ON a.id = c.account_id
-    WHERE c.id = ?
-  `).get(req.params.id);
-  if (!comment) return res.status(404).json({ error: 'Comment not found' });
-  db.prepare('DELETE FROM comments WHERE id = ?').run(req.params.id);
+  const comment = commentForStaff.get(req.params.id);
+  if (!comment || comment.deleted_at) return res.status(404).json({ error: 'Comment not found' });
+  db.prepare('UPDATE comments SET deleted_at = CURRENT_TIMESTAMP, deleted_by = ? WHERE id = ?')
+    .run(req.account?.id ?? null, comment.id);
   logModAction(req, 'comment.delete', `plot:${comment.plot_id}`,
-    `Deleted ${comment.author}'s comment: "${comment.body.slice(0, 300)}"`);
+    `Deleted ${comment.author}'s comment: "${comment.body.slice(0, 300)}"`, { data: { comment_id: comment.id } });
   res.json({ deleted: true });
+});
+
+// Brings a hidden comment back, votes and all.
+app.post('/api/admin/comments/:id/restore', requireModerator, (req, res) => {
+  const comment = commentForStaff.get(req.params.id);
+  if (!comment) return res.status(404).json({ error: 'That comment is gone for good.' });
+  if (!comment.deleted_at) return res.status(409).json({ error: 'That comment is already back.' });
+  db.prepare('UPDATE comments SET deleted_at = NULL, deleted_by = NULL WHERE id = ?').run(comment.id);
+  logModAction(req, 'comment.restore', `plot:${comment.plot_id}`,
+    `Restored ${comment.author}'s comment: "${comment.body.slice(0, 300)}"`, { data: { comment_id: comment.id } });
+  res.json({ restored: true });
 });
 
 // An /api address that matched no route above. Without this, the React app's

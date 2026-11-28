@@ -270,7 +270,7 @@ const firstRevisionAt = db.prepare("SELECT min(reviewed_at) FROM revisions WHERE
 const earlierLines = db.prepare(`
   SELECT c.id, c.body, c.author, c.created_at, s.owner, s.shop_name, s.guild_name FROM comments c
   JOIN shops s ON s.id = c.shop_id
-  WHERE s.plot_id = @plot AND c.is_system = 1 AND (@before IS NULL OR c.created_at < @before)
+  WHERE s.plot_id = @plot AND c.is_system = 1 AND c.deleted_at IS NULL AND (@before IS NULL OR c.created_at < @before)
   ORDER BY c.created_at DESC, c.id DESC LIMIT @limit
 `);
 
