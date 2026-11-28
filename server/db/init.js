@@ -247,6 +247,12 @@ export function createSchema() {
   addColumnIfMissing('images', 'reviewer_id', 'INTEGER REFERENCES accounts(id)');
   addColumnIfMissing('images', 'reviewed_at', 'TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS images_shop ON images(shop_id)');
+  // Nov 2026 (2.10): a moderator's delete hides a comment instead of erasing
+  // it, so the Mod log can restore it. A player deleting their own still
+  // erases it (their words, their choice). Hidden comments, votes and all,
+  // show nowhere else.
+  addColumnIfMissing('comments', 'deleted_at', 'TEXT');
+  addColumnIfMissing('comments', 'deleted_by', 'INTEGER REFERENCES accounts(id)');
   db.exec('CREATE INDEX IF NOT EXISTS images_account ON images(account_id)');
   // 11/24: images became part of edits. A pending image belongs to a pending
   // edit; one no pending edit mentions (from before, or orphaned) becomes a

@@ -7,6 +7,7 @@
 //   DELETE /accounts/:id/ban    unban
 //   GET /modlog?kind=&q=&offset= staff actions, comments and page revisions, newest first (moderators too)
 //                                kind: all | edits | comments | staff; q matches a plot, a name or any text
+//                                a comment.delete entry whose comment is still hidden has `restorable`
 
 import express from 'express';
 import db from '../db/init.js';
@@ -22,7 +23,7 @@ const PAGE = 50;
 // Only these columns ever leave the server (never password_hash).
 const ACCOUNT_COLUMNS = `
   a.id, a.uuid, a.name, a.role, a.created_at, a.banned_at, a.ban_reason,
-  (SELECT COUNT(*) FROM comments c WHERE c.account_id = a.id AND c.is_system = 0) AS comment_count
+  (SELECT COUNT(*) FROM comments c WHERE c.account_id = a.id AND c.is_system = 0 AND c.deleted_at IS NULL) AS comment_count
 `;
 const searchAccounts = db.prepare(`
   SELECT ${ACCOUNT_COLUMNS}
@@ -114,6 +115,7 @@ const modLogPage = db.prepare(`
   ORDER BY m.created_at DESC, m.id DESC
   LIMIT @limit OFFSET @offset
 `);
+const isHidden = db.prepare('SELECT 1 FROM comments WHERE id = ? AND deleted_at IS NOT NULL').pluck();
 
 router.get('/modlog', requireModerator, (req, res) => {
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
@@ -121,7 +123,12 @@ router.get('/modlog', requireModerator, (req, res) => {
   const [p1, p2, p3] = [...patterns, '', '', ''];
   const q = String(req.query.q ?? '').trim().slice(0, 100);
   const rows = modLogPage.all({ all: patterns.length ? 0 : 1, p1, p2, p3, q, like: `%${q}%`, limit: PAGE + 1, offset });
-  const entries = rows.slice(0, PAGE).map((e) => ({ ...e, data: e.data == null ? null : JSON.parse(e.data) }));
+  const entries = rows.slice(0, PAGE).map((e) => {
+    const data = e.data == null ? null : JSON.parse(e.data);
+    // A deleted comment that's still hidden can be restored from its entry.
+    const restorable = e.action === 'comment.delete' && !!data?.comment_id && !!isHidden.get(data.comment_id);
+    return { ...e, data, ...(restorable && { restorable }) };
+  });
   res.json({ entries, hasMore: rows.length > PAGE });
 });
 

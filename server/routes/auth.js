@@ -119,6 +119,7 @@ const myComments = db.prepare(`
     ${ACCURACY_COLUMNS}
   FROM comments c JOIN shops s ON s.id = c.shop_id
   WHERE c.account_id = ? AND c.is_system = 0  -- not log entries from staff edits
+    AND c.deleted_at IS NULL                  -- nor ones a moderator hid
   ORDER BY c.created_at DESC, c.id DESC
 `);
 

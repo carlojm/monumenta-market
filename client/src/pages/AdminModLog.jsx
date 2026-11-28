@@ -3,6 +3,7 @@ import RevisionChanges from '../components/RevisionChanges';
 import { changedFields } from '../lib/shopFields';
 import { dayLabel, loadLog } from '../lib/modLog';
 import { parseUtc } from '../lib/reports';
+import { adminFetch } from '../lib/adminAuth';
 
 const FILTERS = [['all', 'All'], ['edits', 'Page edits'], ['comments', 'Comments'], ['staff', 'Accounts and tags']];
 
@@ -179,7 +180,34 @@ function LogEntry({ entry: e }) {
       {d.note && <Note by={actor} text={d.note} />}
       {d.replaced && <p className="admin-modlog__muted">Replaced their earlier suggestion</p>}
       {kind && <RevisionChanges kind={kind} d={d} />}
+      {e.restorable && <RestoreComment id={d.comment_id} />}
     </li>
+  );
+}
+
+// A comment a moderator deleted, still hidden (2.10): Restore brings it back.
+// The button stays, saying "Restored", so focus isn't lost (aria-disabled:
+// a disabled button would drop it).
+function RestoreComment({ id }) {
+  const [state, setState] = useState('idle'); // 'busy' | 'done' | 'idle'
+  const [error, setError] = useState('');
+  const restore = async () => {
+    if (state !== 'idle') return;
+    setState('busy');
+    setError('');
+    const res = await adminFetch(`/api/admin/comments/${id}/restore`, { method: 'POST' });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return setState('done');
+    setState('idle');
+    setError(body.error ?? 'Could not restore it.');
+  };
+  return (
+    <div className="modlog-entry__restore">
+      <button type="button" onClick={restore} aria-disabled={state !== 'idle'}>
+        {state === 'done' ? 'Restored' : state === 'busy' ? 'Restoring…' : 'Restore comment'}
+      </button>
+      {error && <span role="alert">{error}</span>}
+    </div>
   );
 }
 

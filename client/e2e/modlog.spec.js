@@ -119,3 +119,24 @@ test('layout on a phone', async () => {
   expect(small, 'filters and Show changes are 36px+').toBe(0);
   await expectNoProblems(page);
 });
+
+test("a deleted comment's entry restores it", async ({ browser }) => {
+  const p = await pageAs(browser, server, 'ModTester', PHONE);
+  const id = (await server.as('Tester').post('/api/plots/corridors-3/comments', { body: 'Restore me please' })).body.id;
+  await server.as('ModTester').delete(`/api/admin/comments/${id}`);
+  await p.goto('/plot/corridors-3');
+  await expect(p.locator('dialog'), 'hidden from the card').not.toContainText('Restore me please');
+
+  await p.goto('/admin');
+  await p.getByRole('button', { name: 'Mod log' }).click();
+  const entry = p.locator('.modlog-entry').filter({ hasText: 'Restore me please' }).first();
+  const restore = entry.getByRole('button', { name: 'Restore comment' });
+  await restore.click();
+  const done = entry.getByRole('button', { name: 'Restored' });
+  await expect(done).toBeFocused();
+  await expect(done).toHaveAttribute('aria-disabled', 'true');
+  await p.goto('/plot/corridors-3');
+  await expect(p.locator('dialog'), 'back on the card').toContainText('Restore me please');
+  await expectNoProblems(p);
+  await p.context().close();
+});
