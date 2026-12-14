@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BadgeCheck, User } from 'lucide-react';
+import { BadgeCheck, Info, User } from 'lucide-react';
 import { useAccount } from '../lib/account';
 
 function Navbar() {
@@ -13,7 +13,6 @@ function Navbar() {
         <span className="navbar__subtitle">Monumenta Market Directory</span>
       </Link>
       <div className="navbar__right">
-        <Link to="/about" className="navbar__link">About</Link>
         {isStaff && <Link to="/admin" className="navbar__link">Admin</Link>}
         <Link to="/account" className="navbar__account" aria-label={account ? `Account: ${account.name}` : 'Log in'}>
           <User size={18} aria-hidden="true" />
@@ -26,6 +25,11 @@ function Navbar() {
           ) : (
             <span>Log in</span>
           )}
+        </Link>
+        {/* An icon, named "About" for screen readers and on hover. Last, at
+            the far right, outlined like the account button beside it. */}
+        <Link to="/about" className="navbar__about" aria-label="About" title="About">
+          <Info size={18} aria-hidden="true" />
         </Link>
       </div>
     </nav>

@@ -421,6 +421,7 @@ dialog.plot-detail__dialog:focus {
 
 .plot-detail__comments p {
   margin: 0.25rem 0;
+  font-size: 0.875rem; /* the same size as the card's other text */
   text-wrap: pretty;
 }
 
