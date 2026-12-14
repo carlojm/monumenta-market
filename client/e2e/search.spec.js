@@ -95,6 +95,20 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
   await expectNoProblems(page);
 });
 
+test('words found together rank first, and the snippet shows them from the About text', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await page.getByPlaceholder('Search shops, owners, comments...').fill('ephemeral enhancement');
+  await expect(page.locator('.plot-table__row--dimmed').first()).toBeVisible();
+  const ids = await page.locator('.plot-table__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
+  // Both say "Ephemeral Enhancement(s)"; other Ephemeral shops come after.
+  expect(ids.slice(0, 2).sort()).toEqual(['lime-8', 'shifting-7']);
+  const lime8 = page.locator('tr', { has: page.locator('[data-plot-id="lime-8"]') });
+  await expect(lime8.locator('.plot-table__match-field')).toHaveText('About:');
+  await expect(lime8.locator('.plot-table__match mark')).toHaveText(/^ephemeral enhancement$/i);
+  await expectNoProblems(page);
+});
+
 test('"Last page edit" sorts by the shop page\'s last change', async ({ browser }) => {
   await edit(server.as, 'ModTester', 'corridors-3', { description: 'Just edited.' });
   const page = await pageAs(browser, server, null, DESKTOP);
