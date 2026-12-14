@@ -108,7 +108,7 @@ test('the owner removes a screenshot with a Force edit, and can undo it', async 
   assert.deepEqual((await detail(null)).images.map((i) => i.id), [kept, dropped], 'back, in its place');
 });
 
-test('rejecting, withdrawing or replacing a suggestion deletes its new images', async () => {
+test('withdrawing or replacing a suggestion deletes its new images; rejecting keeps them 48 hours', async () => {
   const first = (await upload('ShopOwner')).body;
   const one = await addImages('ShopOwner', [first.id], { request_review: true });
   assert.equal(one.body.status, 'pending');
@@ -120,8 +120,11 @@ test('rejecting, withdrawing or replacing a suggestion deletes its new images', 
 
   const reject = await as('ModTester').post(`/api/revisions/${two.body.id}/reject`, { note: 'Not a screenshot' });
   assert.equal(reject.status, 200, show(reject));
-  assert.equal(statusOf(second.id), 'gone');
-  assert.equal((await fetchFile(second.card_url)).status, 404);
+  // Kept, so the rejection can be reopened (7.20); the hourly clean-up
+  // deletes it 48 hours on (lib/images.js, REJECTED_HOURS).
+  assert.equal(statusOf(second.id), 'rejected');
+  assert.equal((await fetchFile(second.card_url)).status, 200);
+  assert.equal((await detail(null)).images.some((i) => i.id === second.id), false, 'not on the card');
 
   const third = (await upload('ShopOwner')).body;
   const three = await addImages('ShopOwner', [third.id]);
@@ -231,4 +234,44 @@ test('limits: 10 screenshots a shop, 20 uploads a day', async () => {
   const daily = await upload('ShopOwner');
   assert.equal(daily.status, 409, show(daily));
   assert.match(daily.body.error, /a day/);
+});
+
+// 7.14: Edit and approve has the images too. The reviewer keeps or drops
+// each one, but only the page's and the suggestion's own.
+test('approving with changed images: keep a suggested removal, drop a suggested screenshot', async () => {
+  // The page has one screenshot (a moderator's, published).
+  const kept = (await upload('ModTester')).body.id;
+  assert.equal((await addImages('ModTester', [kept])).status, 201);
+  // A suggestion (a moderator asking for review; the owner is past the daily
+  // upload limit by now) removes it and adds a new one. An admin reviews.
+  const added = (await upload('ModTester')).body.id;
+  const base = await snapshot(as, P);
+  const r = await edit(as, 'ModTester', P, { image_ids: [...base.image_ids.filter((id) => id !== kept), added] }, { request_review: true });
+  assert.equal(r.status, 201, show(r));
+  const pending = (await as('AdminTester').get('/api/revisions/pending')).body.find((x) => x.id === r.body.id);
+  assert.ok(pending.image_info[kept] && pending.image_info[added], 'both shown to the reviewer');
+  assert.deepEqual(pending.current_images.image_ids, base.image_ids);
+
+  // Someone else's image can't be slipped in.
+  const stranger = (await upload('ModTester', 'gallery', null, OTHER)).body.id;
+  let a = await as('AdminTester').post(`/api/revisions/${r.body.id}/approve`, { values: { image_ids: [kept, stranger] } });
+  assert.equal(a.status, 400, show(a));
+
+  a = await as('AdminTester').post(`/api/revisions/${r.body.id}/approve`, { values: { image_ids: base.image_ids } });
+  assert.equal(a.status, 200, show(a));
+  assert.ok((await detail(null)).images.some((i) => i.id === kept), 'the removal was undone');
+  assert.equal(statusOf(added), 'gone', 'the left-out suggestion is deleted');
+  const entry = (await as('ModTester').get('/api/admin/modlog?kind=edits')).body.entries.find((e) => e.action === 'revision.approve');
+  assert.equal(entry.data.images_fixed, true);
+});
+
+test("the plot editor's images are checked like a Force edit", async () => {
+  const mine = (await upload('ModTester')).body.id;
+  const theirs = (await upload('AdminTester')).body.id; // someone else's draft
+  const base = await snapshot(as, P);
+  const save = (ids) => as('ModTester').put(`/api/plots/${P}/shop`, { ...base, image_ids: ids });
+  assert.equal((await save([...base.image_ids, theirs])).status, 400, "someone else's draft");
+  const r = await save([...base.image_ids, mine]);
+  assert.equal(r.status, 200, show(r));
+  assert.equal(statusOf(mine), 'approved');
 });

@@ -58,6 +58,7 @@
 
 /* A real file input, hidden inside a label that looks like a button. */
 .shop-images__file {
+  position: relative; /* keeps the hidden input inside the button */
   display: inline-flex;
   align-items: center;
   padding: 0.4rem 0.75rem;

@@ -87,7 +87,11 @@ router.put('/tags/:id', requireModerator, (req, res) => {
       WHERE id = @id
     `).run({ ...tag, sort_order: sortOrder, id: existing.id });
     const renamed = tag.name !== existing.name ? ` (was "${existing.name}")` : '';
-    logModAction(req, 'tag.edit', `tag:${existing.id}`, `Edited tag "${tag.name}"${renamed}`);
+    // Before and after (7.20), so the edit can be undone from the Mod log.
+    const fields = (t) => ({ name: t.name, aliases: typeof t.aliases === 'string' ? JSON.parse(t.aliases) : t.aliases,
+      group_id: t.group_id ?? null, color: t.color ?? null });
+    logModAction(req, 'tag.edit', `tag:${existing.id}`, `Edited tag "${tag.name}"${renamed}`,
+      { data: { before: fields(existing), after: fields(tag) } });
   })();
   res.json({ updated: true });
 });
@@ -159,6 +163,25 @@ router.post('/tags/:id/reject', requireModerator, (req, res) => {
   res.json({ rejected: true });
 });
 
+// Retiring a tag that no longer applies (7.13, e.g. infusion services after
+// an update): hidden from cards, the tag picker, filters and search, but its
+// links to shops are kept, so bringing it back restores it where it was.
+router.post('/tags/:id/retire', requireModerator, (req, res) => {
+  const tag = getTag.get(req.params.id);
+  if (!tag || tag.status !== 'approved') return res.status(404).json({ error: 'Tag not found' });
+  db.prepare("UPDATE tags SET status = 'retired' WHERE id = ?").run(tag.id);
+  logModAction(req, 'tag.retire', `tag:${tag.id}`, `Retired tag "${tag.name}"`);
+  res.json({ retired: true });
+});
+
+router.post('/tags/:id/restore', requireModerator, (req, res) => {
+  const tag = getTag.get(req.params.id);
+  if (!tag || tag.status !== 'retired') return res.status(404).json({ error: 'Retired tag not found' });
+  db.prepare("UPDATE tags SET status = 'approved' WHERE id = ?").run(tag.id);
+  logModAction(req, 'tag.restore', `tag:${tag.id}`, `Brought back tag "${tag.name}"`);
+  res.json({ restored: true });
+});
+
 // Auto-tagging from descriptions: the matching runs in the browser (the same
 // as the Edit tags popup's suggestions) and staff tick which ones to keep.
 // This only adds tags, never removes them. Each shop gets a log line on its
@@ -211,7 +234,8 @@ router.put('/tag-groups/:id', requireModerator, (req, res) => {
   const color = req.body.color ? String(req.body.color).trim() : null;
   if (color && !isHex(color)) return res.status(400).json({ error: 'Color must be a hex like #7bb0e0, or empty.' });
   db.prepare('UPDATE tag_groups SET color = ? WHERE id = ?').run(color, group.id);
-  logModAction(req, 'tag.group_color', `tag-group:${group.id}`, `Set the ${group.name} group color to ${color ?? 'none'}`);
+  logModAction(req, 'tag.group_color', `tag-group:${group.id}`, `Set the ${group.name} group color to ${color ?? 'none'}`,
+    { data: { from: group.color ?? null, to: color } });
   res.json({ updated: true });
 });
 

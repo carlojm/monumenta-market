@@ -421,6 +421,7 @@ dialog.plot-detail__dialog:focus {
 
 .plot-detail__comments p {
   margin: 0.25rem 0;
+  font-size: 0.875rem; /* the same size as the card's other text */
   text-wrap: pretty;
 }
 
@@ -522,6 +523,25 @@ dialog.plot-detail__dialog:focus {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+/* After a report: the thanks line, then a small Undo like the chips. */
+.plot-detail__report-sent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plot-detail__report-sent p {
+  margin: 0;
+}
+
+.plot-detail__report-sent button {
+  font-size: 0.875rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-chip);
+  background: var(--code-bg);
 }
 
 .plot-detail__chips {
@@ -629,6 +649,7 @@ dialog.plot-detail__dialog:focus {
 }
 
 @media (pointer: coarse) {
+  .plot-detail__report-sent button,
   .plot-detail__chips button,
   .plot-detail__comment-actions button,
   .plot-detail__sheet .tag-chip--add,
@@ -692,19 +713,28 @@ dialog.plot-detail__dialog:focus {
   color: var(--text-muted);
 }
 
-.plot-detail__past-comments {
+/* "Comments (3)" under a past shop, and "Outdated comments (2)" at the end
+   of a comment list: closed sections that open with a tap. */
+.plot-detail__past-comments,
+.plot-detail__outdated-comments {
   margin-top: 0.5rem;
 }
 
-.plot-detail__past-comments summary {
+.plot-detail__past-comments summary,
+.plot-detail__outdated-comments summary {
   cursor: pointer;
   color: var(--link);
   font-size: 0.875rem;
   padding-block: 0.125rem; /* 24px tall */
 }
 
+.plot-detail__outdated-comments[open] summary {
+  margin-bottom: 0.5rem;
+}
+
 @media (pointer: coarse) {
-  .plot-detail__past-comments summary {
+  .plot-detail__past-comments summary,
+  .plot-detail__outdated-comments summary {
     padding-block: 0.5rem; /* 36px tall */
   }
 }

@@ -1,5 +1,6 @@
-// Sorting the plot list. With no sort picked, it's newest status update first,
-// or best match while searching. While searching, matches always come before
+// Sorting the plot list. With no sort picked, it's the newest update first
+// (a page edit or a status report, whichever is newer), or best match while
+// searching. While searching, matches always come before
 // the (dimmed) non-matches; the sort orders each part. Starred shops (4.7)
 // come first within the list, or within the matches.
 
@@ -8,25 +9,35 @@ import { parseUtc } from './reports';
 
 export const SORTS = [
   { key: 'best', label: 'Best match', searchOnly: true },
-  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
+  { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'] },
   { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'] },
+  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
   { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'] },
   { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'] },
 ];
 
-export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'updated', reversed: false });
+export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'latest', reversed: false });
+
+// The newer of the last page edit and the last status report (ms), or null.
+// last_edit_at is null for a shop never edited since the import.
+function lastUpdate(plot) {
+  const times = [plot.shop?.last_edit_at, plot.latest_report?.created_at].filter(Boolean).map((t) => parseUtc(t).getTime());
+  return times.length ? Math.max(...times) : null;
+}
 
 // Each comparer puts the "first" direction first. Plots with nothing to sort by
 // (vacant, never reported) go last either way.
 const compareBy = {
+  latest: (a, b) => lastUpdate(b) - lastUpdate(a),
   updated: (a, b) => parseUtc(b.latest_report.created_at) - parseUtc(a.latest_report.created_at),
-  edited: (a, b) => parseUtc(b.shop.updated_at) - parseUtc(a.shop.updated_at),
+  edited: (a, b) => parseUtc(b.shop.last_edit_at) - parseUtc(a.shop.last_edit_at),
   name: (a, b) => displayName(a.shop).localeCompare(displayName(b.shop), undefined, { sensitivity: 'base' }),
   plot: (a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id, undefined, { numeric: true }),
 };
 const hasValue = {
+  latest: (p) => !!p.shop && lastUpdate(p) !== null,
   updated: (p) => !!(p.shop && p.latest_report),
-  edited: (p) => !!p.shop?.updated_at,
+  edited: (p) => !!p.shop?.last_edit_at,
   name: (p) => !!p.shop,
   plot: () => true,
 };

@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { displayName, reportLabel } from '../lib/plots';
+import { displayName } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StarButton from './StarButton';
+import StatusLabel from './StatusLabel';
 import './PlotTable.css';
 
 function Snippet({ snippet }) {
@@ -78,7 +79,7 @@ function PlotTable({ rows, searchResults, tagMatches, tagFiltering, starred, onS
               <td>
                 {!plot.shop ? 'Vacant' : report ? (
                   <>
-                    {reportLabel(report)}{' '}
+                    <StatusLabel report={report} />{' '}
                     <span className="plot-table__age">{timeAgo(report.created_at)}</span>
                   </>
                 ) : '—'}

@@ -32,7 +32,7 @@ const tagName = db.prepare('SELECT name FROM tags WHERE id = ?').pluck();
 // The names the site shows (client/src/lib/shopFields.js).
 const LABELS = {
   owner: 'Owner', maintainers: 'Maintainers', shop_name: 'Shop name', guild_name: 'Guild name', description: 'About', stock: 'Keywords',
-  palette: 'Palette', guild_color: 'Guild color', primary_color: 'Banner color', secondary_color: 'Secondary color',
+  palette: 'Appearance', guild_color: 'Guild color', primary_color: 'Banner color', secondary_color: 'Secondary color',
 };
 
 export const shopName = (s) => s?.shop_name || s?.guild_name || s?.owner || null;
@@ -51,7 +51,7 @@ export function snapshotDiff(before, after) {
   };
 }
 
-// "About, Palette and tags"
+// "About, Appearance and tags"
 function fieldList({ changes = [], tags, images, icon }) {
   const parts = changes.map((c) => LABELS[c.field] ?? c.field);
   if (tags?.added.length || tags?.removed.length) parts.push('tags');
@@ -74,12 +74,18 @@ const SENTENCES = {
   suggest: (d) => `Suggested ${what(d)}`,
   publish: (d) => `Force edited: ${what(d)}`,
   withdraw: (d) => `Withdrew their suggestion: ${what(d)}`,
-  approve: (d) => `Approved ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}${d.edited?.length ? ', with changes' : ''}`,
+  approve: (d) => `Approved ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}${d.edited?.length || d.tags_fixed || d.images_fixed ? ', with changes' : ''}`,
   reject: (d) => `Rejected ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}`,
   // An undone new shop or closure is saved as the change it makes.
   undo: (d) => `Undid their Force edit #${d.undid}${
     d.action === 'edit' ? `: ${what(d)}` : d.action === 'open' ? `, bringing back ${d.owner}'s shop` : `, closing ${d.shop} again`}${
     d.moved_back ? ` and reopening their shop at ${d.moved_back}` : ''}`,
+  reopen: (d) => `Reopened ${d.author ?? 'a deleted account'}'s rejected suggestion #${d.reopened}: ${what(d)}${
+    d.lost_images ? ` (its ${d.lost_images === 1 ? 'image was' : `${d.lost_images} images were`} already deleted)` : ''}`,
+  // A moderator's Revert from the Mod log (7.20); a reverted suggestion goes back to review.
+  revert: (d) => `Reverted #${d.undid}${
+    d.action === 'edit' ? `: ${what(d)}` : d.action === 'open' ? `, bringing back ${d.owner}'s shop` : `, closing ${d.shop} again`}${
+    d.moved_back ? ` and reopening the shop at ${d.moved_back}` : ''}${d.requeued ? '; the suggestion is back in Needs review' : ''}`,
 };
 
 // `kind` is one of SENTENCES' keys; `data` is described at the top.

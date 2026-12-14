@@ -14,12 +14,27 @@ import { defaultSort, sortPlots } from './lib/sort';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery';
 import { plotsResource, tagsResource, useResource } from './lib/resource';
 
+// How long typing has to pause before the search runs (see `searchText`).
+const SEARCH_PAUSE_MS = 260;
+
 function App() {
   // The plots and the tag list load when the page first shows (lib/resource.js).
   const { data: plots, error } = useResource(plotsResource);
   const catalog = useResource(tagsResource).data;
   const loadPlots = () => plotsResource.refresh();
+  // `query` is the search box's text, shown as typed. `searchText` is what
+  // the search uses: it catches up once typing pauses (SEARCH_PAUSE_MS), so a
+  // slow computer doesn't redo the whole table and map for every letter.
+  // Emptying the box applies at once.
   const [query, setQuery] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const typingTimer = useRef(null);
+  const changeQuery = (text) => {
+    setQuery(text);
+    clearTimeout(typingTimer.current);
+    if (!text.trim()) setSearchText('');
+    else typingTimer.current = setTimeout(() => setSearchText(text), SEARCH_PAUSE_MS);
+  };
   // The open card comes from the URL (/plot/:plotId), so it can be shared
   // and the back button closes it.
   const { plotId } = useParams();
@@ -78,7 +93,7 @@ function App() {
   // tag filter (so picks are ORed), or starts one. The text that found it is
   // cleared: the tag replaces it, rather than narrowing it further.
   const addTagFilter = (tagId) => {
-    setQuery('');
+    changeQuery('');
     setFilters((list) => {
       const anyFilter = list.find((f) => f.type === 'tags' && f.mode === 'any');
       if (!anyFilter) return [...list, { ...newFilter('tags'), tagIds: [tagId] }];
@@ -95,11 +110,11 @@ function App() {
   const filteredPlots = useMemo(() => filterPlots(plots, filters, starred), [plots, filters, starred]);
 
   // Typing stays quick: the box shows each letter at once, and the search,
-  // the table and the map follow with the deferred text, which React works on
-  // in the background and drops if another letter comes first. The map and
-  // table are memoized, so they skip the letter-only render; everything they
-  // get below is made once per real change.
-  const deferredQuery = useDeferredValue(query);
+  // the table and the map follow once typing pauses (`searchText`, above),
+  // deferred so React works on them in the background. The map and table are
+  // memoized, so they skip the letter-only renders; everything they get below
+  // is made once per real change.
+  const deferredQuery = useDeferredValue(searchText);
   const searchIndex = useMemo(() => createSearchIndex(filteredPlots), [filteredPlots]);
   const searchResults = useMemo(() => getSearchResults(searchIndex, deferredQuery), [searchIndex, deferredQuery]);
   const highlightIds = useMemo(() => (searchResults ? searchResults.matchedIds
@@ -121,11 +136,11 @@ function App() {
     <div className="app-main__list-body">
       <div className="app-main__search">
         <div className="toolbar">
-          <SearchBar value={query} onChange={setQuery} />
+          <SearchBar value={query} onChange={changeQuery} />
           <FilterButton filters={filters} onAdd={addFilter} />
           <SortMenu sort={sort} onChange={setPickedSort} searching={searching} />
         </div>
-        <SearchTagSuggestions query={query} catalog={catalog} skipTagIds={filteredTagIds}
+        <SearchTagSuggestions query={searchText} catalog={catalog} skipTagIds={filteredTagIds}
           onPick={addTagFilter} />
         <FilterChips filters={filters} catalog={catalog} zones={zones} openId={openFilterId} onOpen={setOpenFilterId}
           onChange={updateFilter} onRemove={removeFilter} onClear={() => setFilters([])} />

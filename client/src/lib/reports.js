@@ -24,6 +24,15 @@ export function recordReport(plotId) {
   }
 }
 
+// An undone report doesn't count: the player can report again right away.
+export function clearReport(plotId) {
+  try {
+    localStorage.removeItem(cooldownKey(plotId));
+  } catch {
+    // storage blocked; nothing was saved
+  }
+}
+
 export function cooldownRemainingMinutes(plotId) {
   const remaining = COOLDOWN_MS - (Date.now() - readCooldown(plotId));
   return Math.max(0, Math.ceil(remaining / 60000));

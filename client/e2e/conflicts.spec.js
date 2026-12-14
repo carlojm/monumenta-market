@@ -22,6 +22,7 @@ async function ownerForm(browser) {
   const page = await pageAs(browser, server, 'ShopOwner', PHONE);
   await page.goto(`/plot/${P}`);
   await page.locator('dialog').getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('dialog').locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   return { page, form: page.locator('form.shop-edit') };
 }
 
@@ -30,7 +31,7 @@ test('a clash on About; the other changes merge', async ({ browser }) => {
   const start = (await snapshot(server.as, P)).tag_ids;
   const removed = tags.find((t) => t.id === start[0]);
   await tb(form, 'About').fill('Owner about');
-  await tb(form, 'Palette').fill('Owner palette');
+  await tb(form, 'Appearance').fill('Owner palette');
   await form.getByRole('button', { name: `Remove ${removed.name}` }).click();
 
   // Meanwhile a mod changes About (a clash), Keywords (none) and adds a tag.
@@ -44,8 +45,8 @@ test('a clash on About; the other changes merge', async ({ browser }) => {
   await expect(form.locator('fieldset legend'), 'only About clashes').toHaveText(['About']);
   await expect(form.getByText('Owner about')).toBeVisible();
   await expect(form.getByText('Mod about')).toBeVisible();
-  await expect(tb(form, 'Palette'), 'the fields are hidden').toHaveCount(0);
-  await expect(form.getByText('Not the same shop anymore?')).toHaveCount(0);
+  await expect(tb(form, 'Appearance'), 'the fields are hidden').toHaveCount(0);
+  await expect(form.locator('.shop-edit__switch'), 'no mode switch during a clash').toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
   expect(await form.locator('.shop-edit__choice').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 36)),
     'each choice is 36px+').toBe(true);

@@ -23,12 +23,12 @@
 import db from '../db/init.js';
 import { roleOf } from './auth.js';
 import { addLogEntry } from './shopLog.js';
-import { SHOP_FIELDS, closeShop, openShop, reopenShop } from './shops.js';
+import { SHOP_FIELDS, closeShop, getCurrentShop, getPlot, getShop, openShop, reopenShop } from './shops.js';
 import { checkTagIds, setShopTags } from './tags.js';
 import { removeImageFiles } from './imageStore.js';
 
 export const ACTIONS = ['edit', 'open', 'vacate'];
-export const MAX_PENDING_PER_ACCOUNT = 10;
+export const MAX_PENDING_PER_ACCOUNT = 40; // was 10 (7.12): too few for a contributor's cleanup session
 export const NOTE_MAX = 300; // edit summaries and review notes
 const FIELD_LIMITS = {
   owner: 32, maintainers: 400, shop_name: 80, guild_name: 80, description: 4000, stock: 4000,
@@ -57,9 +57,14 @@ function cleanMaintainers(text) {
 }
 export const maintainersOf = (shop) => (shop?.maintainers ? shop.maintainers.split(', ') : []);
 
-const tagIdsOf = db.prepare('SELECT tag_id FROM shop_tags WHERE shop_id = ? ORDER BY tag_id');
+// A shop's live tags. Retired ones (7.13) aren't part of the page: they stay
+// linked underneath (setShopTags never touches them) for when they come back.
+const tagIdsOf = db.prepare(`
+  SELECT st.tag_id FROM shop_tags st JOIN tags t ON t.id = st.tag_id
+  WHERE st.shop_id = ? AND t.status = 'approved' ORDER BY st.tag_id
+`);
 const sorted = (ids) => [...ids].sort((a, b) => a - b);
-const sameTags = (a, b) => a.length === b.length && sorted(a).every((id, i) => id === sorted(b)[i]);
+export const sameTags = (a, b) => a.length === b.length && sorted(a).every((id, i) => id === sorted(b)[i]);
 const sameList = (a, b) => (a ?? []).length === (b ?? []).length && (a ?? []).every((id, i) => id === b[i]);
 
 const liveImageIds = db.prepare(
@@ -294,19 +299,45 @@ export function publicRevision(r, extra = {}) {
 }
 
 // What approving would do right now: the fields it changes and any conflicts.
+// `values`: the whole page approving it as it is would save (an edit's
+// changes on top of the page as it is now), for "Edit and approve" (7.14);
+// `is_guild`: whether the plot is a guild plot (its form shows Guild name).
 export function preview(revision, shop) {
-  if (isStale(revision, shop)) return { stale: true, changes: [], conflicts: [] };
+  const is_guild = !!getPlot.get(revision.plot_id)?.is_guild;
+  if (isStale(revision, shop)) return { stale: true, changes: [], conflicts: [], is_guild };
   if (revision.action === 'open') {
     const from = ownersOtherShop(parse(revision.proposed).owner, revision.plot_id);
-    return { stale: false, changes: [], conflicts: [], moves_from: from?.plot_id ?? null };
+    return { stale: false, changes: [], conflicts: [], moves_from: from?.plot_id ?? null, values: parse(revision.proposed), is_guild };
   }
-  if (revision.action !== 'edit') return { stale: false, changes: [], conflicts: [] };
+  if (revision.action !== 'edit') return { stale: false, changes: [], conflicts: [], is_guild };
   const now = snapshotOf(shop);
   const { values, conflicts } = mergeEdit(parse(revision.base), parse(revision.proposed), now);
   const changes = SHOP_FIELDS.filter((f) => values[f] !== now[f]).map((f) => ({ field: f, from: now[f], to: values[f] }));
   const added = values.tag_ids.filter((id) => !now.tag_ids.includes(id));
   const removed = now.tag_ids.filter((id) => !values.tag_ids.includes(id));
-  return { stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts };
+  // For Edit and approve's images: the page's own and the suggested ones,
+  // each as imageInfo, so the reviewer can keep or drop any of them.
+  const image_info = Object.fromEntries([...new Set([...imageIdsOf(now), ...imageIdsOf(values)])]
+    .map((id) => [id, imageInfo(id)]).filter(([, info]) => info));
+  const current_images = { image_ids: now.image_ids, icon_id: now.icon_id };
+  return {
+    stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts, values, is_guild,
+    current_images, image_info,
+  };
+}
+
+// A reviewer's choice of images while approving (7.14) may only use the
+// page's own images and the suggestion's, each in its place (screenshots as
+// screenshots, an icon as the icon). Returns an error message or null.
+export function checkReviewImages(values, now, suggested) {
+  const allowed = new Set([...imageIdsOf(now), ...imageIdsOf(suggested)]);
+  if (values.image_ids.length > MAX_SCREENSHOTS) return `A shop can have at most ${MAX_SCREENSHOTS} screenshots.`;
+  for (const id of imageIdsOf(values)) {
+    const image = getImageRow.get(id);
+    const kind = id === values.icon_id ? 'icon' : 'gallery';
+    if (!allowed.has(id) || !image || image.kind !== kind) return 'One of the images is not part of this page or this suggestion.';
+  }
+  return null;
 }
 
 // The images going from one snapshot to the other, for showing an edit:
@@ -340,9 +371,9 @@ export function pendingForPlot(plotId, shop, account) {
 
 const insertRevision = db.prepare(`
   INSERT INTO revisions (plot_id, shop_id, action, base, proposed, summary, author_id, direct, status,
-    reviewer_id, old_values, new_values, reviewed_at)
+    reviewer_id, old_values, new_values, reverts, reviewed_at)
   VALUES (@plot_id, @shop_id, @action, @base, @proposed, @summary, @author_id, @direct, @status,
-    @reviewer_id, @old_values, @new_values, CASE WHEN @direct = 1 THEN CURRENT_TIMESTAMP END)
+    @reviewer_id, @old_values, @new_values, @reverts, CASE WHEN @direct = 1 THEN CURRENT_TIMESTAMP END)
 `);
 const json = (v) => (v == null ? null : JSON.stringify(v));
 
@@ -350,17 +381,18 @@ const json = (v) => (v == null ? null : JSON.stringify(v));
 export function recordSuggestion({ plotId, shopId, action, base, proposed, summary = null, account }) {
   return insertRevision.run({
     plot_id: plotId, shop_id: shopId, action, base: json(base), proposed: json(proposed), summary,
-    author_id: account.id, direct: 0, status: 'pending', reviewer_id: null, old_values: null, new_values: null,
+    author_id: account.id, direct: 0, status: 'pending', reviewer_id: null, old_values: null, new_values: null, reverts: null,
   }).lastInsertRowid;
 }
 
 // An edit applied at once by an owner or staff (`applied` is applyRevision's
 // result). `account` is null for the emergency ADMIN_TOKEN. Returns its id.
-export function recordDirect({ plotId, shopId, action, base, proposed, summary = null, account, applied }) {
+// `reverts`: for an undo or revert, the revision it put back.
+export function recordDirect({ plotId, shopId, action, base, proposed, summary = null, account, applied, reverts = null }) {
   return insertRevision.run({
     plot_id: plotId, shop_id: shopId, action, base: json(base), proposed: json(proposed), summary,
     author_id: account?.id ?? null, direct: 1, status: 'approved', reviewer_id: account?.id ?? null,
-    old_values: json(applied.old_values), new_values: json(applied.new_values),
+    old_values: json(applied.old_values), new_values: json(applied.new_values), reverts,
   }).lastInsertRowid;
 }
 
@@ -462,6 +494,90 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
 // old_values and new_values parsed; `moved` is the row recordMove saved for
 // it, if any. Returns { action, old_values, new_values, changed } for the new
 // revisions row: the undo is saved as the change it makes.
+// --- Undoing an applied revision (an owner's Undo, a moderator's Revert) ---
+
+const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' ORDER BY id DESC");
+const revisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
+const moveOf = db.prepare("SELECT * FROM revisions WHERE part_of = ? AND action = 'vacate'");
+
+// The last change to a plot's page that still counts: an undo or revert and
+// the change it put back cancel out (newest first, so a revert that was
+// itself reverted counts again), and so do a move's halves on its other plot.
+function latestAppliedOn(plotId) {
+  const cancelled = new Set();
+  for (const r of appliedOn.all(plotId)) {
+    if (cancelled.has(r.id)) continue;
+    const reverts = r.reverts ?? (r.part_of && revisionRow.get(r.part_of)?.reverts);
+    if (!reverts) return r;
+    // The undo itself, or its half here, cancels what it put back (here).
+    cancelled.add(r.part_of ? moveOf.get(reverts)?.id : reverts);
+  }
+  return null;
+}
+
+// Whether revision `revision` (a row) can be put back now: it must be the
+// last change to its page, the page unchanged since, a move's other plot
+// untouched too, and a shop coming back mustn't belong to someone who has
+// another shop now. Returns { problem } (a message) or { shop, row, moved }.
+export function undoCheck(revision) {
+  if (revision.status !== 'approved') return { problem: 'Only an applied change can be undone.' };
+  if (revision.part_of) return { problem: `This was part of #${revision.part_of}. Undo that instead.` };
+  const shop = getCurrentShop.get(revision.plot_id) ?? null;
+  const row = { ...revision, old_values: parse(revision.old_values), new_values: parse(revision.new_values) };
+  // The last change that counts, or (to redo a mistaken revert) a revert
+  // that is the very last change.
+  const last = latestAppliedOn(revision.plot_id)?.id === revision.id
+    || (revision.reverts && appliedOn.get(revision.plot_id)?.id === revision.id);
+  if (!last || !sameSnapshot(snapshotOf(shop), row.new_values)) {
+    return { problem: 'The page has changed since, so this can no longer be undone. Edit it instead.' };
+  }
+  const moved = moveOf.get(revision.id) ?? null;
+  if (moved && (getCurrentShop.get(moved.plot_id) || latestAppliedOn(moved.plot_id)?.id !== moved.id)) {
+    return { problem: `${moved.plot_id} has changed since, so this can no longer be undone. Edit it instead.` };
+  }
+  const back = [revision.action !== 'edit' && revision.shop_id && getShop.get(revision.shop_id), moved && getShop.get(moved.shop_id)]
+    .filter(Boolean);
+  for (const s of back) {
+    const other = ownersOtherShop(s.owner, revision.plot_id, moved?.plot_id);
+    if (other) return { problem: `${s.owner} has a shop at ${other.plot_id} now, so this can no longer be undone.` };
+  }
+  return { shop, row, moved };
+}
+
+// A suggestion sent back to the review queue (7.20: a reverted approval or a
+// reopened rejection): a new pending copy, by the same author, with the same
+// base and proposal. Its images (taken off the page by a revert, or kept for
+// a while after a rejection) wait for review again; ones already deleted are
+// left out. Returns { id, lostImages }.
+const markImagePending = db.prepare("UPDATE images SET status = 'pending' WHERE id = ? AND status IN ('removed', 'rejected')");
+const setCopiedFrom = db.prepare('UPDATE revisions SET copied_from = ? WHERE id = ?');
+export function requeueSuggestion(revision) {
+  const proposed = parse(revision.proposed);
+  let lostImages = 0;
+  if (proposed) {
+    const kept = (id) => !!getImageRow.get(id);
+    const ids = imageIdsOf(proposed);
+    lostImages = ids.filter((id) => !kept(id)).length;
+    proposed.image_ids = (proposed.image_ids ?? []).filter(kept);
+    if (proposed.icon_id && !kept(proposed.icon_id)) proposed.icon_id = null;
+    ids.filter(kept).forEach((id) => markImagePending.run(id));
+  }
+  const id = insertRevision.run({
+    plot_id: revision.plot_id, shop_id: revision.shop_id, action: revision.action, base: revision.base,
+    proposed: json(proposed), summary: revision.summary, author_id: revision.author_id, direct: 0, status: 'pending',
+    reviewer_id: null, old_values: null, new_values: null, reverts: null,
+  }).lastInsertRowid;
+  setCopiedFrom.run(revision.id, id);
+  return { id, lostImages };
+}
+
+// A rejected suggestion's new images are kept REJECTED_HOURS (lib/images.js
+// deletes them after that), so a reopened suggestion still has them.
+const markImageRejected = db.prepare(
+  "UPDATE images SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'",
+);
+export const holdRejectedImages = (proposed) => imageIdsOf(proposed).forEach((id) => markImageRejected.run(id));
+
 export function applyUndo({ revision, shop, account, moved = null }) {
   const credit = ` (undo of #${revision.id})`;
   if (revision.action === 'edit') {

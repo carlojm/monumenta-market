@@ -59,3 +59,30 @@ test("a player deleting their own comment erases it", async () => {
   assert.equal(rowOf(own), undefined, 'gone from the database');
   assert.equal((await as('ModTester').post(`/api/admin/comments/${own}/restore`)).status, 404);
 });
+
+// 7.5: tapping your pressed vote again takes it back.
+test('a player can take back their own latest vote, and only that', async () => {
+  const c = await post('Tester', 'Has a beacon');
+  const mine = async (name) => (await as(name).get(`/api/plots/${P}`)).body.shop.comments.find((x) => x.id === c);
+
+  let r = await as('Tester').post(`/api/comments/${c}/vote`, { vote: 'accurate' });
+  assert.equal(r.body.accuracy_mine, true);
+  assert.equal((await mine('Tester')).accuracy_mine, true, 'the card says it was you');
+  assert.equal((await mine('ModTester')).accuracy_mine, false, "and not someone else's");
+  assert.equal((await mine(null)).accuracy_account_id, undefined, 'never who voted');
+
+  // A later vote by someone else stands.
+  await as('ModTester').post(`/api/comments/${c}/vote`, { vote: 'outdated' });
+  assert.equal((await as('Tester').delete(`/api/comments/${c}/vote`)).status, 409, "can't undo someone else's");
+
+  // ModTester takes theirs back: the status returns to Tester's vote.
+  r = await as('ModTester').delete(`/api/comments/${c}/vote`);
+  assert.equal(r.status, 200, show(r));
+  assert.equal(r.body.accuracy, 'accurate');
+  assert.equal(r.body.accuracy_mine, false);
+
+  // Tester takes theirs back: no status at all.
+  r = await as('Tester').delete(`/api/comments/${c}/vote`);
+  assert.equal(r.body.accuracy, null);
+  assert.equal((await as(null).delete(`/api/comments/${c}/vote`)).status, 401);
+});

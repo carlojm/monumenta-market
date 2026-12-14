@@ -147,3 +147,59 @@ test('desktop: an inline card, with focus handled', async ({ browser }) => {
   expect(small, 'everything at least 24px').toEqual([]);
   await expectNoProblems(d);
 });
+
+// 7.5 and 7.10: tapping your vote again takes it back; outdated comments sit
+// in a closed section at the end, but only once the card loads again.
+test('votes can be taken back, and outdated comments move to their own section on reload', async ({ browser }) => {
+  const id = (await server.as('Tester').post('/api/plots/lime-2/comments', { body: 'Sells cooked cod' })).body.id;
+  const page = await pageAs(browser, server, 'Tester', PHONE);
+  await page.goto('/plot/lime-2');
+  const dialog = page.locator('dialog');
+  await dialog.getByRole('tab', { name: 'Comments' }).click();
+  const comment = dialog.locator('.plot-detail__comments li', { hasText: 'Sells cooked cod' });
+  const outdated = comment.getByRole('button', { name: 'Outdated' });
+
+  await outdated.click();
+  await expect(outdated).toHaveAttribute('aria-pressed', 'true');
+  await expect(comment, 'grays out where it is').toHaveClass(/plot-detail__comment--outdated/);
+  await outdated.click();
+  await expect(outdated, 'tapped again: taken back').toHaveAttribute('aria-pressed', 'false');
+  await expect(comment).not.toHaveClass(/plot-detail__comment--outdated/);
+
+  await outdated.click();
+  await expect(outdated).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await dialog.getByRole('tab', { name: 'Comments' }).click();
+  const section = dialog.locator('.plot-detail__outdated-comments');
+  await expect(section.locator('summary')).toHaveText('Outdated comments (1)');
+  await expect(section.getByText('Sells cooked cod'), 'closed until opened').toBeHidden();
+  await section.locator('summary').click();
+  await expect(section.getByText('Sells cooked cod')).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Outdated' }), 'still yours to take back').toHaveAttribute('aria-pressed', 'true');
+  await expectNoProblems(page);
+  await server.as('Tester').delete(`/api/comments/${id}`);
+});
+
+// A status report can be taken back right after sending (7.5).
+test('Undo right after a report takes it back and brings the form back', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/plot/lime-3');
+  const dialog = page.locator('dialog');
+  const status = dialog.locator('.plot-detail__status');
+  const before = await status.textContent();
+
+  await dialog.getByRole('button', { name: 'Inactive', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Locked', exact: true }).click();
+  await dialog.locator('.plot-detail__submit').click();
+  await expect(status).toContainText('Inactive');
+  const undo = dialog.getByRole('button', { name: 'Undo' });
+  await expect(undo, 'focus moves to Undo').toBeFocused();
+
+  await undo.click();
+  await expect(page.locator('[role=status]').first()).toContainText('Report undone');
+  await expect(status).toHaveText(before);
+  await expect(dialog.locator('.plot-detail__chips button').first(), 'the form is back, focused').toBeFocused();
+  await page.reload();
+  await expect(status, 'gone from the server too').toHaveText(before);
+  await expectNoProblems(page);
+});

@@ -95,6 +95,20 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
   await expectNoProblems(page);
 });
 
+test('words found together rank first, and the snippet shows them from the About text', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await page.getByPlaceholder('Search shops, owners, comments...').fill('ephemeral enhancement');
+  await expect(page.locator('.plot-table__row--dimmed').first()).toBeVisible();
+  const ids = await page.locator('.plot-table__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
+  // Both say "Ephemeral Enhancement(s)"; other Ephemeral shops come after.
+  expect(ids.slice(0, 2).sort()).toEqual(['lime-8', 'shifting-7']);
+  const lime8 = page.locator('tr', { has: page.locator('[data-plot-id="lime-8"]') });
+  await expect(lime8.locator('.plot-table__match-field')).toHaveText('About:');
+  await expect(lime8.locator('.plot-table__match mark')).toHaveText(/^ephemeral enhancement$/i);
+  await expectNoProblems(page);
+});
+
 test('"Last page edit" sorts by the shop page\'s last change', async ({ browser }) => {
   await edit(server.as, 'ModTester', 'corridors-3', { description: 'Just edited.' });
   const page = await pageAs(browser, server, null, DESKTOP);
@@ -120,4 +134,20 @@ test('phones: name and status only; searching, the matched text gets the most ro
   expect(shop.width / table.width, 'the name no longer takes half').toBeLessThan(0.42);
   expect(match.width).toBeGreaterThan(status.width);
   await expectNoProblems(page);
+});
+
+// main.jsx: iOS zooms into text fields when they're tapped, unless the
+// viewport says maximum-scale=1. Other phones keep the plain setting, since
+// there it would also block pinch zoom.
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+test('iPhones get maximum-scale=1, so tapping a field doesn\'t zoom; other phones don\'t', async ({ browser }) => {
+  const viewport = (page) => page.locator('meta[name="viewport"]').getAttribute('content');
+  const iphone = await pageAs(browser, server, null, { ...PHONE, userAgent: IPHONE_UA });
+  await iphone.goto('/');
+  expect(await viewport(iphone)).toContain('maximum-scale=1');
+  const android = await pageAs(browser, server, null, PHONE);
+  await android.goto('/');
+  expect(await viewport(android)).not.toContain('maximum-scale');
+  await expectNoProblems(iphone);
+  await expectNoProblems(android);
 });

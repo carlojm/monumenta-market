@@ -13,7 +13,9 @@ function keptLabel(kind, kept) {
 // "Show changes" for one page revision (the Mod log and Your edits), folded
 // in a native <details> so Find in page still reaches the text. Each field
 // that changed as a word diff, with how a clash was settled (`d.resolved`)
-// and text changed while approving (`d.edited`: { field, suggested }).
+// and text changed while approving (`d.edited`: { field, suggested }; and
+// `d.tags_fixed` / `d.images_fixed` when the reviewer changed the suggested
+// tags or images).
 // `kind` is the mod log's ('approve', 'publish', …); `fixedLabel` names an
 // edited field.
 function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
@@ -46,12 +48,15 @@ function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
         })}
         {tags && (
           <div className="revision-changes__field">
-            <span className="revision-changes__label">Tags</span>
+            <span className="revision-changes__label">
+              Tags{d.tags_fixed && <span className="revision-changes__muted"> {fixedLabel}</span>}
+            </span>
             {tags.added.length > 0 && <p className="diff-text">Added <ins>{tags.added.join(', ')}</ins></p>}
             {tags.removed.length > 0 && <p className="diff-text">Removed <del>{tags.removed.join(', ')}</del></p>}
           </div>
         )}
         <ImageChanges images={d.images} icon={d.icon} fieldClass="revision-changes__field" labelClass="revision-changes__label" />
+        {d.images_fixed && <p className="revision-changes__muted">Images {fixedLabel}</p>}
       </div>
     </details>
   );

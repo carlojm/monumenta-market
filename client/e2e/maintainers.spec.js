@@ -18,6 +18,7 @@ async function openForm(browser, name, plot, options = PHONE) {
   await page.goto(`/plot/${plot}`);
   const card = page.locator('dialog, section.plot-detail__sheet').first();
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   return { page, card, form: card.locator('form.shop-edit') };
 }
 
@@ -57,7 +58,7 @@ test('a maintainer edits directly', async ({ browser }) => {
   const { page, card, form } = await openForm(browser, 'Tester', P);
   await expect(form.locator('h3')).toHaveText('Editing');
   await expect(form.getByText('reviews it before it shows')).toHaveCount(0);
-  await textbox(form, 'Palette').fill('Maintainer palette');
+  await textbox(form, 'Appearance').fill('Maintainer palette');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Edit saved.');
   expect(shopOn(P).palette).toBe('Maintainer palette');
@@ -90,6 +91,7 @@ test("changing the maintainers turns a maintainer's edit into a suggestion", asy
   await owner.locator('.pending-edits').getByRole('button', { name: 'Show' }).click();
   const item = owner.locator('.pending-edits__list > li').first();
   await expect(item.locator('.pending-edits__label')).toHaveText(['Maintainers']);
+  await item.getByRole('checkbox', { name: /names are spelled correctly/ }).check(); // 7.22
   await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(owner.locator('dialog .plot-detail__notice')).toContainText('Edit approved.');
   expect(shopOn(P).maintainers).toBe('Tester, Nobody_1, Friend');
@@ -111,7 +113,7 @@ test('a moderator sets maintainers on a guild shop in the admin editor', async (
   await page.getByRole('button', { name: 'Plots' }).click();
   await page.getByPlaceholder(/filter|search/i).first().fill(G);
   await page.getByRole('button', { name: new RegExp(G) }).first().click();
-  const field = page.getByLabel('Maintainers (Minecraft names, separated by commas)');
+  const field = page.getByLabel('Maintainers');
   await field.fill('Player2');
   await page.getByRole('button', { name: /^Save/ }).click();
   await expect.poll(() => shopOn(G)?.maintainers).toBe('Player2');

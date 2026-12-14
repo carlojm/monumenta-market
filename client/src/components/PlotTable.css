@@ -82,9 +82,11 @@
   color: var(--text);
 }
 
+/* A tint of the accent, with the row's own text color: marks the words
+   without shouting over the rest of the row. */
 .plot-table mark {
-  background-color: var(--accent);
-  color: var(--accent-contrast);
+  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
   padding: 0 1px;
   border-radius: 2px;
 }

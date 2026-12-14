@@ -24,6 +24,7 @@ export const KINDS = ['gallery', 'icon'];
 export const MAX_UPLOAD_MB = 10;
 export const MAX_PER_DAY = 20; // uploads per account, staff excepted
 export const DRAFT_HOURS = 24; // uploads never sent in an edit are deleted after this
+export const REJECTED_HOURS = 48; // a rejected suggestion's images, kept so it can be reopened (7.20)
 const MIN_SIZE = { gallery: [640, 360], icon: [16, 16] }; // 16: a Minecraft item's texture
 const FULL_SIZE = 1920; // longest side, for the full-size viewer
 const CARD_WIDTH = 960; // the card's carousel (twice its width, for sharp screens)
@@ -145,9 +146,11 @@ export async function deleteDraft(image) {
 
 // --- Clean-up: drafts never sent in an edit are deleted after DRAFT_HOURS ---
 
-const expiredDrafts = db.prepare(
-  `SELECT * FROM images WHERE status = 'draft' AND created_at < datetime('now', '-${DRAFT_HOURS} hours')`,
-);
+// ...and a rejected suggestion's images after REJECTED_HOURS.
+const expiredDrafts = db.prepare(`
+  SELECT * FROM images WHERE (status = 'draft' AND created_at < datetime('now', '-${DRAFT_HOURS} hours'))
+    OR (status = 'rejected' AND reviewed_at < datetime('now', '-${REJECTED_HOURS} hours'))
+`);
 
 export async function deleteExpiredDrafts() {
   const expired = expiredDrafts.all();
@@ -159,7 +162,7 @@ export async function deleteExpiredDrafts() {
 // At startup and then every hour.
 export function scheduleImageCleanup() {
   const run = () => deleteExpiredDrafts()
-    .then((n) => { if (n) console.log(`Deleted ${n} image drafts older than ${DRAFT_HOURS} hours`); })
+    .then((n) => { if (n) console.log(`Deleted ${n} expired image drafts and rejected images`); })
     .catch((err) => console.error('Image clean-up failed:', err.message));
   run();
   setInterval(run, 60 * 60 * 1000).unref();

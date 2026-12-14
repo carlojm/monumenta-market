@@ -154,7 +154,7 @@ export function createSchema() {
       group_id INTEGER REFERENCES tag_groups(id),  -- stock tags only
       color TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'approved',   -- 'approved' | 'pending' (a suggestion)
+      status TEXT NOT NULL DEFAULT 'approved',   -- 'approved' | 'pending' (a suggestion) | 'retired' (hidden, 7.13)
       suggested_by INTEGER REFERENCES accounts(id),
       suggested_for_shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL,  -- the shop a suggestion came from
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -229,6 +229,20 @@ export function createSchema() {
 
   // Nov 2026: one shop per owner; a move closes the old shop as part of the new one (3.12).
   addColumnIfMissing('revisions', 'part_of', 'INTEGER REFERENCES revisions(id)');
+  // A suggestion sent back to Needs review (7.20: a reverted approval, a
+  // reopened rejection) is a new pending copy; this is the one it copies.
+  addColumnIfMissing('revisions', 'copied_from', 'INTEGER REFERENCES revisions(id)');
+  // An undo or revert (7.20): the revision it put back. Undos made before
+  // this column say so only in their summary ("Undo of #12"), so it's filled
+  // in from there.
+  if (!db.prepare('PRAGMA table_info(revisions)').all().some((c) => c.name === 'reverts')) {
+    addColumnIfMissing('revisions', 'reverts', 'INTEGER REFERENCES revisions(id)');
+    // Only ones that point at a revision that exists: a bad one would stop
+    // the server from starting.
+    db.exec(`UPDATE revisions SET reverts = CAST(substr(summary, 10) AS INTEGER)
+      WHERE direct = 1 AND part_of IS NULL AND summary GLOB 'Undo of #[0-9]*'
+        AND CAST(substr(summary, 10) AS INTEGER) IN (SELECT id FROM revisions)`);
+  }
 
   // Nov 2026: shops list the players who help run them (3.8).
   addColumnIfMissing('shops', 'maintainers', 'TEXT');
@@ -237,7 +251,7 @@ export function createSchema() {
   // so they count as approved gallery images. `storage_key` is the file name
   // in storage without its ending (lib/images.js); old images have none.
   addColumnIfMissing('images', 'kind', "TEXT NOT NULL DEFAULT 'gallery'"); // gallery | icon
-  addColumnIfMissing('images', 'status', "TEXT NOT NULL DEFAULT 'approved'"); // draft | pending | approved | removed (lib/revisions.js)
+  addColumnIfMissing('images', 'status', "TEXT NOT NULL DEFAULT 'approved'"); // draft | pending | approved | removed | rejected (kept 48 hours, lib/revisions.js)
   addColumnIfMissing('images', 'account_id', 'INTEGER REFERENCES accounts(id)');
   addColumnIfMissing('images', 'storage_key', 'TEXT');
   addColumnIfMissing('images', 'card_url', 'TEXT');
@@ -253,6 +267,9 @@ export function createSchema() {
   // show nowhere else.
   addColumnIfMissing('comments', 'deleted_at', 'TEXT');
   addColumnIfMissing('comments', 'deleted_by', 'INTEGER REFERENCES accounts(id)');
+  // Undoing a status report (7.5): a hash of the one-time code the reporter's
+  // browser was given. Reports stay anonymous; the code is the only link.
+  addColumnIfMissing('reports', 'undo_hash', 'TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS images_account ON images(account_id)');
   // 11/24: images became part of edits. A pending image belongs to a pending
   // edit; one no pending edit mentions (from before, or orphaned) becomes a

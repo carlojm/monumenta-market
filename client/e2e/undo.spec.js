@@ -32,6 +32,7 @@ test("the owner undoes an edit", async ({ browser }) => {
   const firstTag = query('SELECT name FROM tags WHERE id = ?', beforeTags[0]).name;
   await open(browser, 'ShopOwner', 'corridors-2', DESKTOP);
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await tb(form, 'About').fill('Undo me');
   await form.getByRole('button', { name: `Remove ${firstTag}` }).click();
   await form.getByRole('button', { name: 'Force edit' }).click();
@@ -56,7 +57,8 @@ test("the owner undoes an edit", async ({ browser }) => {
 
 test("after someone else's edit, Undo explains it can't", async () => {
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await tb(form, 'Palette').fill('Owner palette');
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await tb(form, 'Appearance').fill('Owner palette');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(notice()).toContainText('Edit saved.');
   await edit(server.as, 'ModTester', 'corridors-2', { stock: 'Mod stock' });
@@ -79,7 +81,8 @@ test('a moderator undoes "A new shop is here"', async ({ browser }) => {
   const before = comments();
   await open(browser, 'ModTester', 'corridors-7', PHONE);
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await form.getByRole('button', { name: 'A new shop is here' }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await form.getByRole('button', { name: 'New shop' }).click();
   await tb(form, 'Owner').fill('Temp');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(notice()).toContainText('Edit saved.');
@@ -96,7 +99,8 @@ test('a moderator undoes "A new shop is here"', async ({ browser }) => {
 test('a moderator undoes "The plot is now empty"', async () => {
   const old = current('corridors-7');
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await form.getByRole('button', { name: 'The plot is now empty' }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await form.getByRole('button', { name: 'Empty plot' }).click();
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(card.locator('h2')).toContainText('Vacant plot');
   expect(current('corridors-7')).toBeUndefined();

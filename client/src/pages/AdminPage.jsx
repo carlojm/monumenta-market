@@ -55,7 +55,8 @@ function StaffArea({ account }) {
       {tab === 'comments' && <AdminComments />}
       {tab === 'tags' && <AdminTags />}
       {tab === 'accounts' && account.role === 'admin' && <AdminAccounts />}
-      {tab === 'modlog' && <AdminModLog />}
+      {/* A Revert can send a suggestion back to Needs review: its count reloads. */}
+      {tab === 'modlog' && <AdminModLog onReverted={refreshReview} />}
     </>
   );
 }

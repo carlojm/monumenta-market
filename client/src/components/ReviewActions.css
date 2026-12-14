@@ -36,7 +36,7 @@
   gap: 0.25rem;
 }
 
-.review-actions__field input,
+.review-actions__field input[type="text"],
 .review-actions__field textarea {
   width: 100%;
   font: inherit;
@@ -44,6 +44,95 @@
 
 .review-actions__field textarea {
   resize: vertical;
+}
+
+/* Edit and approve's screenshots: a thumbnail, what the suggestion does
+   with it, and Keep or Remove. Left out ones are faded, like struck text. */
+.review-actions__images {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.review-actions__images li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.review-actions__images img {
+  inline-size: 6rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.review-actions__images button {
+  margin-inline-start: auto;
+}
+
+.review-actions__image--dropped img {
+  opacity: 0.4;
+}
+
+.review-actions__icons {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-actions__icons legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.review-actions__icons label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.review-actions__icons img {
+  inline-size: 2rem;
+  block-size: 2rem;
+  image-rendering: pixelated; /* small item textures stay crisp */
+  border-radius: var(--radius-sm);
+}
+
+/* "Suggested" beside a field the suggestion changes, like "Edited" in the
+   card's form. */
+.review-actions__suggested {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* Confirmations before Approve (7.22): a box and its sentence per line. */
+.review-actions__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.review-actions__checks label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.review-actions__checks input {
+  margin-block-start: 0.2rem;
+  flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+  .review-actions__checks input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
 }
 
 .review-actions__muted {

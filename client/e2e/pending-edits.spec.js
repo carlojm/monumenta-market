@@ -23,6 +23,7 @@ test('your suggestion shows, and survives a reload', async () => {
   const own = (await snapshot(server.as, PLOT)).tag_ids;
   const tag = tags.find((t) => !own.includes(t.id)).name;
   await card().getByRole('button', { name: 'Edit', exact: true }).click();
+  await card().locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   const form = card().locator('form.shop-edit');
   const about = form.getByRole('textbox', { name: 'About', exact: true });
   await about.fill(`${await about.inputValue()} Also sells slime.`);
@@ -93,6 +94,7 @@ test('withdraw from the list', async () => {
 
 test('hidden while editing', async () => {
   await card().getByRole('button', { name: 'Edit', exact: true }).click();
+  await card().locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await expect(pending()).toHaveCount(0);
   await card().locator('form.shop-edit').getByRole('button', { name: 'Cancel' }).click();
   await expect(pending()).toBeVisible();

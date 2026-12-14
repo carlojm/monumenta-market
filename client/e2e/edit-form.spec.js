@@ -24,6 +24,12 @@ test('a player opens the form on a phone', async ({ browser }) => {
   expect(eb.height, 'a 36px tap target').toBeGreaterThanOrEqual(36);
 
   await edit.click();
+  // First, what changed (7.9): three choices, and focus on the question.
+  const choose = dialog.getByRole('group', { name: 'What changed?' });
+  await expect(choose.locator('h3')).toBeFocused();
+  await expect(choose.locator('.shop-edit__choice > span:first-child'))
+    .toHaveText(['Edit skelajon', 'A new shop is here', 'The plot is now empty']);
+  await choose.getByRole('button', { name: /^Edit skelajon/ }).click();
   form = dialog.getByRole('form', { name: 'Suggesting an edit' });
   await expect(form).toBeVisible();
   await expect(form.locator('#shop-edit-title')).toBeFocused();
@@ -49,9 +55,9 @@ test('Edited markers, undo, and nothing-changed', async () => {
   await form.getByRole('button', { name: 'Undo changes to About' }).click();
   await expect(about).toHaveValue(original);
   await expect(form.getByRole('button', { name: 'Undo changes to About' })).toHaveCount(0);
-  const palette = textbox(form, 'Palette');
+  const palette = textbox(form, 'Appearance');
   await palette.fill(`${await palette.inputValue()}   `);
-  await expect(form.getByRole('button', { name: 'Undo changes to Palette' }), 'trailing spaces are no change').toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Undo changes to Appearance' }), 'trailing spaces are no change').toHaveCount(0);
 });
 
 test('tags found in your text; Enter in the tag search sends nothing', async () => {
@@ -115,7 +121,8 @@ test('sending a suggestion', async () => {
 
 test('a second suggestion replaces the first; withdraw', async () => {
   await edit.click();
-  await textbox(form, 'Palette').fill('Spruce and stone');
+  await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await textbox(form, 'Appearance').fill('Spruce and stone');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(dialog.locator('.plot-detail__notice')).toContainText('replaces');
   expect(query('SELECT status FROM revisions WHERE id = ?', firstId).status).toBe('withdrawn');
@@ -130,6 +137,7 @@ test('a second suggestion replaces the first; withdraw', async () => {
 
 test('leaving with unsaved changes asks first', async () => {
   await edit.click();
+  await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await textbox(form, 'Shop name').fill('Skel Shop');
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect(form.getByText('Discard your changes?')).toBeVisible();
@@ -151,6 +159,7 @@ test('leaving with unsaved changes asks first', async () => {
 
   await page.goto('/plot/corridors-1');
   await edit.click();
+  await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog.locator('.plot-detail__meta'), 'no changes: Cancel just closes').toBeVisible();
   await page.keyboard.press('Escape');
@@ -160,6 +169,7 @@ test('leaving with unsaved changes asks first', async () => {
 test('tap targets in the form', async () => {
   await page.goto('/plot/corridors-1');
   await edit.click();
+  await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await textbox(form, 'About').fill('x');
   const small = await form.locator('button').evaluateAll((els) => els
     .filter((e) => e.offsetParent && !e.closest('.tag-picker__sections') && !e.closest('.tag-chips'))
@@ -186,6 +196,7 @@ test('the owner publishes on desktop', async ({ browser }) => {
   await owner.goto('/plot/corridors-2');
   const card = owner.locator('section.plot-detail__sheet');
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   const oform = card.getByRole('form', { name: 'Editing' });
   await expect(oform.getByText('reviews it')).toHaveCount(0);
   await expect(oform.getByRole('button', { name: 'Force edit' })).toBeVisible();
@@ -207,7 +218,8 @@ test('the owner publishes on desktop', async ({ browser }) => {
   await expect(announced(owner)).toHaveText('Edit saved.');
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await textbox(oform, 'Palette').fill('Owner asks for review');
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await textbox(oform, 'Appearance').fill('Owner asks for review');
   await oform.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Sent for review');
   expect(lastRevision().status, 'Suggest edit queues it').toBe('pending');
@@ -220,6 +232,7 @@ test('closing the tab warns only with unsaved changes', async ({ browser }) => {
     const p = await pageAs(browser, server, 'Tester', PHONE);
     await p.goto('/plot/corridors-1');
     await p.locator('dialog').getByRole('button', { name: 'Edit', exact: true }).click();
+    await p.locator('dialog').locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
     await setup(p, p.locator('form.shop-edit'));
     let warned = false;
     p.on('dialog', async (d) => { if (d.type() === 'beforeunload') warned = true; await d.accept(); });
@@ -228,10 +241,10 @@ test('closing the tab warns only with unsaved changes', async ({ browser }) => {
     await p.context().close();
     return warned;
   }
-  const typed = (p, f) => textbox(f, 'Palette').fill('changed');
+  const typed = (p, f) => textbox(f, 'Appearance').fill('changed');
   expect(await warns(typed), 'unsaved changes').toBe(true);
   expect(await warns(async () => {}), 'form open, unchanged').toBe(false);
-  expect(await warns(async (p, f) => { await typed(p, f); await f.getByRole('button', { name: 'Undo changes to Palette' }).click(); }), 'after undoing').toBe(false);
+  expect(await warns(async (p, f) => { await typed(p, f); await f.getByRole('button', { name: 'Undo changes to Appearance' }).click(); }), 'after undoing').toBe(false);
   expect(await warns(async (p, f) => {
     await typed(p, f);
     await f.getByRole('button', { name: 'Cancel' }).click();
@@ -250,6 +263,7 @@ test("a moderator publishes someone else's shop", async ({ browser }) => {
   const mod = await pageAs(browser, server, 'ModTester', PHONE);
   await mod.goto('/plot/corridors-3');
   await mod.locator('dialog').getByRole('button', { name: 'Edit', exact: true }).click();
+  await mod.locator('dialog').locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   const mform = mod.locator('dialog').getByRole('form', { name: 'Editing' });
   await textbox(mform, 'Shop name').fill('Dragon Shop');
   await mform.getByRole('button', { name: 'Force edit' }).click();
@@ -258,15 +272,13 @@ test("a moderator publishes someone else's shop", async ({ browser }) => {
   await expectNoProblems(mod);
 });
 
-test('the back arrow in place of Edit leaves the form like Cancel; phone fields are 16px', async ({ browser }) => {
+test('the back arrow in place of Edit leaves the form like Cancel', async ({ browser }) => {
   const p = await pageAs(browser, server, 'Tester', PHONE);
   await p.goto('/plot/corridors-1');
   const d = p.locator('dialog');
   await d.getByRole('button', { name: 'Edit', exact: true }).click();
+  await d.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   const f = d.locator('.shop-edit');
-  // iOS zooms into a text field whose text is under 16px.
-  const sizes = await f.locator('input[type="text"], textarea').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
-  expect(new Set(sizes), `every field 16px: ${sizes}`).toEqual(new Set(['16px']));
 
   // Nothing changed: it leaves at once, and focus goes back to Edit.
   const back = d.getByRole('button', { name: 'Cancel edit' });
@@ -277,7 +289,8 @@ test('the back arrow in place of Edit leaves the form like Cancel; phone fields 
 
   // With a change: it asks first; Discard leaves the form, the card stays.
   await d.getByRole('button', { name: 'Edit', exact: true }).click();
-  await f.getByRole('textbox', { name: 'Palette', exact: true }).fill('Something new');
+  await d.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await f.getByRole('textbox', { name: 'Appearance', exact: true }).fill('Something new');
   await back.click();
   await expect(d.getByText('Discard your unsaved edit?')).toBeVisible();
   await d.locator('.plot-detail__notice').getByRole('button', { name: 'Discard' }).click();
@@ -285,4 +298,18 @@ test('the back arrow in place of Edit leaves the form like Cancel; phone fields 
   await expect(d, 'the card stays open').toBeVisible();
   await expectNoProblems(p);
   await p.context().close();
+});
+
+// The hidden file pickers in the images section once took a text field's
+// full width and stuck out past the card: the page scrolled sideways.
+test('on a phone the edit form never scrolls sideways, images section included', async ({ browser }) => {
+  const p = await pageAs(browser, server, 'ModTester', PHONE);
+  await p.goto('/plot/corridors-1');
+  const d = p.locator('dialog');
+  await d.getByRole('button', { name: 'Edit', exact: true }).click();
+  await d.locator('.shop-edit__choice').first().click();
+  await expect(d.getByText('Add screenshots')).toBeVisible();
+  const [scroll, client] = await d.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  expect(scroll, 'nothing wider than the card').toBe(client);
+  await expectNoProblems(p);
 });

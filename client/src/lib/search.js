@@ -30,16 +30,18 @@ const FIELD_LABELS = {
   guild_name: 'Guild',
   zone: 'Zone',
   id: 'Plot',
-  description: 'Description',
-  stock: 'Stock',
-  palette: 'Palette',
+  description: 'About',
+  stock: 'Keywords',
+  palette: 'Appearance',
   comment_text: 'Comments',
   tag_terms: 'Tag',
 };
 
-// Prefer showing a match from stock/description/comments over owner/zone,
-// since those are more informative as "why did this match."
-const FIELD_PRIORITY = ['tag_terms', 'stock', 'description', 'comment_text', 'palette', 'shop_name', 'guild_name', 'owner', 'id', 'zone'];
+// Which field the Match column shows when several matched: the About text
+// first, since a sentence says the most about why a shop matched; then
+// Keywords, then tags. A tag alone ("Ephemeral") can't tell "sells
+// Ephemeral Enhancements" apart from "is in the Ephemeral zone".
+const FIELD_PRIORITY = ['description', 'stock', 'tag_terms', 'comment_text', 'palette', 'shop_name', 'guild_name', 'owner', 'id', 'zone'];
 
 function buildSnippet(matches, record) {
   if (!matches || matches.length === 0) return null;
@@ -129,8 +131,14 @@ function findWord(record, word) {
   return null;
 }
 
-// The tier of the worst-placed word, and where the first word is.
+// The tier of the worst-placed word, and where the first word is. A search
+// of several words found together, as typed, beats them all (tier -1), and
+// the snippet shows that spot.
 function exactness(record, words) {
+  if (words.length > 1) {
+    const phrase = findWord(record, words.join(' '));
+    if (phrase) return { tier: -1, first: phrase };
+  }
   let tier = 0;
   let first = null;
   for (const word of words) {

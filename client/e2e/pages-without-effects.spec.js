@@ -24,6 +24,19 @@ test('admin Tags: loads, and adding a tag shows it', async ({ browser }) => {
   expect(query("SELECT status FROM tags WHERE name = 'Test Category'").status).toBe('approved');
 });
 
+test('admin Tags: Retire moves a tag to "Retired tags", and Bring back returns it (7.13)', async () => {
+  const row = page.locator('.admin-tags__row', { hasText: 'Test Category' }).first();
+  await row.getByRole('button', { name: 'Retire' }).click();
+  const retired = page.locator('details', { hasText: 'Retired tags' });
+  await expect(retired.locator('summary')).toHaveText('Retired tags (1)');
+  expect(query("SELECT status FROM tags WHERE name = 'Test Category'").status).toBe('retired');
+  await retired.locator('summary').click();
+  await retired.getByRole('button', { name: 'Bring back' }).click();
+  await expect(retired).toHaveCount(0);
+  expect(query("SELECT status FROM tags WHERE name = 'Test Category'").status).toBe('approved');
+  await page.getByPlaceholder('Find a tag (names and aliases)…').fill('');
+});
+
 test('admin Auto-tag: confident matches start ticked; a click unticks; adding works', async () => {
   await page.getByText('Auto-tag shops from their descriptions').click();
   const bar = page.locator('.admin-autotag__bar');
@@ -81,7 +94,7 @@ test('the plot editor warns before leaving only with unsaved edits', async ({ br
     await p.goto('/admin');
     await p.locator('.admin-page__tabs').getByRole('button', { name: 'Plots', exact: true }).click();
     await p.getByRole('button', { name: /corridors-2/ }).first().click();
-    await expect(p.getByLabel('Block palette')).toBeVisible();
+    await expect(p.getByLabel('Appearance')).toBeVisible();
     await edit(p);
     let warned = false;
     p.on('dialog', async (d) => { if (d.type() === 'beforeunload') warned = true; await d.accept(); });
@@ -91,7 +104,24 @@ test('the plot editor warns before leaving only with unsaved edits', async ({ br
     return warned;
   }
   expect(await warns(async () => {}), 'nothing changed').toBe(false);
-  expect(await warns((p) => p.getByLabel('Block palette').fill('changed')), 'unsaved edits').toBe(true);
+  expect(await warns((p) => p.getByLabel('Appearance').fill('changed')), 'unsaved edits').toBe(true);
+});
+
+test("the plot editor uses the card form's labels, guild fields only on guild plots, and links to the card (7.14)", async ({ browser }) => {
+  const p = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await p.goto('/admin');
+  await p.locator('.admin-page__tabs').getByRole('button', { name: 'Plots', exact: true }).click();
+  await p.getByRole('button', { name: /corridors-2/ }).first().click();
+  const labels = p.locator('.admin-editor__form label > span:first-child');
+  await expect(labels).toContainText(['Owner', 'Maintainers', 'Shop name', 'About', 'Keywords', 'Appearance', 'Banner color']);
+  await expect(p.getByLabel('Guild name'), 'not a guild plot').toHaveCount(0);
+  await expect(p.getByRole('link', { name: 'View on site' })).toHaveAttribute('href', '/plot/corridors-2');
+  const guildPlot = (await server.as(null).get('/api/plots')).body.find((x) => x.is_guild && x.shop).id;
+  await p.getByPlaceholder('Filter by id, zone, owner…').fill(guildPlot);
+  await p.getByRole('button', { name: new RegExp(guildPlot) }).first().click();
+  await expect(p.getByLabel('Guild name')).toBeVisible();
+  await expectNoProblems(p);
+  await p.context().close();
 });
 
 test('the toolbar menus close on a click outside and on Escape', async ({ browser }) => {

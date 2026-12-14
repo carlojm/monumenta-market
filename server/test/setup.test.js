@@ -18,6 +18,10 @@ const login = (name, password = PASSWORD) => fetch(`${server.url}/api/auth/login
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }),
 });
 
+test("the health check answers (Fly's check, fly.toml)", async () => {
+  assert.deepEqual(await get('/api/health'), { ok: true });
+});
+
 test('the seed has the whole plot map, with ShopOwner on corridors-2', async () => {
   const plots = await get('/api/plots');
   assert.equal(plots.length, 168);

@@ -71,6 +71,25 @@
   color: var(--text);
 }
 
+/* About: the ⓘ icon in a square box, outlined and sized like the account
+   button beside it (the same border, corner, height and icon size). */
+.navbar__about,
+.navbar__about:visited {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+}
+
+.navbar__about:hover {
+  border-color: var(--accent);
+}
+
 .navbar__account,
 .navbar__account:visited {
   display: inline-flex;
@@ -80,7 +99,7 @@
   min-height: 2rem;
   padding: 0.25rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: var(--radius-control);
   color: var(--text);
   text-decoration: none;
   font-size: 0.9rem;
@@ -361,6 +380,11 @@
   margin-bottom: 0.6rem;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.admin-editor__view {
+  align-self: flex-start;
+  font-size: 0.875rem;
 }
 
 .admin-editor__hint {

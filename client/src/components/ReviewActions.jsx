@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import VersionChoice from './VersionChoice';
+import ColorInput from './ColorInput';
+import TagPicker from './TagPicker';
 import { FIELDS, OWNER } from '../lib/shopFields';
+import { tagsResource, useResource } from '../lib/resource';
 import './ReviewActions.css';
 
 async function post(url, body) {
@@ -10,16 +13,96 @@ async function post(url, body) {
   return data;
 }
 
-const EDITABLE = [OWNER, ...FIELDS];
-
-// The text fields a suggestion sets, with the text it sets them to: a new
-// shop's filled-in fields, or an edit's changes and clashes. Tags and colors
-// aren't editable here; they're applied as suggested.
-function editableFields(edit) {
-  if (edit.action === 'open') return EDITABLE.filter((f) => edit.proposed[f.key]).map((f) => [f, edit.proposed[f.key]]);
-  const set = new Map([...edit.changes.map((c) => [c.field, c.to]), ...edit.conflicts.map((c) => [c.field, c.mine])]);
-  return EDITABLE.filter((f) => set.has(f.key)).map((f) => [f, set.get(f.key)]);
+// "Edit and approve" (7.14) is the whole edit form, filled in with what
+// approving as it is would save (`edit.values`), so anything on the page can
+// be fixed while approving, tags included. An edit's owner can't change
+// here (that's "A new shop is here"); a new shop's can. Guild name only on
+// guild plots (or a shop that has one), like the card's form.
+function formFields(edit) {
+  const fields = FIELDS.filter((f) => !f.guildOnly || edit.is_guild || edit.values?.guild_name);
+  return edit.action === 'open' ? [OWNER, ...fields] : fields;
 }
+
+// The images part of Edit and approve: the page's screenshots and the
+// suggested ones, each kept or not (a suggested removal can be undone, a
+// suggested screenshot left out), and the icon to use when the suggestion
+// changes it. `value` is { imageIds, iconId }; `onChange` gets a new one.
+function ReviewImages({ edit, value, onChange }) {
+  const { current_images: now, image_info: info = {} } = edit;
+  if (!now) return null;
+  const suggested = edit.values;
+  const screenshots = [...new Set([...suggested.image_ids, ...now.image_ids])].filter((id) => info[id]);
+  const icons = [...new Set([now.icon_id, suggested.icon_id])].filter((id) => id && info[id]);
+  const toggle = (id) => onChange({
+    ...value,
+    imageIds: value.imageIds.includes(id) ? value.imageIds.filter((x) => x !== id) : [...value.imageIds, id],
+  });
+  const note = (id) => {
+    if (!now.image_ids.includes(id)) return 'Suggested';
+    if (!suggested.image_ids.includes(id)) return 'Suggested removing';
+    return null;
+  };
+  const iconName = `review-${edit.id}-icon`;
+
+  return (
+    <>
+      {screenshots.length > 0 && (
+        <div className="review-actions__field" role="group" aria-label="Screenshots">
+          <span>Screenshots</span>
+          <ul className="review-actions__images">
+            {screenshots.map((id, i) => {
+              const kept = value.imageIds.includes(id);
+              return (
+                <li key={id} className={kept ? undefined : 'review-actions__image--dropped'}>
+                  <img src={info[id].card_url} alt={`Screenshot ${i + 1}`} loading="lazy" />
+                  {note(id) && <span className="review-actions__suggested">{note(id)}</span>}
+                  <button type="button" onClick={() => toggle(id)} aria-label={`${kept ? 'Remove' : 'Keep'} screenshot ${i + 1}`}>
+                    {kept ? 'Remove' : 'Keep'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {(icons.length > 1 || now.icon_id !== suggested.icon_id) && (
+        <fieldset className="review-actions__field review-actions__icons">
+          <legend>Icon</legend>
+          {icons.map((id) => (
+            <label key={id}>
+              <input type="radio" name={iconName} checked={value.iconId === id} onChange={() => onChange({ ...value, iconId: id })} />
+              <img src={info[id].card_url} alt="" />
+              {id === now.icon_id ? 'Current icon' : 'Suggested icon'}
+            </label>
+          ))}
+          <label>
+            <input type="radio" name={iconName} checked={!value.iconId} onChange={() => onChange({ ...value, iconId: null })} />
+            No icon
+          </label>
+        </fieldset>
+      )}
+    </>
+  );
+}
+
+// Things the reviewer confirms before approving (7.22): ticked boxes above
+// Approve. Names that get edit rights (a new owner, changed maintainers),
+// and added pictures.
+function checksFor(edit) {
+  if (edit.stale || edit.action === 'vacate') return [];
+  const changed = (key) => (edit.action === 'open' ? !!edit.values?.[key]
+    : [...(edit.changes ?? []), ...(edit.conflicts ?? [])].some((c) => c.field === key));
+  const checks = [];
+  if (changed('owner') || changed('maintainers')) {
+    checks.push({ key: 'names', label: 'These names are spelled correctly and will give the right people edit permissions.' });
+  }
+  if (edit.images?.added.length > 0 || edit.icon?.to) {
+    checks.push({ key: 'images', label: 'These images are in-game screenshots and meet our guidelines.' });
+  }
+  return checks;
+}
+
+const canEdit = (edit) => !edit.stale && (edit.action === 'edit' || edit.action === 'open') && !!edit.values;
 
 // Approve or reject one suggestion (on the card for owners and mods, and in
 // Admin → Needs review). `edit` is a pending revision with the server's
@@ -27,7 +110,7 @@ function editableFields(edit) {
 //   Reject asks for an optional reason first.
 //   Approve asks which version to keep where the page changed since in the
 //   same fields; otherwise it applies at once.
-//   "Edit and approve" opens the suggested text to fix first (a typo, say).
+//   "Edit and approve" opens the whole form, filled in, to fix first.
 //   Clashing fields still need a version picked; that fills in their text.
 //   A suggestion for an earlier shop can only be rejected.
 function ReviewActions({ edit, onReviewed }) {
@@ -35,11 +118,18 @@ function ReviewActions({ edit, onReviewed }) {
   const [note, setNote] = useState('');
   const [choices, setChoices] = useState({});
   const [texts, setTexts] = useState({}); // field → text, in the 'edit' step
+  const [tagIds, setTagIds] = useState([]); // the tags, in the 'edit' step
+  const [images, setImages] = useState({ imageIds: [], iconId: null }); // and the images
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const catalog = useResource(tagsResource).data;
+  const checks = checksFor(edit);
+  const [ticked, setTicked] = useState([]); // keys of `checks` the reviewer ticked
   const conflicts = edit.conflicts ?? [];
-  const fields = edit.stale || edit.action === 'vacate' ? [] : editableFields(edit);
+  const fields = canEdit(edit) ? formFields(edit) : [];
   const clashing = (key) => conflicts.find((c) => c.field === key);
+  const suggests = (key) => edit.action === 'open'
+    ? !!edit.values?.[key] : (edit.changes ?? []).some((c) => c.field === key);
 
   const send = async (action, body) => {
     setBusy(true);
@@ -56,21 +146,29 @@ function ReviewActions({ edit, onReviewed }) {
   const versionText = (c, choice) => (choice === 'mine' ? c.mine : c.theirs) ?? '';
 
   const approve = () => {
+    const missing = checks.find((c) => !ticked.includes(c.key));
+    if (missing) {
+      setError('Tick the boxes above Approve first.');
+      return document.getElementById(`review-${edit.id}-check-${missing.key}`)?.focus();
+    }
     if (conflicts.length && !step) return setStep('resolve');
     if (conflicts.some((c) => !choices[c.field])) return setError('Choose a version for each field first.');
     const values = Object.fromEntries(conflicts.map((c) => [c.field, versionText(c, choices[c.field])]));
-    send('approve', { values: step === 'edit' ? { ...values, ...texts } : values });
+    const imageValues = edit.action === 'edit' ? { image_ids: images.imageIds, icon_id: images.iconId } : {};
+    send('approve', { values: step === 'edit' ? { ...values, ...texts, tag_ids: tagIds, ...imageValues } : values });
   };
 
-  // Clashing fields start empty until a version is picked; the rest start
-  // as suggested. A version picked in 'resolve' carries over.
+  // Every field starts as approving would save it; clashing ones start
+  // empty until a version is picked (one picked in 'resolve' carries over).
   const startEditing = () => {
     setError(null);
-    setTexts(Object.fromEntries(fields.flatMap(([f, text]) => {
+    setTexts(Object.fromEntries(fields.flatMap((f) => {
       const c = clashing(f.key);
-      if (!c) return [[f.key, text ?? '']];
+      if (!c) return [[f.key, edit.values[f.key] ?? '']];
       return choices[f.key] ? [[f.key, versionText(c, choices[f.key])]] : [];
     })));
+    setTagIds(edit.values.tag_ids ?? []);
+    setImages({ imageIds: edit.values.image_ids ?? [], iconId: edit.values.icon_id ?? null });
     setStep('edit');
   };
 
@@ -82,12 +180,22 @@ function ReviewActions({ edit, onReviewed }) {
 
   const textField = (f) => {
     const id = `review-${edit.id}-${f.key}`;
+    const set = (value) => setTexts({ ...texts, [f.key]: value });
     const Input = f.multiline ? 'textarea' : 'input';
     return (
       <div className="review-actions__field">
-        <label htmlFor={id}>{clashing(f.key) ? 'Text to keep' : f.label}</label>
-        <Input id={id} type={f.multiline ? undefined : 'text'} rows={f.multiline ? 4 : undefined} maxLength={f.max}
-          value={texts[f.key]} onChange={(e) => setTexts({ ...texts, [f.key]: e.target.value })} />
+        <label htmlFor={id}>
+          {clashing(f.key) ? 'Text to keep' : f.label}
+          {/* The full form shows every field; these are the ones the suggestion changes. */}
+          {suggests(f.key) && !clashing(f.key) && <span className="review-actions__suggested"> Suggested</span>}
+        </label>
+        {f.banner ? (
+          <span><ColorInput id={id} value={texts[f.key]} onChange={set} /></span>
+        ) : (
+          <Input id={id} type={f.multiline ? undefined : 'text'} rows={f.multiline ? 4 : undefined} maxLength={f.max}
+            value={texts[f.key]} onChange={(e) => set(e.target.value)} />
+        )}
+        {f.hint && !clashing(f.key) && <p className="review-actions__muted">{f.hint}</p>}
       </div>
     );
   };
@@ -110,8 +218,14 @@ function ReviewActions({ edit, onReviewed }) {
       )}
       {step === 'edit' && (
         <>
-          <p className="review-actions__muted">Fix anything before approving. Tags are applied as suggested.</p>
-          {fields.map(([f]) => {
+          <p className="review-actions__muted">Fix anything before approving.</p>
+          {edit.action === 'edit' && (
+            <div className="review-actions__field">
+              <span>Owner</span>
+              <span>{edit.values.owner}</span>
+            </div>
+          )}
+          {fields.map((f) => {
             const c = clashing(f.key);
             if (!c) return <div key={f.key}>{textField(f)}</div>;
             return (
@@ -121,6 +235,11 @@ function ReviewActions({ edit, onReviewed }) {
               </VersionChoice>
             );
           })}
+          <div className="review-actions__field" role="group" aria-label="Tags">
+            <span>Tags</span>
+            <TagPicker catalog={catalog} value={tagIds} onChange={setTagIds} />
+          </div>
+          {edit.action === 'edit' && <ReviewImages edit={edit} value={images} onChange={setImages} />}
         </>
       )}
       {step === 'reject' && (
@@ -130,6 +249,21 @@ function ReviewActions({ edit, onReviewed }) {
           </label>
           <input id={`review-${edit.id}-note`} type="text" value={note} maxLength={300} autoFocus
             onChange={(e) => setNote(e.target.value)} />
+        </div>
+      )}
+
+      {step !== 'reject' && !edit.stale && checks.length > 0 && (
+        <div className="review-actions__checks">
+          {checks.map((c) => (
+            <label key={c.key}>
+              <input type="checkbox" id={`review-${edit.id}-check-${c.key}`} checked={ticked.includes(c.key)}
+                onChange={(e) => {
+                  setError(null);
+                  setTicked(e.target.checked ? [...ticked, c.key] : ticked.filter((k) => k !== c.key));
+                }} />
+              {c.label}
+            </label>
+          ))}
         </div>
       )}
 
