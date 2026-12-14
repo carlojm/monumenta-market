@@ -9,6 +9,18 @@ import AccountProvider from './components/AccountProvider.jsx';
 import './index.css';
 import './App.css';
 
+// iPhones and iPads zoom the page into a text field whose text looks smaller
+// than 16px when it's tapped (at any Safari zoom level), and don't zoom back.
+// maximum-scale=1 stops that, and iOS still lets people pinch to zoom. Only
+// on iOS: Android browsers would block pinch zoom too, and they don't do the
+// tap zoom anyway. (iPads report themselves as Macs, but with a touch screen.)
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (ios) {
+  document.querySelector('meta[name="viewport"]')
+    .setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1');
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

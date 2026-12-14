@@ -258,15 +258,12 @@ test("a moderator publishes someone else's shop", async ({ browser }) => {
   await expectNoProblems(mod);
 });
 
-test('the back arrow in place of Edit leaves the form like Cancel; phone fields are 16px', async ({ browser }) => {
+test('the back arrow in place of Edit leaves the form like Cancel', async ({ browser }) => {
   const p = await pageAs(browser, server, 'Tester', PHONE);
   await p.goto('/plot/corridors-1');
   const d = p.locator('dialog');
   await d.getByRole('button', { name: 'Edit', exact: true }).click();
   const f = d.locator('.shop-edit');
-  // iOS zooms into a text field whose text is under 16px.
-  const sizes = await f.locator('input[type="text"], textarea').evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
-  expect(new Set(sizes), `every field 16px: ${sizes}`).toEqual(new Set(['16px']));
 
   // Nothing changed: it leaves at once, and focus goes back to Edit.
   const back = d.getByRole('button', { name: 'Cancel edit' });

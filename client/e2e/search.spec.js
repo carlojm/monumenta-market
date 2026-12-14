@@ -135,3 +135,19 @@ test('phones: name and status only; searching, the matched text gets the most ro
   expect(match.width).toBeGreaterThan(status.width);
   await expectNoProblems(page);
 });
+
+// main.jsx: iOS zooms into text fields when they're tapped, unless the
+// viewport says maximum-scale=1. Other phones keep the plain setting, since
+// there it would also block pinch zoom.
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+test('iPhones get maximum-scale=1, so tapping a field doesn\'t zoom; other phones don\'t', async ({ browser }) => {
+  const viewport = (page) => page.locator('meta[name="viewport"]').getAttribute('content');
+  const iphone = await pageAs(browser, server, null, { ...PHONE, userAgent: IPHONE_UA });
+  await iphone.goto('/');
+  expect(await viewport(iphone)).toContain('maximum-scale=1');
+  const android = await pageAs(browser, server, null, PHONE);
+  await android.goto('/');
+  expect(await viewport(android)).not.toContain('maximum-scale');
+  await expectNoProblems(iphone);
+  await expectNoProblems(android);
+});
