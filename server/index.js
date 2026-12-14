@@ -59,6 +59,13 @@ app.use(helmet({
     },
   },
 }));
+// Fly's health check (fly.toml) asks this every 30 seconds. Answering means
+// the app isn't frozen and can still read the database. Before the rate
+// limit, so the checks don't count against anything.
+app.get('/api/health', (req, res) => {
+  db.prepare('SELECT 1').get();
+  res.json({ ok: true });
+});
 app.use('/api', limits.api); // safety net: 300 requests a minute per IP (before parsing bodies)
 app.use(express.json());
 app.use(cookieParser());

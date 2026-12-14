@@ -27,6 +27,15 @@ primary_region = 'iad'
   auto_start_machines = true
   min_machines_running = 1
   processes = ['app']
+  # Marks the machine unhealthy (dashboard, `fly status`) when the app stops
+  # answering, and a deploy fails instead of going live if the new version
+  # never answers. It doesn't restart the machine: only the app exiting does.
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/api/health'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
 
 [[services]]                     # the verify server (Minecraft, raw TCP)
   protocol = 'tcp'
