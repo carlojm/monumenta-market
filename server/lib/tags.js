@@ -65,7 +65,11 @@ export function listTags() {
 // --- Setting a shop's tags. ---
 
 const approvedTagById = db.prepare("SELECT id, name FROM tags WHERE id = ? AND status = 'approved'");
-const currentTagIds = db.prepare('SELECT tag_id FROM shop_tags WHERE shop_id = ?');
+// A shop's live tags. Retired ones (7.13) are left out, so setting a shop's
+// tags never touches them: a retired tag comes back on the same shops.
+const currentTagIds = db.prepare(`
+  SELECT st.tag_id FROM shop_tags st JOIN tags t ON t.id = st.tag_id WHERE st.shop_id = ? AND t.status = 'approved'
+`);
 const addShopTag = db.prepare('INSERT OR IGNORE INTO shop_tags (shop_id, tag_id) VALUES (?, ?)');
 const removeShopTag = db.prepare('DELETE FROM shop_tags WHERE shop_id = ? AND tag_id = ?');
 const tagName = db.prepare('SELECT name FROM tags WHERE id = ?');
@@ -80,8 +84,10 @@ export function checkTagIds(input) {
   return { ids };
 }
 
-// Makes the shop's tags exactly `ids`. Returns the names added and removed.
-export function setShopTags(shopId, ids) {
+// Makes the shop's live tags exactly `ids` (retired ones in `ids` are
+// ignored, and the shop's retired ones stay). Returns the names added and removed.
+export function setShopTags(shopId, allIds) {
+  const ids = allIds.filter((id) => approvedTagById.get(id));
   const before = new Set(currentTagIds.all(shopId).map((r) => r.tag_id));
   const after = new Set(ids);
   const added = ids.filter((id) => !before.has(id));

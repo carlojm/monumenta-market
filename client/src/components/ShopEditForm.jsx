@@ -177,7 +177,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
   // and that shop closes. Names match ignoring case, like on the server.
   const typedOwner = mode === 'open' ? values.owner.trim().toLowerCase() : '';
   const movingFrom = typedOwner ? plots.find((p) => p.id !== plot.id && p.shop?.owner.toLowerCase() === typedOwner) : null;
-  const moveNote = movingFrom && `${movingFrom.shop.owner} already has a shop at ${movingFrom.id}. Opening this one closes it.`;
+  const moveNote = movingFrom && `${movingFrom.shop.owner} already has a shop at ${movingFrom.id}. Opening this shop closes that current shop.`;
 
   // The card (which asks before closing) and the browser's leave warning
   // hear about every change as it happens.

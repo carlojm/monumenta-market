@@ -154,7 +154,7 @@ export function createSchema() {
       group_id INTEGER REFERENCES tag_groups(id),  -- stock tags only
       color TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'approved',   -- 'approved' | 'pending' (a suggestion)
+      status TEXT NOT NULL DEFAULT 'approved',   -- 'approved' | 'pending' (a suggestion) | 'retired' (hidden, 7.13)
       suggested_by INTEGER REFERENCES accounts(id),
       suggested_for_shop_id INTEGER REFERENCES shops(id) ON DELETE SET NULL,  -- the shop a suggestion came from
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,

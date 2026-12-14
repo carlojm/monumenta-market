@@ -132,6 +132,12 @@ function TagRow({ tag, groups, isFirst, isLast, onChanged }) {
           <button type="button" onClick={() => move('up')} disabled={busy || isFirst} aria-label={`Move ${tag.name} up`}>↑</button>
           <button type="button" onClick={() => move('down')} disabled={busy || isLast} aria-label={`Move ${tag.name} down`}>↓</button>
           {!editing && <button type="button" onClick={startEdit}>Edit</button>}
+          {/* Reversible (it moves to "Retired tags"), so no confirmation. */}
+          {!editing && (
+            <button type="button" disabled={busy} onClick={() => run(() => send(`/api/admin/tags/${tag.id}/retire`, 'POST'))}>
+              Retire
+            </button>
+          )}
         </span>
       </div>
       {editing && (
@@ -143,6 +149,38 @@ function TagRow({ tag, groups, isFirst, isLast, onChanged }) {
           </div>
         </form>
       )}
+      {error && <p className="admin-comments__error">{error}</p>}
+    </li>
+  );
+}
+
+// A retired tag (7.13): hidden from players, still linked to its shops.
+// Bringing it back shows it on those shops again.
+function RetiredRow({ tag, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const restore = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await send(`/api/admin/tags/${tag.id}/restore`, 'POST');
+      await onChanged();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="admin-tags__row">
+      <div className="admin-tags__summary">
+        <Chip tag={tag} />
+        <span className="admin-comments__muted">
+          kept on {tag.shop_count} shop{tag.shop_count === 1 ? '' : 's'}
+        </span>
+        <span className="admin-tags__actions">
+          <button type="button" disabled={busy} onClick={restore}>Bring back</button>
+        </span>
+      </div>
       {error && <p className="admin-comments__error">{error}</p>}
     </li>
   );
@@ -280,6 +318,7 @@ function AdminTags() {
 
   const approved = data.tags.filter((t) => t.status === 'approved');
   const pending = data.tags.filter((t) => t.status === 'pending');
+  const retired = data.tags.filter((t) => t.status === 'retired');
   const q = query.trim().toLowerCase();
   const matches = (t) => !q || [t.name, ...t.aliases].some((term) => term.toLowerCase().includes(q));
   const sections = [
@@ -355,6 +394,18 @@ function AdminTags() {
           </section>
         );
       })}
+
+      {retired.length > 0 && (
+        <details className="admin-tags__groups">
+          <summary>Retired tags ({retired.length})</summary>
+          <p className="admin-editor__hint">
+            Hidden from players, and can&apos;t be added to shops. Bringing one back shows it on its shops again.
+          </p>
+          <ul>
+            {retired.map((t) => <RetiredRow key={t.id} tag={t} onChanged={reload} />)}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

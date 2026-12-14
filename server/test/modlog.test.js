@@ -30,7 +30,7 @@ test('a suggestion, its replacement, and withdrawing it', async () => {
   let r = (await edit(as, 'Tester', 'corridors-2', { palette: 'P1' }, { summary: 'saw it today' })).body;
   let e = await entry('revision.suggest', r.id);
   assert.ok(e?.actor === 'Tester' && e.target === 'plot:corridors-2', JSON.stringify(e));
-  assert.equal(e.details, `Suggested an edit to ${name2} (Palette)`);
+  assert.equal(e.details, `Suggested an edit to ${name2} (Appearance)`);
   assert.ok(e.data.changes[0].field === 'palette' && e.data.changes[0].to === 'P1' && e.data.summary === 'saw it today' && e.data.action === 'edit');
   assert.ok(!('tags' in e.data) && !('resolved' in e.data) && !('replaced' in e.data), 'no empty fields stored');
 
@@ -50,7 +50,7 @@ test('the owner rejects with a reason', async () => {
   await as('ShopOwner').post(`/api/revisions/${r.id}/reject`, { note: 'Not what is in game' });
   const e = await entry('revision.reject', r.id);
   assert.equal(e?.actor, 'ShopOwner', 'logged for owners, not only staff');
-  assert.equal(e.details, `Rejected Tester's suggestion: an edit to ${name2} (Palette). Reason: "Not what is in game"`);
+  assert.equal(e.details, `Rejected Tester's suggestion: an edit to ${name2} (Appearance). Reason: "Not what is in game"`);
   assert.ok(e.data.author === 'Tester' && e.data.summary === 'trust me' && e.data.note === 'Not what is in game' && e.data.changes[0].to === 'Bad');
 });
 
@@ -59,11 +59,11 @@ test('approving with a clash and a fix, and picking a version', async () => {
   const force = (await edit(as, 'ModTester', 'corridors-2', { description: 'Mod' })).body;
   let e = await entry('revision.publish', force.id);
   assert.ok(e?.details === `Force edited: an edit to ${name2} (About)` && e.data.changes[0].to === 'Mod', e?.details);
-  await as('ShopOwner').post(`/api/revisions/${r.id}/approve`, { values: { description: 'Mod and more', palette: 'Palette' }, note: 'fixed spelling' });
+  await as('ShopOwner').post(`/api/revisions/${r.id}/approve`, { values: { description: 'Mod and more', palette: 'Appearance' }, note: 'fixed spelling' });
   e = await entry('revision.approve', r.id);
-  assert.equal(e?.details, `Approved Tester's suggestion: an edit to ${name2} (About and Palette), with changes. Note: "fixed spelling"`);
+  assert.equal(e?.details, `Approved Tester's suggestion: an edit to ${name2} (About and Appearance), with changes. Note: "fixed spelling"`);
   assert.deepEqual(e.data.resolved, [{ field: 'description', kept: 'edited' }]);
-  assert.deepEqual(e.data.edited, [{ field: 'palette', suggested: 'Pallete', saved: 'Palette' }]);
+  assert.deepEqual(e.data.edited, [{ field: 'palette', suggested: 'Pallete', saved: 'Appearance' }]);
   const about = e.data.changes.find((c) => c.field === 'description');
   assert.ok(about.from === 'Mod' && about.to === 'Mod and more', 'changes are what was saved');
 
@@ -81,7 +81,7 @@ test('a Force edit after a clash, then undo', async () => {
   assert.deepEqual(e?.data.resolved, [{ field: 'palette', kept: 'mine' }], 'junk dropped');
   const undo = await post('ShopOwner', `/api/revisions/${own.id}/undo`);
   e = await entry('revision.undo', undo.id);
-  assert.ok(e?.details === `Undid their Force edit #${own.id}: an edit to ${name2} (Palette)` && e.data.undid === own.id, e?.details);
+  assert.ok(e?.details === `Undid their Force edit #${own.id}: an edit to ${name2} (Appearance)` && e.data.undid === own.id, e?.details);
 });
 
 test('a new shop and an empty plot', async () => {

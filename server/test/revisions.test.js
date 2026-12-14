@@ -142,10 +142,10 @@ test('withdraw, reviewing twice', async () => {
   assert.equal((await as('ModTester').post(`/api/revisions/${aliceEdit}/reject`, {})).status, 409, 'rejecting an approved edit');
 });
 
-test('at most 10 suggestions waiting per account', async () => {
-  const plots = (await as(null).get('/api/plots')).body.filter((p) => p.shop && /^(lime|cyan)-/.test(p.id)).slice(0, 11);
-  assert.equal(plots.length, 11);
+test('at most 40 suggestions waiting per account', async () => {
+  const plots = (await as(null).get('/api/plots')).body.filter((p) => p.shop).slice(0, 41);
+  assert.equal(plots.length, 41);
   const codes = [];
   for (const p of plots) codes.push((await edit(as, 'AdminTester', p.id, { palette: 'cap test' }, { request_review: true })).status);
-  assert.deepEqual(codes, [...Array(10).fill(201), 429]);
+  assert.deepEqual(codes, [...Array(40).fill(201), 429]);
 });

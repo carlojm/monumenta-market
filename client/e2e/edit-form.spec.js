@@ -55,9 +55,9 @@ test('Edited markers, undo, and nothing-changed', async () => {
   await form.getByRole('button', { name: 'Undo changes to About' }).click();
   await expect(about).toHaveValue(original);
   await expect(form.getByRole('button', { name: 'Undo changes to About' })).toHaveCount(0);
-  const palette = textbox(form, 'Palette');
+  const palette = textbox(form, 'Appearance');
   await palette.fill(`${await palette.inputValue()}   `);
-  await expect(form.getByRole('button', { name: 'Undo changes to Palette' }), 'trailing spaces are no change').toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Undo changes to Appearance' }), 'trailing spaces are no change').toHaveCount(0);
 });
 
 test('tags found in your text; Enter in the tag search sends nothing', async () => {
@@ -122,7 +122,7 @@ test('sending a suggestion', async () => {
 test('a second suggestion replaces the first; withdraw', async () => {
   await edit.click();
   await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
-  await textbox(form, 'Palette').fill('Spruce and stone');
+  await textbox(form, 'Appearance').fill('Spruce and stone');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(dialog.locator('.plot-detail__notice')).toContainText('replaces');
   expect(query('SELECT status FROM revisions WHERE id = ?', firstId).status).toBe('withdrawn');
@@ -219,7 +219,7 @@ test('the owner publishes on desktop', async ({ browser }) => {
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
-  await textbox(oform, 'Palette').fill('Owner asks for review');
+  await textbox(oform, 'Appearance').fill('Owner asks for review');
   await oform.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Sent for review');
   expect(lastRevision().status, 'Suggest edit queues it').toBe('pending');
@@ -241,10 +241,10 @@ test('closing the tab warns only with unsaved changes', async ({ browser }) => {
     await p.context().close();
     return warned;
   }
-  const typed = (p, f) => textbox(f, 'Palette').fill('changed');
+  const typed = (p, f) => textbox(f, 'Appearance').fill('changed');
   expect(await warns(typed), 'unsaved changes').toBe(true);
   expect(await warns(async () => {}), 'form open, unchanged').toBe(false);
-  expect(await warns(async (p, f) => { await typed(p, f); await f.getByRole('button', { name: 'Undo changes to Palette' }).click(); }), 'after undoing').toBe(false);
+  expect(await warns(async (p, f) => { await typed(p, f); await f.getByRole('button', { name: 'Undo changes to Appearance' }).click(); }), 'after undoing').toBe(false);
   expect(await warns(async (p, f) => {
     await typed(p, f);
     await f.getByRole('button', { name: 'Cancel' }).click();
@@ -290,7 +290,7 @@ test('the back arrow in place of Edit leaves the form like Cancel', async ({ bro
   // With a change: it asks first; Discard leaves the form, the card stays.
   await d.getByRole('button', { name: 'Edit', exact: true }).click();
   await d.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
-  await f.getByRole('textbox', { name: 'Palette', exact: true }).fill('Something new');
+  await f.getByRole('textbox', { name: 'Appearance', exact: true }).fill('Something new');
   await back.click();
   await expect(d.getByText('Discard your unsaved edit?')).toBeVisible();
   await d.locator('.plot-detail__notice').getByRole('button', { name: 'Discard' }).click();

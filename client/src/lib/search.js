@@ -32,7 +32,7 @@ const FIELD_LABELS = {
   id: 'Plot',
   description: 'About',
   stock: 'Keywords',
-  palette: 'Palette',
+  palette: 'Appearance',
   comment_text: 'Comments',
   tag_terms: 'Tag',
 };

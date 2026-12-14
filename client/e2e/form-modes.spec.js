@@ -31,21 +31,21 @@ test('a player: the plot is now empty', async ({ browser }) => {
   await expect(modeSwitch.getByRole('button')).toHaveText(['Edit shop', 'New shop', 'Empty plot']);
   await expect(modeSwitch.getByRole('button', { name: 'Edit shop' })).toHaveAttribute('aria-pressed', 'true');
 
-  await textbox(form, 'Palette').fill('Kept palette');
+  await textbox(form, 'Appearance').fill('Kept palette');
   await form.getByRole('button', { name: 'Empty plot' }).click();
   const heading = form.locator('h3');
   await expect(heading).toHaveText('The plot is now empty');
   await expect(heading, 'focus moves to the new heading').toBeFocused();
   await expect(form.getByText('A moderator reviews it before it shows.')).toBeVisible();
-  await expect(form.getByText('skelajon closes. It stays under History, with its comments.')).toBeVisible();
+  await expect(form.getByText('skelajon will close. It will be moved to the History section of the plot.')).toBeVisible();
   await expect(form.locator('textarea')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
   await expect(form.getByLabel('How do you know?')).toBeVisible();
 
   await form.getByRole('button', { name: 'Edit shop' }).click();
-  await expect(textbox(form, 'Palette'), 'the draft survives switching').toHaveValue('Kept palette');
-  await expect(form.getByRole('button', { name: 'Undo changes to Palette' })).toBeVisible();
-  await form.getByRole('button', { name: 'Undo changes to Palette' }).click();
+  await expect(textbox(form, 'Appearance'), 'the draft survives switching').toHaveValue('Kept palette');
+  await expect(form.getByRole('button', { name: 'Undo changes to Appearance' })).toBeVisible();
+  await form.getByRole('button', { name: 'Undo changes to Appearance' }).click();
 
   await form.getByRole('button', { name: 'Empty plot' }).click();
   await form.getByLabel('How do you know?').fill('Walked past, empty lot');
@@ -60,7 +60,7 @@ test('a player: a new shop is here', async () => {
   await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await form.getByRole('button', { name: 'New shop' }).click();
   await expect(form.locator('h3')).toHaveText('A new shop is here');
-  await expect(form.getByText('skelajon closes. It stays under History')).toBeVisible();
+  await expect(form.getByText('skelajon will close. It will be moved to the History section')).toBeVisible();
   await expect(textbox(form, 'Owner')).toHaveValue('');
   await expect(textbox(form, 'About')).toHaveValue('');
   await expect(form.locator('.tag-picker__chosen')).toContainText('No tags yet');

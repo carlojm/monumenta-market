@@ -58,7 +58,7 @@ test('a maintainer edits directly', async ({ browser }) => {
   const { page, card, form } = await openForm(browser, 'Tester', P);
   await expect(form.locator('h3')).toHaveText('Editing');
   await expect(form.getByText('reviews it before it shows')).toHaveCount(0);
-  await textbox(form, 'Palette').fill('Maintainer palette');
+  await textbox(form, 'Appearance').fill('Maintainer palette');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Edit saved.');
   expect(shopOn(P).palette).toBe('Maintainer palette');

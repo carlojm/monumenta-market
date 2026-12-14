@@ -156,7 +156,7 @@ function TagEditor({ catalog, plotId, value, onChange, text }) {
           ) : (
             catalog && (
               <button type="button" className="tag-editor__suggest-link" onClick={() => setSuggesting(true)}>
-                Can't find it? Suggest a new tag
+                Can't find it? <strong>Suggest a new tag</strong>
               </button>
             )
           )}

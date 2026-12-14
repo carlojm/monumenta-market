@@ -28,7 +28,7 @@ import { checkTagIds, setShopTags } from './tags.js';
 import { removeImageFiles } from './imageStore.js';
 
 export const ACTIONS = ['edit', 'open', 'vacate'];
-export const MAX_PENDING_PER_ACCOUNT = 10;
+export const MAX_PENDING_PER_ACCOUNT = 40; // was 10 (7.12): too few for a contributor's cleanup session
 export const NOTE_MAX = 300; // edit summaries and review notes
 const FIELD_LIMITS = {
   owner: 32, maintainers: 400, shop_name: 80, guild_name: 80, description: 4000, stock: 4000,

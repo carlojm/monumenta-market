@@ -68,7 +68,7 @@ test('the status leads each entry', async () => {
 test('Show changes', async () => {
   const details = item(1).locator('details');
   await details.locator('summary').click();
-  await expect(details.locator('.revision-changes__label')).toHaveText('Palette changed when approved');
+  await expect(details.locator('.revision-changes__label')).toHaveText('Appearance changed when approved');
   await expect(details.locator('.revision-changes__suggested')).toHaveText('Suggested: Dark oak and grene');
 });
 

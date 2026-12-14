@@ -266,7 +266,7 @@ function PastShop({ summary }) {
             <ShopText shop={shop} tags={shop.tags} />
             {shop.palette && (
               <>
-                <dt>Palette</dt>
+                <dt>Appearance</dt>
                 <dd>{shop.palette}</dd>
               </>
             )}
@@ -767,7 +767,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
             <dd><span className="coord">{plot.x}, {plot.z}</span></dd>
             {shop?.palette && (
               <>
-                <dt>Palette</dt>
+                <dt>Appearance</dt>
                 <dd>{shop.palette}</dd>
               </>
             )}

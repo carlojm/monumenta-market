@@ -32,7 +32,7 @@ const tagName = db.prepare('SELECT name FROM tags WHERE id = ?').pluck();
 // The names the site shows (client/src/lib/shopFields.js).
 const LABELS = {
   owner: 'Owner', maintainers: 'Maintainers', shop_name: 'Shop name', guild_name: 'Guild name', description: 'About', stock: 'Keywords',
-  palette: 'Palette', guild_color: 'Guild color', primary_color: 'Banner color', secondary_color: 'Secondary color',
+  palette: 'Appearance', guild_color: 'Guild color', primary_color: 'Banner color', secondary_color: 'Secondary color',
 };
 
 export const shopName = (s) => s?.shop_name || s?.guild_name || s?.owner || null;
@@ -51,7 +51,7 @@ export function snapshotDiff(before, after) {
   };
 }
 
-// "About, Palette and tags"
+// "About, Appearance and tags"
 function fieldList({ changes = [], tags, images, icon }) {
   const parts = changes.map((c) => LABELS[c.field] ?? c.field);
   if (tags?.added.length || tags?.removed.length) parts.push('tags');

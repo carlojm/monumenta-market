@@ -58,7 +58,7 @@ test("the owner undoes an edit", async ({ browser }) => {
 test("after someone else's edit, Undo explains it can't", async () => {
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
-  await tb(form, 'Palette').fill('Owner palette');
+  await tb(form, 'Appearance').fill('Owner palette');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(notice()).toContainText('Edit saved.');
   await edit(server.as, 'ModTester', 'corridors-2', { stock: 'Mod stock' });

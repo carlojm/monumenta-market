@@ -44,7 +44,7 @@ test('players have no admin page; moderators have the Mod log', async ({ browser
 test('an approval with a fix', async () => {
   const entry = entries().first();
   expect(await text(entry.locator('.modlog-entry__head'))).toMatch(/^ShopOwner approved Tester's suggestion, with changes ?\d{1,2}:\d{2}/);
-  expect(await text(entry.locator('.modlog-entry__what'))).toBe('ShopOwner: About and Palette');
+  expect(await text(entry.locator('.modlog-entry__what'))).toBe('ShopOwner: About and Appearance');
   await expect(entry.getByRole('link', { name: 'corridors-2' })).toHaveAttribute('href', '/plot/corridors-2');
   await expect(entry.locator('.modlog-entry__where')).toContainText(`#${approved}`);
   await expect(entry.locator('.modlog-entry__note')).toHaveText(['Tester: “saw it”', 'ShopOwner: “spelling”']);
@@ -54,7 +54,7 @@ test('an approval with a fix', async () => {
   await entry.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(details).toHaveAttribute('open');
-  await expect(entry.locator('.revision-changes__label')).toHaveText(['About', 'Palette fixed while approving']);
+  await expect(entry.locator('.revision-changes__label')).toHaveText(['About', 'Appearance fixed while approving']);
   await expect(entry.locator('.revision-changes__suggested')).toHaveText('Suggested: Dark oak and grene');
 });
 

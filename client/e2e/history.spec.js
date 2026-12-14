@@ -61,7 +61,7 @@ test('History lists saved changes, newest first, then earlier ones', async () =>
   const head = (n) => entries().nth(n).locator('.shop-history__head > span');
   await expect(head(0)).toHaveText('Tester edited Keywords, approved by ShopOwner');
   await expect(entries().nth(0).locator('.shop-history__note')).toHaveText(['“saw it”', 'ShopOwner: “thanks”']);
-  await expect(head(1)).toHaveText('ShopOwner edited Palette');
+  await expect(head(1)).toHaveText('ShopOwner edited Appearance');
   await expect(entries().nth(1).locator('.shop-history__note')).toHaveText('“new blocks”');
   await expect(historyPanel().getByRole('heading', { name: 'Earlier changes' })).toBeVisible();
   await expect(head(2)).toHaveText('description updated from "a" to "b"');
@@ -158,7 +158,7 @@ test('Restore this version: owners publish it, players suggest it', async ({ bro
   page = await pageAs(browser, server, null, PHONE);
   await page.goto(`/plot/${P}`);
   await tab('History').click();
-  await expect(entries().first()).toContainText('ShopOwner edited Palette');
+  await expect(entries().first()).toContainText('ShopOwner edited Appearance');
   await expect(restoreButtons()).toHaveCount(0);
   await page.context().close();
 
@@ -168,7 +168,7 @@ test('Restore this version: owners publish it, players suggest it', async ({ bro
   await tab('History').click();
   await expect(entries().first().getByRole('button', { name: 'Restore this version' })).toHaveCount(0);
   const older = entries().nth(1);
-  await expect(older.locator('.shop-history__head > span')).toHaveText('ShopOwner edited Palette');
+  await expect(older.locator('.shop-history__head > span')).toHaveText('ShopOwner edited Appearance');
   await older.getByRole('button', { name: 'Restore this version' }).click();
   await expect(older.getByText('The page goes back to how it was after this change.')).toBeVisible();
   await expect(older.getByRole('button', { name: 'Cancel' }), 'focus on the safe choice').toBeFocused();

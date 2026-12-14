@@ -16,7 +16,7 @@ const FIELDS = [
   { key: 'guild_name', label: 'Guild name (guild shops only)' },
   { key: 'description', label: 'Description', multiline: true },
   { key: 'stock', label: 'Stock (search keywords)', multiline: true },
-  { key: 'palette', label: 'Block palette' },
+  { key: 'palette', label: 'Appearance' },
   { key: 'guild_color', label: 'Guild color', color: true },
   { key: 'primary_color', label: 'Banner color', color: true }, // the card's top without screenshots
   { key: 'secondary_color', label: 'Secondary color', color: true },

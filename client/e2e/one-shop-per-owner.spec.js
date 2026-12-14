@@ -6,7 +6,7 @@ import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile } from './helpe
 
 const server = serverForFile();
 const HOME = 'corridors-2'; // ShopOwner's
-const NOTE = `ShopOwner already has a shop at ${HOME}. Opening this one closes it.`;
+const NOTE = `ShopOwner already has a shop at ${HOME}. Opening this shop closes that current shop.`;
 let A, B, C;
 
 test.beforeAll(async () => {

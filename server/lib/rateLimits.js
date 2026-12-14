@@ -70,7 +70,7 @@ export const comments = write('comment', { minutes: 10, max: 10, keyGenerator: b
 export const votes = write('vote', { minutes: 10, max: 60, keyGenerator: byAccount });
 export const tagSuggestions = write('tag suggestion', { minutes: 60, max: 10, keyGenerator: byAccount });
 export const uploads = write('upload', { minutes: 60, max: 30, keyGenerator: byAccount });
-export const revisions = write('page edit', { minutes: 60, max: 20, keyGenerator: byAccount });
+export const revisions = write('page edit', { minutes: 60, max: 40, keyGenerator: byAccount }); // matches MAX_PENDING_PER_ACCOUNT (7.12)
 
 // --- Safety net (5.6c) on every /api request, for floods on routes with no
 // limit of their own (like the plot list). Far above what browsing needs.
