@@ -74,7 +74,7 @@ const SENTENCES = {
   suggest: (d) => `Suggested ${what(d)}`,
   publish: (d) => `Force edited: ${what(d)}`,
   withdraw: (d) => `Withdrew their suggestion: ${what(d)}`,
-  approve: (d) => `Approved ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}${d.edited?.length ? ', with changes' : ''}`,
+  approve: (d) => `Approved ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}${d.edited?.length || d.tags_fixed ? ', with changes' : ''}`,
   reject: (d) => `Rejected ${d.author ?? 'a deleted account'}'s suggestion: ${what(d)}`,
   // An undone new shop or closure is saved as the change it makes.
   undo: (d) => `Undid their Force edit #${d.undid}${

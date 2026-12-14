@@ -23,7 +23,7 @@
 import db from '../db/init.js';
 import { roleOf } from './auth.js';
 import { addLogEntry } from './shopLog.js';
-import { SHOP_FIELDS, closeShop, openShop, reopenShop } from './shops.js';
+import { SHOP_FIELDS, closeShop, getPlot, openShop, reopenShop } from './shops.js';
 import { checkTagIds, setShopTags } from './tags.js';
 import { removeImageFiles } from './imageStore.js';
 
@@ -59,7 +59,7 @@ export const maintainersOf = (shop) => (shop?.maintainers ? shop.maintainers.spl
 
 const tagIdsOf = db.prepare('SELECT tag_id FROM shop_tags WHERE shop_id = ? ORDER BY tag_id');
 const sorted = (ids) => [...ids].sort((a, b) => a - b);
-const sameTags = (a, b) => a.length === b.length && sorted(a).every((id, i) => id === sorted(b)[i]);
+export const sameTags = (a, b) => a.length === b.length && sorted(a).every((id, i) => id === sorted(b)[i]);
 const sameList = (a, b) => (a ?? []).length === (b ?? []).length && (a ?? []).every((id, i) => id === b[i]);
 
 const liveImageIds = db.prepare(
@@ -294,19 +294,23 @@ export function publicRevision(r, extra = {}) {
 }
 
 // What approving would do right now: the fields it changes and any conflicts.
+// `values`: the whole page approving it as it is would save (an edit's
+// changes on top of the page as it is now), for "Edit and approve" (7.14);
+// `is_guild`: whether the plot is a guild plot (its form shows Guild name).
 export function preview(revision, shop) {
-  if (isStale(revision, shop)) return { stale: true, changes: [], conflicts: [] };
+  const is_guild = !!getPlot.get(revision.plot_id)?.is_guild;
+  if (isStale(revision, shop)) return { stale: true, changes: [], conflicts: [], is_guild };
   if (revision.action === 'open') {
     const from = ownersOtherShop(parse(revision.proposed).owner, revision.plot_id);
-    return { stale: false, changes: [], conflicts: [], moves_from: from?.plot_id ?? null };
+    return { stale: false, changes: [], conflicts: [], moves_from: from?.plot_id ?? null, values: parse(revision.proposed), is_guild };
   }
-  if (revision.action !== 'edit') return { stale: false, changes: [], conflicts: [] };
+  if (revision.action !== 'edit') return { stale: false, changes: [], conflicts: [], is_guild };
   const now = snapshotOf(shop);
   const { values, conflicts } = mergeEdit(parse(revision.base), parse(revision.proposed), now);
   const changes = SHOP_FIELDS.filter((f) => values[f] !== now[f]).map((f) => ({ field: f, from: now[f], to: values[f] }));
   const added = values.tag_ids.filter((id) => !now.tag_ids.includes(id));
   const removed = now.tag_ids.filter((id) => !values.tag_ids.includes(id));
-  return { stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts };
+  return { stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts, values, is_guild };
 }
 
 // The images going from one snapshot to the other, for showing an edit:

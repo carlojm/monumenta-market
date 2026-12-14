@@ -382,6 +382,11 @@
   color: var(--text-muted);
 }
 
+.admin-editor__view {
+  align-self: flex-start;
+  font-size: 0.875rem;
+}
+
 .admin-editor__hint {
   font-size: 0.8rem;
   color: var(--text-muted);

@@ -36,7 +36,7 @@
   gap: 0.25rem;
 }
 
-.review-actions__field input,
+.review-actions__field input[type="text"],
 .review-actions__field textarea {
   width: 100%;
   font: inherit;
@@ -44,6 +44,14 @@
 
 .review-actions__field textarea {
   resize: vertical;
+}
+
+/* "Suggested" beside a field the suggestion changes, like "Edited" in the
+   card's form. */
+.review-actions__suggested {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .review-actions__muted {

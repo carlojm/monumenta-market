@@ -4,21 +4,15 @@ import { displayName } from '../lib/plots';
 import { plotsResource, tagsResource, useResource } from '../lib/resource';
 import TagPicker from '../components/TagPicker';
 import ColorInput from '../components/ColorInput';
+import { FIELDS as SHOP_FORM_FIELDS, OWNER } from '../lib/shopFields';
 
+// The card's edit form's fields (lib/shopFields.js: the same labels, hints
+// and order), plus the two colors the site doesn't show yet (4.10). Guild
+// fields only on guild plots, or where a shop already has a value.
 const FIELDS = [
-  { key: 'owner', label: 'Owner (player name, or guild tag without brackets)' },
-  { key: 'maintainers', label: 'Maintainers (Minecraft names, separated by commas)' },
-  {
-    key: 'shop_name',
-    label: 'Shop name',
-    hint: "Leave blank to use the owner's name. Only fill this in if the shop has its own name.",
-  },
-  { key: 'guild_name', label: 'Guild name (guild shops only)' },
-  { key: 'description', label: 'Description', multiline: true },
-  { key: 'stock', label: 'Stock (search keywords)', multiline: true },
-  { key: 'palette', label: 'Appearance' },
-  { key: 'guild_color', label: 'Guild color', color: true },
-  { key: 'primary_color', label: 'Banner color', color: true }, // the card's top without screenshots
+  OWNER,
+  ...SHOP_FORM_FIELDS.map((f) => (f.banner ? { ...f, color: true } : f)),
+  { key: 'guild_color', label: 'Guild color', color: true, guildOnly: true },
   { key: 'secondary_color', label: 'Secondary color', color: true },
 ];
 
@@ -122,6 +116,9 @@ function AdminPlotEditor() {
     setMessage('Plot is now vacant. The old shop was archived.');
   };
 
+  const plot = plots.find((p) => p.id === selectedId);
+  const shown = FIELDS.filter((f) => !f.guildOnly || plot?.is_guild || form[f.key]);
+
   const q = filter.trim().toLowerCase();
   const visible = q
     ? plots.filter((p) => `${p.id} ${p.zone} ${p.shop?.owner ?? ''} ${p.shop?.shop_name ?? ''} ${p.shop?.guild_name ?? ''}`
@@ -149,6 +146,10 @@ function AdminPlotEditor() {
           <h3>
             <span className="coord">{selectedId}</span> {shop ? displayName(shop) : 'Vacant'}
           </h3>
+          {/* A new tab, so unsaved edits here stay put. */}
+          <a href={`/plot/${selectedId}`} target="_blank" rel="noopener noreferrer" className="admin-editor__view">
+            View on site
+          </a>
           {!shop && <p>This plot is vacant. Fill in an owner to open a shop.</p>}
           {pendingSwitch && (
             <div className="admin-editor__confirm">
@@ -161,7 +162,7 @@ function AdminPlotEditor() {
             </div>
           )}
 
-          {FIELDS.map((f) => (
+          {shown.map((f) => (
             <Fragment key={f.key}>
               <label className={changedFields.includes(f.key) ? 'admin-editor__field--changed' : undefined}>
                 <span>
@@ -187,7 +188,7 @@ function AdminPlotEditor() {
                   </span>
                 )}
               </label>
-              {/* The tag picker sits right after the Stock field. */}
+              {/* The tag picker sits right after Keywords, as on the card's form. */}
               {f.key === 'stock' && (
                 <div className={`admin-editor__tags${tagsChanged ? ' admin-editor__field--changed' : ''}`}>
                   <span>

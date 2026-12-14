@@ -112,7 +112,7 @@ test('a moderator sets maintainers on a guild shop in the admin editor', async (
   await page.getByRole('button', { name: 'Plots' }).click();
   await page.getByPlaceholder(/filter|search/i).first().fill(G);
   await page.getByRole('button', { name: new RegExp(G) }).first().click();
-  const field = page.getByLabel('Maintainers (Minecraft names, separated by commas)');
+  const field = page.getByLabel('Maintainers');
   await field.fill('Player2');
   await page.getByRole('button', { name: /^Save/ }).click();
   await expect.poll(() => shopOn(G)?.maintainers).toBe('Player2');

@@ -98,7 +98,7 @@ test('the owner adds a screenshot: part of the edit, and it must be suggested', 
   await expect(gallery(), 'not on the card yet').toHaveCount(0);
   const item = await openPending();
   await expect(item.getByRole('img', { name: 'Screenshot, added' })).toBeVisible();
-  await expect(item.getByRole('button', { name: 'Approve' }), 'only a moderator approves it').toHaveCount(0);
+  await expect(item.getByRole('button', { name: 'Approve', exact: true }), 'only a moderator approves it').toHaveCount(0);
   await expectNoProblems(page, { statuses: [400] });
   await page.context().close();
 });
@@ -106,7 +106,7 @@ test('the owner adds a screenshot: part of the edit, and it must be suggested', 
 test('a moderator approves it on the card; players see it, and the whole picture in the viewer', async ({ browser }) => {
   page = await pageAs(browser, server, 'ModTester', DESKTOP);
   await page.goto(`/plot/${P}`);
-  await (await openPending()).getByRole('button', { name: 'Approve' }).click();
+  await (await openPending()).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(gallery().getByRole('button', { name: 'Screenshot 1 of 1, open full size' })).toBeVisible();
   const box = await gallery().boundingBox();
   expect(Math.abs(box.width / box.height - 2), 'desktop: a shorter 2:1 banner').toBeLessThan(0.02);
@@ -150,7 +150,7 @@ test('the admin queue shows an edit with a new screenshot; approving puts it on 
   await expect(tab).toHaveText('Needs review (1)');
   const item = page.locator('.admin-review__item');
   await expect(item.getByRole('img', { name: 'Screenshot, added' })).toBeVisible();
-  await item.getByRole('button', { name: 'Approve' }).click();
+  await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(tab).toHaveText('Needs review (0)');
   await page.goto(`/plot/${P}`);
   await expect(gallery().locator('.plot-detail__carousel-count')).toHaveText('1 / 2');
@@ -227,7 +227,7 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await page.goto(`/plot/${P}`);
   const item = await openPending();
   await expect(item.getByRole('img', { name: 'Icon, added' })).toBeVisible();
-  await item.getByRole('button', { name: 'Approve' }).click();
+  await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.locator('.plot-detail__shop-icon')).toBeVisible();
 
   await page.goto('/');

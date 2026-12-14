@@ -25,7 +25,7 @@ import { revisions as revisionLimit } from '../lib/rateLimits.js';
 import {
   ACTIONS, MAX_PENDING_PER_ACCOUNT, applyRevision, applyUndo, authorChanged, canPublishEdit, canReview, checkImages,
   cleanBase, cleanNote, cleanSnapshot, discardImages, holdImages, runsShop, isStaff, isStale, mergeEdit, ownersOtherShop,
-  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, sameSnapshot, snapshotOf, getAccountName,
+  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, sameSnapshot, sameTags, snapshotOf, getAccountName,
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
 import { tagsForShop } from '../lib/tags.js';
@@ -353,6 +353,8 @@ router.post('/revisions/:id/approve', (req, res) => {
   const clashed = new Set(resolved?.map((x) => x.field));
   const edited = suggested && SHOP_FIELDS.filter((f) => !clashed.has(f) && values[f] !== suggested[f])
     .map((f) => ({ field: f, suggested: suggested[f], saved: values[f] }));
+  // The reviewer changed the suggested tags too (7.14: Edit and approve has the tag picker).
+  const tagsFixed = !!suggested && !sameTags(values.tag_ids, suggested.tag_ids);
 
   const author = getAccountName.get(revision.author_id) ?? null;
   const result = db.transaction(() => {
@@ -367,6 +369,7 @@ router.post('/revisions/:id/approve', (req, res) => {
     logRevision(req, 'approve', {
       revisionId: revision.id, plotId: revision.plot_id, ...made(revision.action, applied),
       author: author?.name, summary: revision.summary, note: cleanNote(req.body.note), resolved, edited,
+      ...(tagsFixed && { tags_fixed: true }),
     });
     return { changed: applied.changed };
   })();

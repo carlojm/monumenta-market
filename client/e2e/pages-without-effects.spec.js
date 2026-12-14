@@ -107,6 +107,23 @@ test('the plot editor warns before leaving only with unsaved edits', async ({ br
   expect(await warns((p) => p.getByLabel('Appearance').fill('changed')), 'unsaved edits').toBe(true);
 });
 
+test("the plot editor uses the card form's labels, guild fields only on guild plots, and links to the card (7.14)", async ({ browser }) => {
+  const p = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await p.goto('/admin');
+  await p.locator('.admin-page__tabs').getByRole('button', { name: 'Plots', exact: true }).click();
+  await p.getByRole('button', { name: /corridors-2/ }).first().click();
+  const labels = p.locator('.admin-editor__form label > span:first-child');
+  await expect(labels).toContainText(['Owner', 'Maintainers', 'Shop name', 'About', 'Keywords', 'Appearance', 'Banner color']);
+  await expect(p.getByLabel('Guild name'), 'not a guild plot').toHaveCount(0);
+  await expect(p.getByRole('link', { name: 'View on site' })).toHaveAttribute('href', '/plot/corridors-2');
+  const guildPlot = (await server.as(null).get('/api/plots')).body.find((x) => x.is_guild && x.shop).id;
+  await p.getByPlaceholder('Filter by id, zone, owner…').fill(guildPlot);
+  await p.getByRole('button', { name: new RegExp(guildPlot) }).first().click();
+  await expect(p.getByLabel('Guild name')).toBeVisible();
+  await expectNoProblems(p);
+  await p.context().close();
+});
+
 test('the toolbar menus close on a click outside and on Escape', async ({ browser }) => {
   page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');

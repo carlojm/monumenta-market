@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import VersionChoice from './VersionChoice';
+import ColorInput from './ColorInput';
+import TagPicker from './TagPicker';
 import { FIELDS, OWNER } from '../lib/shopFields';
+import { tagsResource, useResource } from '../lib/resource';
 import './ReviewActions.css';
 
 async function post(url, body) {
@@ -10,16 +13,17 @@ async function post(url, body) {
   return data;
 }
 
-const EDITABLE = [OWNER, ...FIELDS];
-
-// The text fields a suggestion sets, with the text it sets them to: a new
-// shop's filled-in fields, or an edit's changes and clashes. Tags and colors
-// aren't editable here; they're applied as suggested.
-function editableFields(edit) {
-  if (edit.action === 'open') return EDITABLE.filter((f) => edit.proposed[f.key]).map((f) => [f, edit.proposed[f.key]]);
-  const set = new Map([...edit.changes.map((c) => [c.field, c.to]), ...edit.conflicts.map((c) => [c.field, c.mine])]);
-  return EDITABLE.filter((f) => set.has(f.key)).map((f) => [f, set.get(f.key)]);
+// "Edit and approve" (7.14) is the whole edit form, filled in with what
+// approving as it is would save (`edit.values`), so anything on the page can
+// be fixed while approving, tags included. An edit's owner can't change
+// here (that's "A new shop is here"); a new shop's can. Guild name only on
+// guild plots (or a shop that has one), like the card's form.
+function formFields(edit) {
+  const fields = FIELDS.filter((f) => !f.guildOnly || edit.is_guild || edit.values?.guild_name);
+  return edit.action === 'open' ? [OWNER, ...fields] : fields;
 }
+
+const canEdit = (edit) => !edit.stale && (edit.action === 'edit' || edit.action === 'open') && !!edit.values;
 
 // Approve or reject one suggestion (on the card for owners and mods, and in
 // Admin → Needs review). `edit` is a pending revision with the server's
@@ -27,7 +31,7 @@ function editableFields(edit) {
 //   Reject asks for an optional reason first.
 //   Approve asks which version to keep where the page changed since in the
 //   same fields; otherwise it applies at once.
-//   "Edit and approve" opens the suggested text to fix first (a typo, say).
+//   "Edit and approve" opens the whole form, filled in, to fix first.
 //   Clashing fields still need a version picked; that fills in their text.
 //   A suggestion for an earlier shop can only be rejected.
 function ReviewActions({ edit, onReviewed }) {
@@ -35,11 +39,15 @@ function ReviewActions({ edit, onReviewed }) {
   const [note, setNote] = useState('');
   const [choices, setChoices] = useState({});
   const [texts, setTexts] = useState({}); // field → text, in the 'edit' step
+  const [tagIds, setTagIds] = useState([]); // the tags, in the 'edit' step
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const catalog = useResource(tagsResource).data;
   const conflicts = edit.conflicts ?? [];
-  const fields = edit.stale || edit.action === 'vacate' ? [] : editableFields(edit);
+  const fields = canEdit(edit) ? formFields(edit) : [];
   const clashing = (key) => conflicts.find((c) => c.field === key);
+  const suggests = (key) => edit.action === 'open'
+    ? !!edit.values?.[key] : (edit.changes ?? []).some((c) => c.field === key);
 
   const send = async (action, body) => {
     setBusy(true);
@@ -59,18 +67,19 @@ function ReviewActions({ edit, onReviewed }) {
     if (conflicts.length && !step) return setStep('resolve');
     if (conflicts.some((c) => !choices[c.field])) return setError('Choose a version for each field first.');
     const values = Object.fromEntries(conflicts.map((c) => [c.field, versionText(c, choices[c.field])]));
-    send('approve', { values: step === 'edit' ? { ...values, ...texts } : values });
+    send('approve', { values: step === 'edit' ? { ...values, ...texts, tag_ids: tagIds } : values });
   };
 
-  // Clashing fields start empty until a version is picked; the rest start
-  // as suggested. A version picked in 'resolve' carries over.
+  // Every field starts as approving would save it; clashing ones start
+  // empty until a version is picked (one picked in 'resolve' carries over).
   const startEditing = () => {
     setError(null);
-    setTexts(Object.fromEntries(fields.flatMap(([f, text]) => {
+    setTexts(Object.fromEntries(fields.flatMap((f) => {
       const c = clashing(f.key);
-      if (!c) return [[f.key, text ?? '']];
+      if (!c) return [[f.key, edit.values[f.key] ?? '']];
       return choices[f.key] ? [[f.key, versionText(c, choices[f.key])]] : [];
     })));
+    setTagIds(edit.values.tag_ids ?? []);
     setStep('edit');
   };
 
@@ -82,12 +91,22 @@ function ReviewActions({ edit, onReviewed }) {
 
   const textField = (f) => {
     const id = `review-${edit.id}-${f.key}`;
+    const set = (value) => setTexts({ ...texts, [f.key]: value });
     const Input = f.multiline ? 'textarea' : 'input';
     return (
       <div className="review-actions__field">
-        <label htmlFor={id}>{clashing(f.key) ? 'Text to keep' : f.label}</label>
-        <Input id={id} type={f.multiline ? undefined : 'text'} rows={f.multiline ? 4 : undefined} maxLength={f.max}
-          value={texts[f.key]} onChange={(e) => setTexts({ ...texts, [f.key]: e.target.value })} />
+        <label htmlFor={id}>
+          {clashing(f.key) ? 'Text to keep' : f.label}
+          {/* The full form shows every field; these are the ones the suggestion changes. */}
+          {suggests(f.key) && !clashing(f.key) && <span className="review-actions__suggested"> Suggested</span>}
+        </label>
+        {f.banner ? (
+          <span><ColorInput id={id} value={texts[f.key]} onChange={set} /></span>
+        ) : (
+          <Input id={id} type={f.multiline ? undefined : 'text'} rows={f.multiline ? 4 : undefined} maxLength={f.max}
+            value={texts[f.key]} onChange={(e) => set(e.target.value)} />
+        )}
+        {f.hint && !clashing(f.key) && <p className="review-actions__muted">{f.hint}</p>}
       </div>
     );
   };
@@ -110,8 +129,14 @@ function ReviewActions({ edit, onReviewed }) {
       )}
       {step === 'edit' && (
         <>
-          <p className="review-actions__muted">Fix anything before approving. Tags are applied as suggested.</p>
-          {fields.map(([f]) => {
+          <p className="review-actions__muted">Fix anything before approving. Screenshots and the icon are saved as suggested.</p>
+          {edit.action === 'edit' && (
+            <div className="review-actions__field">
+              <span>Owner</span>
+              <span>{edit.values.owner}</span>
+            </div>
+          )}
+          {fields.map((f) => {
             const c = clashing(f.key);
             if (!c) return <div key={f.key}>{textField(f)}</div>;
             return (
@@ -121,6 +146,10 @@ function ReviewActions({ edit, onReviewed }) {
               </VersionChoice>
             );
           })}
+          <div className="review-actions__field" role="group" aria-label="Tags">
+            <span>Tags</span>
+            <TagPicker catalog={catalog} value={tagIds} onChange={setTagIds} />
+          </div>
         </>
       )}
       {step === 'reject' && (
