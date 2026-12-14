@@ -18,6 +18,7 @@ async function openForm(browser, name, plot, options = PHONE) {
   await page.goto(`/plot/${plot}`);
   const card = page.locator('dialog, section.plot-detail__sheet').first();
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   return { page, card, form: card.locator('form.shop-edit') };
 }
 

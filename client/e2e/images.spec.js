@@ -27,7 +27,10 @@ let page;
 const gallery = () => page.locator('.plot-detail__gallery > .plot-detail__carousel'); // the banner, not the viewer
 const viewer = () => page.getByRole('dialog', { name: 'Screenshot, full size' });
 const form = () => page.locator('.shop-edit');
-const edit = () => page.getByRole('button', { name: 'Edit', exact: true }).click();
+const edit = async () => {
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+};
 const button = (name) => form().getByRole('button', { name, exact: true });
 const inEdit = () => form().getByRole('list', { name: 'Screenshots in your edit' });
 // The card's suggestions waiting for review, opened.

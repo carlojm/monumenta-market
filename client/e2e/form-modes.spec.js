@@ -1,5 +1,7 @@
 // The edit form's modes (3.3c): "The plot is now empty" and "A new shop is
-// here", for a player, an owner and a moderator.
+// here", for a player, an owner and a moderator. The form starts by asking
+// which (7.9); once picked, a switch at the top (Edit shop / New shop /
+// Empty plot) changes it.
 
 import { expect, test } from '@playwright/test';
 import { DESKTOP, PHONE, expectNoProblems, pageAs, readDb, serverForFile } from './helpers.js';
@@ -24,12 +26,13 @@ test('a player: the plot is now empty', async ({ browser }) => {
   card = page.locator('dialog');
   form = card.locator('form.shop-edit');
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(form.getByText('Not the same shop anymore?')).toBeVisible();
-  await expect(form.getByRole('button', { name: 'The plot is now empty' })).toBeVisible();
-  await expect(form.getByRole('button', { name: 'A new shop is here' })).toBeVisible();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  const modeSwitch = form.getByRole('group', { name: 'What changed' });
+  await expect(modeSwitch.getByRole('button')).toHaveText(['Edit shop', 'New shop', 'Empty plot']);
+  await expect(modeSwitch.getByRole('button', { name: 'Edit shop' })).toHaveAttribute('aria-pressed', 'true');
 
   await textbox(form, 'Palette').fill('Kept palette');
-  await form.getByRole('button', { name: 'The plot is now empty' }).click();
+  await form.getByRole('button', { name: 'Empty plot' }).click();
   const heading = form.locator('h3');
   await expect(heading).toHaveText('The plot is now empty');
   await expect(heading, 'focus moves to the new heading').toBeFocused();
@@ -39,12 +42,12 @@ test('a player: the plot is now empty', async ({ browser }) => {
   await expect(form.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
   await expect(form.getByLabel('How do you know?')).toBeVisible();
 
-  await form.getByRole('button', { name: 'Edit skelajon instead' }).click();
+  await form.getByRole('button', { name: 'Edit shop' }).click();
   await expect(textbox(form, 'Palette'), 'the draft survives switching').toHaveValue('Kept palette');
   await expect(form.getByRole('button', { name: 'Undo changes to Palette' })).toBeVisible();
   await form.getByRole('button', { name: 'Undo changes to Palette' }).click();
 
-  await form.getByRole('button', { name: 'The plot is now empty' }).click();
+  await form.getByRole('button', { name: 'Empty plot' }).click();
   await form.getByLabel('How do you know?').fill('Walked past, empty lot');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Sent for review');
@@ -54,7 +57,8 @@ test('a player: the plot is now empty', async ({ browser }) => {
 
 test('a player: a new shop is here', async () => {
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await form.getByRole('button', { name: 'A new shop is here' }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
+  await form.getByRole('button', { name: 'New shop' }).click();
   await expect(form.locator('h3')).toHaveText('A new shop is here');
   await expect(form.getByText('skelajon closes. It stays under History')).toBeVisible();
   await expect(textbox(form, 'Owner')).toHaveValue('');
@@ -91,7 +95,7 @@ test('a player: a vacant plot', async () => {
   await card.getByRole('button', { name: 'Add shop' }).click();
   await expect(form.locator('h3')).toHaveText('A new shop is here');
   await expect(form.locator('.shop-edit__warning')).toHaveCount(0);
-  await expect(form.getByText('Not the same shop')).toHaveCount(0);
+  await expect(form.locator('.shop-edit__switch'), 'no switch: nothing here to edit or close').toHaveCount(0);
   await textbox(form, 'Owner').fill('Vacant Taker');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Sent for review');
@@ -107,11 +111,12 @@ test('an owner: closing or replacing their shop needs a moderator', async ({ bro
   card = page.locator('dialog, section.plot-detail__sheet').first();
   form = card.locator('form.shop-edit');
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await expect(form.getByRole('button', { name: 'Force edit' })).toBeVisible();
-  await form.getByRole('button', { name: 'The plot is now empty' }).click();
+  await form.getByRole('button', { name: 'Empty plot' }).click();
   await expect(form.getByRole('button', { name: 'Force edit' })).toHaveCount(0);
   await expect(form.getByText('A moderator reviews it')).toBeVisible();
-  await form.getByRole('button', { name: 'Edit ShopOwner instead' }).click();
+  await form.getByRole('button', { name: 'Edit shop' }).click();
   await expect(form.getByRole('button', { name: 'Force edit' })).toBeVisible();
   await page.context().close();
 });
@@ -123,7 +128,8 @@ test('a moderator publishes a new shop, then closes it', async ({ browser }) => 
   card = page.locator('dialog');
   form = card.locator('form.shop-edit');
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await form.getByRole('button', { name: 'A new shop is here' }).click();
+  await card.getByRole('button', { name: /^A new shop is here/ }).click(); // straight from the first step
+  await expect(form.locator('h3')).toHaveText('A new shop is here');
   await textbox(form, 'Owner').fill('FreshOwner');
   await textbox(form, 'Shop name').fill('Fresh Finds');
   await form.getByRole('button', { name: 'Force edit' }).click();
@@ -136,7 +142,7 @@ test('a moderator publishes a new shop, then closes it', async ({ browser }) => 
   await card.getByRole('tab', { name: 'Comments' }).click();
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await form.getByRole('button', { name: 'The plot is now empty' }).click();
+  await card.getByRole('button', { name: /^The plot is now empty/ }).click();
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(card.locator('h2')).toContainText('Vacant plot');
   expect(currentShop('corridors-7')).toBeUndefined();

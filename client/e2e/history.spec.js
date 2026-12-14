@@ -96,6 +96,7 @@ test("after the owner's edit, History shows it; undo shows too", async ({ browse
   await tab('History').click();
   await expect(entries()).toHaveCount(3);
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await card.getByRole('textbox', { name: 'Shop name', exact: true }).fill('Slime Palace');
   await card.getByRole('button', { name: 'Force edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Edit saved.');

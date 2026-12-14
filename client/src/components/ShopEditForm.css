@@ -36,7 +36,10 @@
   color: var(--text-muted);
 }
 
-.shop-edit__field input,
+/* Text fields only: the hidden file pickers behind "Add icon" and "Add
+   screenshots" (ShopImages.css) stay 1px, or they'd stick out past the
+   card's edge and let the page scroll sideways on phones. */
+.shop-edit__field input:not([type="file"]),
 .shop-edit__field textarea {
   width: 100%;
   font: inherit;
@@ -144,16 +147,53 @@
   }
 }
 
-/* "Not the same shop anymore?" and its two links. */
-.shop-edit__modes {
+/* The first step on a plot with a shop: three big choices, one per row,
+   each its words and a muted line under them. */
+.shop-edit__choices {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.shop-edit__modes .shop-edit__muted {
-  flex-basis: 100%;
+.shop-edit__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  inline-size: 100%;
+  padding: 0.625rem 0.75rem;
+  text-align: start;
+  font-size: 0.875rem;
+  background: var(--code-bg);
+}
+
+/* Once picked: the three as a small switch at the top of the form. */
+.shop-edit__switch {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.shop-edit__switch button {
+  flex: 1;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--code-bg);
+  color: var(--text-muted);
+}
+
+.shop-edit__switch button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (pointer: coarse) {
+  .shop-edit__switch button {
+    min-block-size: 2.25rem;
+  }
 }
 
 /* The current shop is about to close: amber, like other cautions. */

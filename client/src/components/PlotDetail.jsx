@@ -8,6 +8,7 @@ import TagChips from './TagChips';
 import PendingEdits from './PendingEdits';
 import ShopEditForm from './ShopEditForm';
 import ShopHistory from './ShopHistory';
+import StatusLabel from './StatusLabel';
 import StarButton from './StarButton';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
@@ -777,7 +778,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <span>Vacant</span>
               ) : latestReport ? (
                 <span>
-                  {reportLabel(latestReport)}{' '}
+                  <StatusLabel report={latestReport} />{' '}
                   <span className="plot-detail__muted">{timeAgo(latestReport.created_at)}</span>
                 </span>
               ) : (
@@ -789,7 +790,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                   <ul>
                     {reports.map((r, i) => (
                       <li key={i}>
-                        {reportLabel(r)} <span className="plot-detail__muted">{timeAgo(r.created_at)}</span>
+                        <StatusLabel report={r} /> <span className="plot-detail__muted">{timeAgo(r.created_at)}</span>
                       </li>
                     ))}
                   </ul>

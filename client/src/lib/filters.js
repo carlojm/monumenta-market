@@ -2,7 +2,12 @@
 //   { type: 'tags', mode, tagIds }  "any" is OR, "all" is AND, "none" leaves out
 //                                   plots with any of the tags
 //   { type: 'status', values }      map status (the legend's colors), any of
-//   { type: 'zone', values }        zone names, any of
+//   { type: 'zone', mode, values }  zone names, or every guild or personal
+//                                   zone (ZONE_GROUPS); "any" keeps plots in
+//                                   any of them, "none" leaves those out
+//   Quick filters (QUICK_FILTERS), on as soon as they're added:
+//   { type: 'active' }              only shops whose status is active
+//   { type: 'unlocked' }            only shops whose status is unlocked
 //   { type: 'occupied' }            hides vacant plots (no shop)
 //   { type: 'starred' }             only the shops starred in this browser
 // A filter with nothing chosen yet doesn't filter anything.
@@ -23,6 +28,26 @@ export const TAG_MODES = [
   { key: 'none', label: 'Has none of' },
 ];
 
+export const ZONE_MODES = [
+  { key: 'any', label: 'Is any of' },
+  { key: 'none', label: 'Is none of' },
+];
+
+// Choices above the zone names that stand for a whole kind of zone.
+export const ZONE_GROUPS = [
+  { key: '@guild', label: 'Any guild zone', test: (plot) => plot.is_guild },
+  { key: '@personal', label: 'Any personal zone', test: (plot) => !plot.is_guild },
+];
+
+// The menu's one-tap filters, most useful first. `menu` is the menu item;
+// `chip`, the chip it adds.
+export const QUICK_FILTERS = [
+  { type: 'active', menu: 'Only active shops', chip: 'Only active shops' },
+  { type: 'unlocked', menu: 'Only unlocked shops', chip: 'Only unlocked shops' },
+  { type: 'occupied', menu: 'Hide vacant plots', chip: 'Vacant plots hidden' },
+  { type: 'starred', menu: 'Only starred shops', chip: 'Only starred shops' },
+];
+
 // The legend's grey also covers WIP, unclear and never-reported shops.
 export const STATUS_OPTIONS = MAP_CATEGORIES.map((c) => ({
   ...c,
@@ -33,12 +58,16 @@ let nextId = 1;
 export function newFilter(type) {
   const id = nextId++;
   if (type === 'tags') return { id, type, mode: 'any', tagIds: [] };
+  if (type === 'zone') return { id, type, mode: 'any', values: [] };
   if (!hasChoices(type)) return { id, type };
   return { id, type, values: [] };
 }
 
-// "Hide vacant" and "Only starred" are on as soon as they're added.
-export const hasChoices = (type) => type !== 'occupied' && type !== 'starred';
+// Quick filters are on as soon as they're added.
+export const hasChoices = (type) => !QUICK_FILTERS.some((q) => q.type === type);
+
+// Whether a plot is in a zone filter's choice (a zone name or a ZONE_GROUPS key).
+const inZone = (plot, value) => ZONE_GROUPS.find((g) => g.key === value)?.test(plot) ?? plot.zone === value;
 
 export function isActive(filter) {
   if (filter.type === 'tags') return filter.tagIds.length > 0;
@@ -50,7 +79,12 @@ function passes(plot, filter, starred) {
   if (!isActive(filter)) return true;
   switch (filter.type) {
     case 'status': return filter.values.includes(mapCategory(plot));
-    case 'zone': return filter.values.includes(plot.zone);
+    case 'zone': {
+      const any = filter.values.some((v) => inZone(plot, v));
+      return filter.mode === 'none' ? !any : any;
+    }
+    case 'active': return !!plot.shop && plot.latest_report?.activity === 'active';
+    case 'unlocked': return !!plot.shop && plot.latest_report?.lock === 'unlocked';
     case 'occupied': return !!plot.shop;
     case 'starred': return starred.has(plot.id);
     default: {
@@ -99,16 +133,21 @@ export function filterMatches(plots, filters) {
 
 const listNames = (names) => names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
 
-// "Tags: has any of Rental, Stonk Market +2", "Status: Active, Locked", "Zone: White"
+const zoneLabel = (value) => ZONE_GROUPS.find((g) => g.key === value)?.label ?? value;
+
+// "Tags: has any of Rental, Stonk Market +2", "Status: Active, Locked",
+// "Zone: White", "Zone: not Ephemeral"
 export function filterLabel(filter, catalog) {
   const { label } = FILTER_TYPES.find((t) => t.type === filter.type) ?? {};
-  if (filter.type === 'occupied') return 'Vacant plots hidden';
-  if (filter.type === 'starred') return 'Only starred shops';
+  const quick = QUICK_FILTERS.find((q) => q.type === filter.type);
+  if (quick) return quick.chip;
   if (!isActive(filter)) return `${label}: choose…`;
   if (filter.type === 'status') {
     return `Status: ${listNames(filter.values.map((v) => STATUS_OPTIONS.find((o) => o.key === v).label))}`;
   }
-  if (filter.type === 'zone') return `Zone: ${listNames(filter.values)}`;
+  if (filter.type === 'zone') {
+    return `Zone: ${filter.mode === 'none' ? 'not ' : ''}${listNames(filter.values.map(zoneLabel))}`;
+  }
   const names = filter.tagIds.map((id) => catalog?.tags.find((t) => t.id === id)?.name).filter(Boolean);
   const mode = TAG_MODES.find((m) => m.key === filter.mode).label.toLowerCase();
   return `Tags: ${mode} ${listNames(names)}`;

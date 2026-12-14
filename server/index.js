@@ -175,6 +175,7 @@ app.get('/api/plots', (req, res) => {
       id: r.shop_id,
       ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, r[f]])),
       updated_at: r.updated_at,
+      last_edit_at: lastEditOf.get({ id: r.shop_id }) ?? null, // for the Last update and Last page edit sorts
       icon: r.icon,
       image_count: r.image_count, // so the card keeps the screenshots' space while they load
       comment_text: r.comment_text,

@@ -1,0 +1,12 @@
+/* The padlock sits on the text's baseline like a letter would, nudged down
+   so its body lines up with the letters (centering it on the line put it a
+   little high). Plain inline, so "just now" after it shares the baseline too. */
+.status-label {
+  white-space: nowrap;
+}
+
+.status-label__lock {
+  vertical-align: -0.125em;
+  margin-inline-end: 0.25rem;
+  color: var(--text-muted);
+}

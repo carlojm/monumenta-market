@@ -116,6 +116,10 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
     icon_id: shop.icon_id ?? null,
   } : EMPTY));
   const [mode, setMode] = useState(shop ? 'edit' : 'open');
+  // A plot with a shop starts by asking what changed (7.9): edit this shop,
+  // a new shop is here, or the plot is empty. The fields show once that's
+  // picked, so nobody edits the old shop's page when it's a new shop.
+  const [choosing, setChoosing] = useState(!!shop);
   // Each mode keeps its own draft, so switching back and forth loses nothing.
   // Only an edit changes images: a new shop starts without.
   const [drafts, setDrafts] = useState(() => ({
@@ -212,6 +216,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
   };
 
   const switchMode = (m) => {
+    setChoosing(false);
     setMode(m);
     setConflict(null);
     setShowingChanges(false);
@@ -315,6 +320,37 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
   const title = { edit: canPublish ? 'Editing' : 'Suggesting an edit', open: 'A new shop is here', vacate: 'The plot is now empty' }[mode];
   const reviewer = mode === 'edit' && !(addsImages && !isStaff) ? 'The owner or a moderator' : 'A moderator';
 
+  // The three ways to change a plot: [mode, the choice's words, a short line
+  // under them, the short label once picked].
+  const choices = [
+    ['edit', `Edit ${displayName(shop)}`, 'Fix or add details, tags or images', 'Edit shop'],
+    ['open', 'A new shop is here', 'Someone else has this plot now', 'New shop'],
+    ['vacate', 'The plot is now empty', 'Nobody has a shop here anymore', 'Empty plot'],
+  ];
+
+  if (choosing) {
+    return (
+      <div className="shop-edit" role="group" aria-labelledby="shop-edit-title">
+        <div className="shop-edit__mode">
+          <h3 id="shop-edit-title" key="choose" ref={focusOnMount} tabIndex={-1}>What changed?</h3>
+        </div>
+        <ul className="shop-edit__choices">
+          {choices.map(([m, label, line]) => (
+            <li key={m}>
+              <button type="button" className="shop-edit__choice" onClick={() => switchMode(m)}>
+                <span>{label}</span>
+                <span className="shop-edit__muted">{line}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="shop-edit__actions">
+          <button type="button" onClick={onCancel}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     // Buttons send the edit, not the Enter key: Enter in a one-line field
     // (like the tag search) shouldn't send it half done.
@@ -326,27 +362,23 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
         {!canPublish && <p className="shop-edit__muted">{reviewer} reviews it before it shows.</p>}
       </div>
 
+      {/* The choice made at the start, kept at the top to switch (each keeps
+          its own draft, so switching loses nothing). */}
       {shop && !conflict && (
-        mode === 'edit' ? (
-          <div className="shop-edit__modes">
-            <span className="shop-edit__muted">Not the same shop anymore?</span>
-            <button type="button" className="shop-edit__toggle" onClick={() => switchMode('vacate')}>
-              The plot is now empty
-            </button>
-            <button type="button" className="shop-edit__toggle" onClick={() => switchMode('open')}>
-              A new shop is here
-            </button>
+        <>
+          <div className="shop-edit__switch" role="group" aria-label="What changed">
+            {choices.map(([m, , , short]) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => mode !== m && switchMode(m)}>
+                {short}
+              </button>
+            ))}
           </div>
-        ) : (
-          <>
+          {mode !== 'edit' && (
             <p className="shop-edit__warning">
               {displayName(shop)} closes. It stays under History, with its comments.
             </p>
-            <button type="button" className="shop-edit__toggle" onClick={() => switchMode('edit')}>
-              Edit {displayName(shop)} instead
-            </button>
-          </>
-        )
+          )}
+        </>
       )}
 
       {conflict ? (
