@@ -1,4 +1,5 @@
 import { TEST_MODE } from './lib/env.js'; // first: settings (.env, or test mode)
+import crypto from 'node:crypto';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -11,7 +12,7 @@ import { requireModerator } from './middleware/adminAuth.js';
 import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
 import { loadAccount } from './lib/auth.js';
-import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTES } from './lib/comments.js';
+import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
 import { TEST_UPLOADS } from './lib/imageStore.js';
 import { logModAction } from './lib/modlog.js';
@@ -90,7 +91,8 @@ const COMMENT_COLUMNS = `
   c.id, c.shop_id, c.body, c.is_system, c.status, c.created_at, c.account_id,
   COALESCE(a.name, c.author) AS author,
   a.id IS NOT NULL AS verified,
-  ${ACCURACY_COLUMNS}
+  ${ACCURACY_COLUMNS},
+  ${VOTER_COLUMN}
 `;
 const getApprovedComments = db.prepare(`
   SELECT ${COMMENT_COLUMNS} FROM comments c LEFT JOIN accounts a ON a.id = c.account_id
@@ -132,12 +134,13 @@ const lastEditOf = db.prepare(`
     UNION ALL SELECT created_at FROM comments WHERE shop_id = @id AND is_system = 1 AND deleted_at IS NULL)
 `).pluck();
 
-function shopWithDetails(shop) {
+// `account`: the viewer (req.account), for whether each comment's latest vote is theirs.
+function shopWithDetails(shop, account) {
   if (!shop) return null;
   return {
     ...shop,
     tags: tagsForShop(shop.id),
-    comments: getApprovedComments.all(shop.id),
+    comments: getApprovedComments.all(shop.id).map((c) => forViewer(c, account)),
     ...imagesForShop(shop),
     last_edit_at: lastEditOf.get({ id: shop.id }) ?? null,
   };
@@ -198,7 +201,7 @@ app.get('/api/plots/:id', (req, res) => {
   res.json({
     ...plot,
     is_guild: !!plot.is_guild,
-    shop: shopWithDetails(shop),
+    shop: shopWithDetails(shop, req.account),
     pending_edits: pendingForPlot(plot.id, shop ?? null, req.account),
     latest_report: latestStatus(plot.id),
     reports,
@@ -248,7 +251,7 @@ app.post('/api/tags/suggest', limits.tagSuggestions, (req, res) => {
 app.get('/api/shops/:id', (req, res) => {
   const shop = getShop.get(req.params.id);
   if (!shop) return res.status(404).json({ error: 'Shop not found' });
-  res.json(shopWithDetails(shop));
+  res.json(shopWithDetails(shop, req.account));
 });
 
 // Linked accounts only. No approval queue: moderators delete bad comments afterwards.
@@ -268,7 +271,7 @@ app.post('/api/plots/:id/comments', limits.comments, (req, res) => {
   logModAction(req, 'comment.create', `plot:${req.params.id}`,
     `Commented on ${shop.owner}'s shop: "${body.slice(0, 300)}"`);
 
-  res.status(201).json(getComment.get(result.lastInsertRowid));
+  res.status(201).json(forViewer(getComment.get(result.lastInsertRowid), req.account));
 });
 
 // Accuracy vote from a linked account. The latest vote is the comment's status;
@@ -286,8 +289,26 @@ app.post('/api/comments/:id/vote', limits.votes, (req, res) => {
     db.prepare('INSERT INTO comment_votes (comment_id, account_id, vote) VALUES (?, ?, ?)')
       .run(comment.id, req.account.id, vote);
   }
-  const updated = getComment.get(comment.id);
-  res.json({ accuracy: updated.accuracy, accuracy_at: updated.accuracy_at });
+  const updated = forViewer(getComment.get(comment.id), req.account);
+  res.json({ accuracy: updated.accuracy, accuracy_at: updated.accuracy_at, accuracy_mine: updated.accuracy_mine });
+});
+
+// Taking back your vote (tapping the pressed button again). Only the latest
+// vote, and only when it's yours: the status goes back to the vote before it
+// (or none). Anyone's later vote stands, so this can't undo someone else's.
+app.delete('/api/comments/:id/vote', limits.votes, (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Link your Minecraft account to vote.' });
+  const comment = db.prepare('SELECT id FROM comments WHERE id = ? AND deleted_at IS NULL AND is_system = 0').get(req.params.id);
+  if (!comment) return res.status(404).json({ error: 'Comment not found' });
+  const latest = db.prepare(
+    'SELECT id, account_id FROM comment_votes WHERE comment_id = ? ORDER BY created_at DESC, id DESC LIMIT 1'
+  ).get(comment.id);
+  if (!latest || latest.account_id !== req.account.id) {
+    return res.status(409).json({ error: 'Someone else has voted on this since. Vote the other way instead.' });
+  }
+  db.prepare('DELETE FROM comment_votes WHERE id = ?').run(latest.id);
+  const updated = forViewer(getComment.get(comment.id), req.account);
+  res.json({ accuracy: updated.accuracy, accuracy_at: updated.accuracy_at, accuracy_mine: updated.accuracy_mine });
 });
 
 // Deleting is only allowed for the comment's own account.
@@ -316,10 +337,26 @@ app.post('/api/plots/:id/report', limits.reports, (req, res) => {
 
   const shop = getCurrentShop.get(plot.id);
   if (!shop) return res.status(409).json({ error: "This plot is vacant, so there's no shop to report on." });
-  db.prepare('INSERT INTO reports (plot_id, shop_id, activity, lock) VALUES (?, ?, ?, ?)')
-    .run(plot.id, shop.id, activity, lock);
+  // A one-time undo code for the reporter's browser (only its hash is kept),
+  // so they can take the report back for a few minutes without an account.
+  const undo = crypto.randomBytes(16).toString('hex');
+  const { lastInsertRowid: id } = db.prepare('INSERT INTO reports (plot_id, shop_id, activity, lock, undo_hash) VALUES (?, ?, ?, ?, ?)')
+    .run(plot.id, shop.id, activity, lock, hashUndo(undo));
 
-  res.status(201).json({ recorded: true });
+  res.status(201).json({ recorded: true, id, undo });
+});
+
+// Taking a status report back, with the undo code its POST answered, within
+// REPORT_UNDO_MINUTES. Anyone else's report, or a wrong code, is "not found".
+const REPORT_UNDO_MINUTES = 10;
+const hashUndo = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
+app.delete('/api/reports/:id', (req, res) => {
+  const { changes } = db.prepare(`
+    DELETE FROM reports WHERE id = ? AND undo_hash = ?
+      AND created_at > datetime('now', '-${REPORT_UNDO_MINUTES} minutes')
+  `).run(req.params.id, hashUndo(req.body?.undo));
+  if (!changes) return res.status(404).json({ error: 'That report can no longer be undone.' });
+  res.json({ undone: true });
 });
 
 // --- Admin: edit a plot's shop ---

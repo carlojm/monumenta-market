@@ -12,14 +12,14 @@ import StarButton from './StarButton';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
-import { canReport, recordReport, cooldownRemainingMinutes, timeAgo, formatDate } from '../lib/reports';
+import { canReport, clearReport, recordReport, cooldownRemainingMinutes, timeAgo, formatDate } from '../lib/reports';
 import { ACTIVITIES, ACTIVITY_LABELS, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
 
-async function postJson(url, body) {
+async function postJson(url, body, method = 'POST') {
   const res = await fetch(url, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   return res.json();
@@ -31,7 +31,8 @@ const ACCURACY_LABELS = { accurate: 'Accurate', outdated: 'Outdated' };
 // players can vote on its accuracy, and delete it if it's theirs.
 function CommentItem({ comment: c, interactive, onDeleted }) {
   const { account } = useAccount();
-  const [accuracy, setAccuracy] = useState({ value: c.accuracy, at: c.accuracy_at });
+  // `mine`: the latest vote is this player's, so tapping it again takes it back.
+  const [accuracy, setAccuracy] = useState({ value: c.accuracy, at: c.accuracy_at, mine: !!c.accuracy_mine });
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState(null);
   // Cancelling the delete confirmation puts focus back on the Delete button
@@ -50,12 +51,17 @@ function CommentItem({ comment: c, interactive, onDeleted }) {
   // Players can delete their own comments; staff can delete anyone's.
   const canDelete = isOwn || isStaff;
 
+  // Tapping the other button votes; tapping your own pressed vote takes it
+  // back (the status returns to the vote before it). Someone else's vote
+  // can't be taken back, only voted against.
   const vote = async (value) => {
-    if (accuracy.value === value) return;
+    const takeBack = accuracy.value === value;
+    if (takeBack && !accuracy.mine) return;
     setError(null);
     try {
-      const result = await postJson(`/api/comments/${c.id}/vote`, { vote: value });
-      setAccuracy({ value: result.accuracy, at: result.accuracy_at });
+      const url = `/api/comments/${c.id}/vote`;
+      const result = takeBack ? await postJson(url, undefined, 'DELETE') : await postJson(url, { vote: value });
+      setAccuracy({ value: result.accuracy, at: result.accuracy_at, mine: result.accuracy_mine });
     } catch (err) {
       setError(err.message);
     }
@@ -163,16 +169,33 @@ function hideUntilFound(el, hidden, onReveal) {
 }
 
 // Players' comments. The automatic Update lines (is_system) aren't listed
-// here: History has the changes (3.9).
+// here: History has the changes (3.9). Comments voted outdated go in a closed
+// "Outdated comments" section at the end (7.10). Which section a comment is
+// in is decided when the card loads, so one marked outdated now grays out
+// where it is instead of jumping away, and one voted accurate again moves
+// back up the next time the card opens.
 function CommentList({ comments: all, interactive = false, onDeleted }) {
   const comments = all.filter((c) => !c.is_system);
   if (!comments.length) return <p className="plot-detail__empty">No comments yet</p>;
-  return (
+  const current = comments.filter((c) => c.accuracy !== 'outdated');
+  const outdated = comments.filter((c) => c.accuracy === 'outdated');
+  const list = (items) => (
     <ul className="plot-detail__comments">
-      {comments.map((c) => (
+      {items.map((c) => (
         <CommentItem key={c.id} comment={c} interactive={interactive} onDeleted={onDeleted} />
       ))}
     </ul>
+  );
+  return (
+    <>
+      {current.length > 0 && list(current)}
+      {outdated.length > 0 && (
+        <details className="plot-detail__outdated-comments">
+          <summary>Outdated comments ({outdated.length})</summary>
+          {list(outdated)}
+        </details>
+      )}
+    </>
   );
 }
 
@@ -259,18 +282,31 @@ function PastShop({ summary }) {
   );
 }
 
-function ReportForm({ plotId, onReported }) {
+// `onUndone`: the report just sent was taken back.
+function ReportForm({ plotId, onReported, onUndone }) {
   const [activity, setActivity] = useState(null);
   const [lock, setLock] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  // The report sent from this card ({ id, undo }), which can be taken back
+  // for a few minutes: the server answered it with a one-time undo code.
+  const [sent, setSent] = useState(null);
+  // After an undo the form comes back, and focus goes to its first button.
+  const refocusForm = useRef(false);
+  const firstChipMounted = (el) => {
+    if (el && refocusForm.current) {
+      refocusForm.current = false;
+      el.focus();
+    }
+  };
   const allowed = canReport(plotId);
 
   const submit = async () => {
     setSubmitting(true);
     setError(null);
     try {
-      await postJson(`/api/plots/${plotId}/report`, { activity, lock });
+      const result = await postJson(`/api/plots/${plotId}/report`, { activity, lock });
+      setSent({ id: result.id, undo: result.undo });
       recordReport(plotId);
       onReported({ activity, lock, created_at: new Date().toISOString() });
       setActivity(null);
@@ -282,11 +318,29 @@ function ReportForm({ plotId, onReported }) {
     }
   };
 
+  const undo = async () => {
+    setError(null);
+    try {
+      await postJson(`/api/reports/${sent.id}`, { undo: sent.undo }, 'DELETE');
+      clearReport(plotId);
+      setSent(null);
+      refocusForm.current = true;
+      onUndone();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   if (!allowed) {
     return (
-      <p className="plot-detail__muted">
-        Thanks for reporting. You can report again in {cooldownRemainingMinutes(plotId)}m.
-      </p>
+      <div className="plot-detail__report-sent">
+        <p className="plot-detail__muted">
+          Thanks for reporting. You can report again in {cooldownRemainingMinutes(plotId)}m.
+        </p>
+        {/* The Report button is gone, so focus lands here instead of being lost. */}
+        {sent && <button type="button" autoFocus onClick={undo}>Undo</button>}
+        {error && <p className="plot-detail__error" role="alert">{error}</p>}
+      </div>
     );
   }
 
@@ -298,8 +352,9 @@ function ReportForm({ plotId, onReported }) {
     <div className="plot-detail__report-form">
       <span className="plot-detail__muted">Report what you see here</span>
       <div className="plot-detail__chips" role="group" aria-label="Activity">
-        {ACTIVITIES.map((a) => (
-          <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(activity, a, setActivity)}>
+        {ACTIVITIES.map((a, i) => (
+          <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(activity, a, setActivity)}
+            ref={i === 0 ? firstChipMounted : undefined}>
             {ACTIVITY_LABELS[a]}
           </button>
         ))}
@@ -553,6 +608,12 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
     onReported?.();
   };
 
+  const handleReportUndone = () => {
+    setMyReports((prev) => prev.slice(1));
+    setAnnouncement('Report undone.');
+    onReported?.();
+  };
+
   // The deleted comment had focus; move it to the Comments tab.
   const handleDeleted = (id) => {
     setDeletedIds((ids) => [...ids, id]);
@@ -734,7 +795,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                   </ul>
                 </details>
               )}
-              {shop && <ReportForm plotId={plot.id} onReported={handleReported} />}
+              {shop && <ReportForm plotId={plot.id} onReported={handleReported} onUndone={handleReportUndone} />}
             </dd>
             {shop && <ShopText shop={shop} tags={stockTags} />}
             {shop?.last_edit_at && (

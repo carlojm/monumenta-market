@@ -253,6 +253,9 @@ export function createSchema() {
   // show nowhere else.
   addColumnIfMissing('comments', 'deleted_at', 'TEXT');
   addColumnIfMissing('comments', 'deleted_by', 'INTEGER REFERENCES accounts(id)');
+  // Undoing a status report (7.5): a hash of the one-time code the reporter's
+  // browser was given. Reports stay anonymous; the code is the only link.
+  addColumnIfMissing('reports', 'undo_hash', 'TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS images_account ON images(account_id)');
   // 11/24: images became part of edits. A pending image belongs to a pending
   // edit; one no pending edit mentions (from before, or orphaned) becomes a
