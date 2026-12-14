@@ -91,6 +91,7 @@ test("changing the maintainers turns a maintainer's edit into a suggestion", asy
   await owner.locator('.pending-edits').getByRole('button', { name: 'Show' }).click();
   const item = owner.locator('.pending-edits__list > li').first();
   await expect(item.locator('.pending-edits__label')).toHaveText(['Maintainers']);
+  await item.getByRole('checkbox', { name: /names are spelled correctly/ }).check(); // 7.22
   await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(owner.locator('dialog .plot-detail__notice')).toContainText('Edit approved.');
   expect(shopOn(P).maintainers).toBe('Tester, Nobody_1, Friend');

@@ -85,6 +85,23 @@ function ReviewImages({ edit, value, onChange }) {
   );
 }
 
+// Things the reviewer confirms before approving (7.22): ticked boxes above
+// Approve. Names that get edit rights (a new owner, changed maintainers),
+// and added pictures.
+function checksFor(edit) {
+  if (edit.stale || edit.action === 'vacate') return [];
+  const changed = (key) => (edit.action === 'open' ? !!edit.values?.[key]
+    : [...(edit.changes ?? []), ...(edit.conflicts ?? [])].some((c) => c.field === key));
+  const checks = [];
+  if (changed('owner') || changed('maintainers')) {
+    checks.push({ key: 'names', label: 'These names are spelled correctly and will give the right people edit permissions.' });
+  }
+  if (edit.images?.added.length > 0 || edit.icon?.to) {
+    checks.push({ key: 'images', label: 'These images are in-game screenshots and meet our guidelines.' });
+  }
+  return checks;
+}
+
 const canEdit = (edit) => !edit.stale && (edit.action === 'edit' || edit.action === 'open') && !!edit.values;
 
 // Approve or reject one suggestion (on the card for owners and mods, and in
@@ -106,6 +123,8 @@ function ReviewActions({ edit, onReviewed }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const catalog = useResource(tagsResource).data;
+  const checks = checksFor(edit);
+  const [ticked, setTicked] = useState([]); // keys of `checks` the reviewer ticked
   const conflicts = edit.conflicts ?? [];
   const fields = canEdit(edit) ? formFields(edit) : [];
   const clashing = (key) => conflicts.find((c) => c.field === key);
@@ -127,6 +146,11 @@ function ReviewActions({ edit, onReviewed }) {
   const versionText = (c, choice) => (choice === 'mine' ? c.mine : c.theirs) ?? '';
 
   const approve = () => {
+    const missing = checks.find((c) => !ticked.includes(c.key));
+    if (missing) {
+      setError('Tick the boxes above Approve first.');
+      return document.getElementById(`review-${edit.id}-check-${missing.key}`)?.focus();
+    }
     if (conflicts.length && !step) return setStep('resolve');
     if (conflicts.some((c) => !choices[c.field])) return setError('Choose a version for each field first.');
     const values = Object.fromEntries(conflicts.map((c) => [c.field, versionText(c, choices[c.field])]));
@@ -225,6 +249,21 @@ function ReviewActions({ edit, onReviewed }) {
           </label>
           <input id={`review-${edit.id}-note`} type="text" value={note} maxLength={300} autoFocus
             onChange={(e) => setNote(e.target.value)} />
+        </div>
+      )}
+
+      {step !== 'reject' && !edit.stale && checks.length > 0 && (
+        <div className="review-actions__checks">
+          {checks.map((c) => (
+            <label key={c.key}>
+              <input type="checkbox" id={`review-${edit.id}-check-${c.key}`} checked={ticked.includes(c.key)}
+                onChange={(e) => {
+                  setError(null);
+                  setTicked(e.target.checked ? [...ticked, c.key] : ticked.filter((k) => k !== c.key));
+                }} />
+              {c.label}
+            </label>
+          ))}
         </div>
       )}
 

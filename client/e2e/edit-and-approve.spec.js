@@ -3,7 +3,7 @@
 // with what approving would save, tags included.
 
 import { expect, test } from '@playwright/test';
-import { PHONE, edit, expectNoProblems, pageAs, readDb, serverForFile } from './helpers.js';
+import { DESKTOP, PHONE, edit, expectNoProblems, pageAs, readDb, serverForFile } from './helpers.js';
 
 const server = serverForFile();
 const query = (sql, ...args) => { const db = readDb(server); try { return db.prepare(sql).get(...args); } finally { db.close(); } };
@@ -131,6 +131,7 @@ test('a new shop in Needs review: the owner is editable, and checked', async ({ 
   await item.getByRole('button', { name: 'Edit and approve' }).click();
   await expect(box(item, 'Owner')).toHaveValue('Newcomr');
   await expect(box(item, 'About')).toHaveValue('New');
+  await item.getByRole('checkbox', { name: /names are spelled correctly/ }).check();
   await box(item, 'Owner').fill('');
   await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(item.getByRole('alert')).toHaveText('A new shop needs an owner.');
@@ -151,4 +152,33 @@ test('no Edit and approve on "The plot is now empty"', async ({ browser }) => {
   await expect(item.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
   await expect(item.getByRole('button', { name: 'Edit and approve' })).toHaveCount(0);
   await expectNoProblems(page);
+});
+
+// 7.21 and 7.22: in review, each changed field whole, before and after, and
+// things to check (only for someone who can approve it).
+test('review shows each field before and after; names must be confirmed before approving', async ({ browser }) => {
+  await suggest('corridors-3', { description: 'Sells spruce logs and birch logs', maintainers: 'Helpr' }, 'more');
+  page = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await page.goto('/admin');
+  const item = page.locator('.admin-review__item').filter({ hasText: 'Helpr' });
+  const about = item.locator('.pending-edits__field').filter({ has: page.getByText('About', { exact: true }) });
+  await expect(about.locator('.diff-split__label')).toHaveText(['Before', 'After']);
+  await expect(about.locator('.diff-split__side').last()).toContainText('Sells spruce logs and birch logs');
+  await expect(about.locator('.diff-split__side').last().locator('ins').first()).toBeVisible();
+  const maintainers = item.locator('.pending-edits__field').filter({ has: page.getByText('Maintainers', { exact: true }) });
+  await expect(maintainers.locator('.diff-split__label'), 'was empty: only the new text').toHaveCount(0);
+  // Approving needs the names box ticked first.
+  const names = item.getByRole('checkbox', { name: 'These names are spelled correctly and will give the right people edit permissions.' });
+  await item.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(item.getByRole('alert')).toHaveText('Tick the boxes above Approve first.');
+  await expect(names, 'focus on the box').toBeFocused();
+  await names.check();
+  await expect(item.getByRole('alert'), 'the error clears').toHaveCount(0);
+  await expect(item.getByRole('checkbox'), 'no images, no images box').toHaveCount(1);
+  await item.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.admin-review__status')).toHaveText(/^Approved/);
+  await expectNoProblems(page);
+  await page.context().close();
+
+  await page.context().close();
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import DiffText from './DiffText';
+import DiffText, { DiffBeforeAfter } from './DiffText';
 import ReviewActions from './ReviewActions';
 import ImageChanges from './ImageChanges';
 import { FIELDS, OWNER, hasImageChanges, labelOf, tagNamer } from '../lib/shopFields';
@@ -48,7 +48,7 @@ function PendingChanges({ edit, tagName }) {
       {changes.map((c) => (
         <div className="pending-edits__field" key={c.field}>
           <span className="pending-edits__label">{labelOf(c.field)}</span>
-          <DiffText before={c.from} after={c.to} />
+          <DiffBeforeAfter before={c.from} after={c.to} />
         </div>
       ))}
       {(tags.added.length > 0 || tags.removed.length > 0) && (
@@ -65,7 +65,7 @@ function PendingChanges({ edit, tagName }) {
           <span className="pending-edits__label">
             {labelOf(c.field)} <span className="pending-edits__muted">changed since this was suggested</span>
           </span>
-          <DiffText before={c.theirs} after={c.mine} />
+          <DiffBeforeAfter before={c.theirs} after={c.mine} />
         </div>
       ))}
     </>

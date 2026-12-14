@@ -22,3 +22,27 @@
   color: var(--text);
   text-decoration: none;
 }
+
+/* Before and after, each whole (DiffBeforeAfter): side by side when both
+   fit at a readable width, stacked otherwise. */
+.diff-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem;
+}
+
+.diff-split__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+}
+
+.diff-split__label,
+.diff-split__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
