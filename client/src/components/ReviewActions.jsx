@@ -23,6 +23,68 @@ function formFields(edit) {
   return edit.action === 'open' ? [OWNER, ...fields] : fields;
 }
 
+// The images part of Edit and approve: the page's screenshots and the
+// suggested ones, each kept or not (a suggested removal can be undone, a
+// suggested screenshot left out), and the icon to use when the suggestion
+// changes it. `value` is { imageIds, iconId }; `onChange` gets a new one.
+function ReviewImages({ edit, value, onChange }) {
+  const { current_images: now, image_info: info = {} } = edit;
+  if (!now) return null;
+  const suggested = edit.values;
+  const screenshots = [...new Set([...suggested.image_ids, ...now.image_ids])].filter((id) => info[id]);
+  const icons = [...new Set([now.icon_id, suggested.icon_id])].filter((id) => id && info[id]);
+  const toggle = (id) => onChange({
+    ...value,
+    imageIds: value.imageIds.includes(id) ? value.imageIds.filter((x) => x !== id) : [...value.imageIds, id],
+  });
+  const note = (id) => {
+    if (!now.image_ids.includes(id)) return 'Suggested';
+    if (!suggested.image_ids.includes(id)) return 'Suggested removing';
+    return null;
+  };
+  const iconName = `review-${edit.id}-icon`;
+
+  return (
+    <>
+      {screenshots.length > 0 && (
+        <div className="review-actions__field" role="group" aria-label="Screenshots">
+          <span>Screenshots</span>
+          <ul className="review-actions__images">
+            {screenshots.map((id, i) => {
+              const kept = value.imageIds.includes(id);
+              return (
+                <li key={id} className={kept ? undefined : 'review-actions__image--dropped'}>
+                  <img src={info[id].card_url} alt={`Screenshot ${i + 1}`} loading="lazy" />
+                  {note(id) && <span className="review-actions__suggested">{note(id)}</span>}
+                  <button type="button" onClick={() => toggle(id)} aria-label={`${kept ? 'Remove' : 'Keep'} screenshot ${i + 1}`}>
+                    {kept ? 'Remove' : 'Keep'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {(icons.length > 1 || now.icon_id !== suggested.icon_id) && (
+        <fieldset className="review-actions__field review-actions__icons">
+          <legend>Icon</legend>
+          {icons.map((id) => (
+            <label key={id}>
+              <input type="radio" name={iconName} checked={value.iconId === id} onChange={() => onChange({ ...value, iconId: id })} />
+              <img src={info[id].card_url} alt="" />
+              {id === now.icon_id ? 'Current icon' : 'Suggested icon'}
+            </label>
+          ))}
+          <label>
+            <input type="radio" name={iconName} checked={!value.iconId} onChange={() => onChange({ ...value, iconId: null })} />
+            No icon
+          </label>
+        </fieldset>
+      )}
+    </>
+  );
+}
+
 const canEdit = (edit) => !edit.stale && (edit.action === 'edit' || edit.action === 'open') && !!edit.values;
 
 // Approve or reject one suggestion (on the card for owners and mods, and in
@@ -40,6 +102,7 @@ function ReviewActions({ edit, onReviewed }) {
   const [choices, setChoices] = useState({});
   const [texts, setTexts] = useState({}); // field → text, in the 'edit' step
   const [tagIds, setTagIds] = useState([]); // the tags, in the 'edit' step
+  const [images, setImages] = useState({ imageIds: [], iconId: null }); // and the images
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const catalog = useResource(tagsResource).data;
@@ -67,7 +130,8 @@ function ReviewActions({ edit, onReviewed }) {
     if (conflicts.length && !step) return setStep('resolve');
     if (conflicts.some((c) => !choices[c.field])) return setError('Choose a version for each field first.');
     const values = Object.fromEntries(conflicts.map((c) => [c.field, versionText(c, choices[c.field])]));
-    send('approve', { values: step === 'edit' ? { ...values, ...texts, tag_ids: tagIds } : values });
+    const imageValues = edit.action === 'edit' ? { image_ids: images.imageIds, icon_id: images.iconId } : {};
+    send('approve', { values: step === 'edit' ? { ...values, ...texts, tag_ids: tagIds, ...imageValues } : values });
   };
 
   // Every field starts as approving would save it; clashing ones start
@@ -80,6 +144,7 @@ function ReviewActions({ edit, onReviewed }) {
       return choices[f.key] ? [[f.key, versionText(c, choices[f.key])]] : [];
     })));
     setTagIds(edit.values.tag_ids ?? []);
+    setImages({ imageIds: edit.values.image_ids ?? [], iconId: edit.values.icon_id ?? null });
     setStep('edit');
   };
 
@@ -129,7 +194,7 @@ function ReviewActions({ edit, onReviewed }) {
       )}
       {step === 'edit' && (
         <>
-          <p className="review-actions__muted">Fix anything before approving. Screenshots and the icon are saved as suggested.</p>
+          <p className="review-actions__muted">Fix anything before approving.</p>
           {edit.action === 'edit' && (
             <div className="review-actions__field">
               <span>Owner</span>
@@ -150,6 +215,7 @@ function ReviewActions({ edit, onReviewed }) {
             <span>Tags</span>
             <TagPicker catalog={catalog} value={tagIds} onChange={setTagIds} />
           </div>
+          {edit.action === 'edit' && <ReviewImages edit={edit} value={images} onChange={setImages} />}
         </>
       )}
       {step === 'reject' && (

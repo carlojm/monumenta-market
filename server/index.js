@@ -19,7 +19,7 @@ import { logModAction } from './lib/modlog.js';
 import * as limits from './lib/rateLimits.js';
 import { addLogEntry } from './lib/shopLog.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from './lib/shops.js';
-import { applyRevision, authorChanged, cleanSnapshot, ownersOtherShop, pendingForPlot, recordDirect, recordMove, snapshotOf } from './lib/revisions.js';
+import { applyRevision, authorChanged, checkImages, cleanSnapshot, ownersOtherShop, pendingForPlot, recordDirect, recordMove, snapshotOf } from './lib/revisions.js';
 import {
   KINDS, cleanTag, listTags, sameName, tagsByShop, tagsForShop,
 } from './lib/tags.js';
@@ -391,6 +391,11 @@ app.put('/api/plots/:id/shop', requireModerator, (req, res) => {
   const cleaned = cleanSnapshot(req.body, action === 'open' ? null : now);
   if (cleaned.error) return res.status(400).json({ error: cleaned.error });
   const values = cleaned.snapshot;
+  // Images (7.14: the plot editor has the card form's images part): checked
+  // like a Force edit from the card. A new shop starts without any.
+  if (action === 'open') Object.assign(values, { image_ids: [], icon_id: null });
+  const imageProblem = action === 'edit' && checkImages(now, values, current, req.account);
+  if (imageProblem) return res.status(imageProblem.status).json({ error: imageProblem.error });
   if (action === 'edit' && !authorChanged(now, values)) return res.json({ updated: false });
   // One shop per owner (3.12): a new shop moves its owner here, but renaming
   // this one to someone who has a shop elsewhere would give them two.

@@ -33,6 +33,7 @@ const edit = async () => {
 };
 const button = (name) => form().getByRole('button', { name, exact: true });
 const inEdit = () => form().getByRole('list', { name: 'Screenshots in your edit' });
+const textbox = (name) => form().getByRole('textbox', { name, exact: true });
 // The card's suggestions waiting for review, opened.
 async function openPending() {
   await page.locator('.pending-edits').getByRole('button', { name: 'Show' }).click();
@@ -252,5 +253,53 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await button('Force edit').click();
   await expect(page.getByRole('status').filter({ hasText: 'Edit saved.' })).toBeAttached();
   await expect(page.locator('.plot-detail__shop-icon')).toHaveCount(0);
+  await page.context().close();
+});
+
+// 7.14: Edit and approve has the images: a reviewer can leave out a
+// suggested screenshot and approve the rest.
+test('Edit and approve: leave out a suggested screenshot, keep the rest', async ({ browser }) => {
+  page = await pageAs(browser, server, 'ShopOwner', DESKTOP);
+  await page.goto(`/plot/${P}`);
+  await edit();
+  const had = await inEdit().getByRole('listitem').count();
+  await form().getByLabel('Add screenshots').setInputFiles(await png(page, 'extra.png', 1280, 720, '#47a'));
+  await expect(inEdit().getByRole('listitem'), 'uploaded').toHaveCount(had + 1);
+  await textbox('Appearance').fill('Spruce, with a new screenshot');
+  await button('Suggest edit').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Sent for review' })).toBeAttached();
+  const before = (await server.as(null).get(`/api/plots/${P}`)).body.shop.images.length;
+  await page.context().close();
+
+  page = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await page.goto('/admin');
+  const item = page.locator('.admin-review__item').first();
+  await item.getByRole('button', { name: 'Edit and approve' }).click();
+  const shots = item.getByRole('group', { name: 'Screenshots' });
+  await expect(shots.getByText('Suggested', { exact: true })).toHaveCount(1);
+  const last = shots.getByRole('listitem').last();
+  await last.getByRole('button', { name: /^Remove screenshot/ }).click();
+  await expect(last.getByRole('button', { name: /^Keep screenshot/ }), 'can be kept again').toBeVisible();
+  await item.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.admin-review__status')).toHaveText(/^Approved/);
+  const shop = (await server.as(null).get(`/api/plots/${P}`)).body.shop;
+  expect(shop.palette).toBe('Spruce, with a new screenshot');
+  expect(shop.images.length, 'the left-out screenshot isn’t added').toBe(before);
+  await expectNoProblems(page);
+  await page.context().close();
+});
+
+test('the plot editor has the images part, and a moderator adds a screenshot there', async ({ browser }) => {
+  page = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await page.goto('/admin');
+  await page.locator('.admin-page__tabs').getByRole('button', { name: 'Plots', exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(P) }).first().click();
+  const before = (await server.as(null).get(`/api/plots/${P}`)).body.shop.images.length;
+  await page.getByLabel('Add screenshots').setInputFiles(await png(page, 'editor.png', 1280, 720, '#a74'));
+  await expect(page.getByRole('list', { name: 'Screenshots in your edit' }).getByRole('listitem')).toHaveCount(before + 1);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  expect((await server.as(null).get(`/api/plots/${P}`)).body.shop.images.length).toBe(before + 1);
+  await expectNoProblems(page);
   await page.context().close();
 });

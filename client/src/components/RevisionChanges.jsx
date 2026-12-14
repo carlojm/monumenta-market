@@ -14,7 +14,8 @@ function keptLabel(kind, kept) {
 // in a native <details> so Find in page still reaches the text. Each field
 // that changed as a word diff, with how a clash was settled (`d.resolved`)
 // and text changed while approving (`d.edited`: { field, suggested }; and
-// `d.tags_fixed` when the reviewer changed the suggested tags).
+// `d.tags_fixed` / `d.images_fixed` when the reviewer changed the suggested
+// tags or images).
 // `kind` is the mod log's ('approve', 'publish', …); `fixedLabel` names an
 // edited field.
 function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
@@ -55,6 +56,7 @@ function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
           </div>
         )}
         <ImageChanges images={d.images} icon={d.icon} fieldClass="revision-changes__field" labelClass="revision-changes__label" />
+        {d.images_fixed && <p className="revision-changes__muted">Images {fixedLabel}</p>}
       </div>
     </details>
   );

@@ -24,7 +24,7 @@ import { logRevision, shopName, snapshotDiff } from '../lib/revisionLog.js';
 import { revisions as revisionLimit } from '../lib/rateLimits.js';
 import {
   ACTIONS, MAX_PENDING_PER_ACCOUNT, applyRevision, applyUndo, authorChanged, canPublishEdit, canReview, checkImages,
-  cleanBase, cleanNote, cleanSnapshot, discardImages, holdImages, runsShop, isStaff, isStale, mergeEdit, ownersOtherShop,
+  cleanBase, cleanNote, cleanSnapshot, checkReviewImages, changesImages, discardImages, holdImages, runsShop, isStaff, isStale, mergeEdit, ownersOtherShop,
   parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, sameSnapshot, sameTags, snapshotOf, getAccountName,
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
@@ -340,6 +340,10 @@ router.post('/revisions/:id/approve', (req, res) => {
     }
     values = cleaned.snapshot;
     suggested = merged.values;
+    if (changesImages(values, suggested)) {
+      const imageError = checkReviewImages(values, snapshotOf(shop), suggested);
+      if (imageError) return res.status(400).json({ error: imageError });
+    }
     resolved = merged.conflicts.map((c) => ({
       field: c.field, kept: values[c.field] === c.mine ? 'mine' : values[c.field] === c.theirs ? 'current' : 'edited',
     }));
@@ -353,8 +357,10 @@ router.post('/revisions/:id/approve', (req, res) => {
   const clashed = new Set(resolved?.map((x) => x.field));
   const edited = suggested && SHOP_FIELDS.filter((f) => !clashed.has(f) && values[f] !== suggested[f])
     .map((f) => ({ field: f, suggested: suggested[f], saved: values[f] }));
-  // The reviewer changed the suggested tags too (7.14: Edit and approve has the tag picker).
+  // The reviewer changed the suggested tags or images too (7.14: Edit and
+  // approve has the tag picker and the images).
   const tagsFixed = !!suggested && !sameTags(values.tag_ids, suggested.tag_ids);
+  const imagesFixed = revision.action === 'edit' && changesImages(values, suggested);
 
   const author = getAccountName.get(revision.author_id) ?? null;
   const result = db.transaction(() => {
@@ -366,10 +372,13 @@ router.post('/revisions/:id/approve', (req, res) => {
       old_values: json(applied.old_values), new_values: json(applied.new_values),
     });
     if (applied.moved) recordMove({ moved: applied.moved, partOf: revision.id, toPlot: revision.plot_id, account: req.account });
+    // Suggested images the reviewer left out go, like a rejected suggestion's.
+    // (An empty plot has no values: nothing is kept.)
+    discardImages(parse(revision.proposed), [...values?.image_ids ?? [], ...(values?.icon_id ? [values.icon_id] : [])]);
     logRevision(req, 'approve', {
       revisionId: revision.id, plotId: revision.plot_id, ...made(revision.action, applied),
       author: author?.name, summary: revision.summary, note: cleanNote(req.body.note), resolved, edited,
-      ...(tagsFixed && { tags_fixed: true }),
+      ...(tagsFixed && { tags_fixed: true }), ...(imagesFixed && { images_fixed: true }),
     });
     return { changed: applied.changed };
   })();

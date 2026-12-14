@@ -57,7 +57,12 @@ function cleanMaintainers(text) {
 }
 export const maintainersOf = (shop) => (shop?.maintainers ? shop.maintainers.split(', ') : []);
 
-const tagIdsOf = db.prepare('SELECT tag_id FROM shop_tags WHERE shop_id = ? ORDER BY tag_id');
+// A shop's live tags. Retired ones (7.13) aren't part of the page: they stay
+// linked underneath (setShopTags never touches them) for when they come back.
+const tagIdsOf = db.prepare(`
+  SELECT st.tag_id FROM shop_tags st JOIN tags t ON t.id = st.tag_id
+  WHERE st.shop_id = ? AND t.status = 'approved' ORDER BY st.tag_id
+`);
 const sorted = (ids) => [...ids].sort((a, b) => a - b);
 export const sameTags = (a, b) => a.length === b.length && sorted(a).every((id, i) => id === sorted(b)[i]);
 const sameList = (a, b) => (a ?? []).length === (b ?? []).length && (a ?? []).every((id, i) => id === b[i]);
@@ -310,7 +315,29 @@ export function preview(revision, shop) {
   const changes = SHOP_FIELDS.filter((f) => values[f] !== now[f]).map((f) => ({ field: f, from: now[f], to: values[f] }));
   const added = values.tag_ids.filter((id) => !now.tag_ids.includes(id));
   const removed = now.tag_ids.filter((id) => !values.tag_ids.includes(id));
-  return { stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts, values, is_guild };
+  // For Edit and approve's images: the page's own and the suggested ones,
+  // each as imageInfo, so the reviewer can keep or drop any of them.
+  const image_info = Object.fromEntries([...new Set([...imageIdsOf(now), ...imageIdsOf(values)])]
+    .map((id) => [id, imageInfo(id)]).filter(([, info]) => info));
+  const current_images = { image_ids: now.image_ids, icon_id: now.icon_id };
+  return {
+    stale: false, changes, tags: { added, removed }, ...imageChanges(now, values), conflicts, values, is_guild,
+    current_images, image_info,
+  };
+}
+
+// A reviewer's choice of images while approving (7.14) may only use the
+// page's own images and the suggestion's, each in its place (screenshots as
+// screenshots, an icon as the icon). Returns an error message or null.
+export function checkReviewImages(values, now, suggested) {
+  const allowed = new Set([...imageIdsOf(now), ...imageIdsOf(suggested)]);
+  if (values.image_ids.length > MAX_SCREENSHOTS) return `A shop can have at most ${MAX_SCREENSHOTS} screenshots.`;
+  for (const id of imageIdsOf(values)) {
+    const image = getImageRow.get(id);
+    const kind = id === values.icon_id ? 'icon' : 'gallery';
+    if (!allowed.has(id) || !image || image.kind !== kind) return 'One of the images is not part of this page or this suggestion.';
+  }
+  return null;
 }
 
 // The images going from one snapshot to the other, for showing an edit:

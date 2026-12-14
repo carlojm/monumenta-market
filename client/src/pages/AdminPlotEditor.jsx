@@ -4,7 +4,10 @@ import { displayName } from '../lib/plots';
 import { plotsResource, tagsResource, useResource } from '../lib/resource';
 import TagPicker from '../components/TagPicker';
 import ColorInput from '../components/ColorInput';
+import ShopImages from '../components/ShopImages';
+import { deleteDraft } from '../lib/images';
 import { FIELDS as SHOP_FORM_FIELDS, OWNER } from '../lib/shopFields';
+import '../components/ShopEditForm.css'; // the images part's field styles
 
 // The card's edit form's fields (lib/shopFields.js: the same labels, hints
 // and order), plus the two colors the site doesn't show yet (4.10). Guild
@@ -40,12 +43,36 @@ function AdminPlotEditor() {
   const [tagIds, setTagIds] = useState([]);
   const [originalTagIds, setOriginalTagIds] = useState([]);
 
+  // The shop's icon and screenshots (7.14), as on the card's form: ids, with
+  // the image objects to show them (the shop's own, and ones uploaded here).
+  const EMPTY_IMAGES = { imageIds: [], iconId: null };
+  const [images, setImages] = useState(EMPTY_IMAGES);
+  const [originalImages, setOriginalImages] = useState(EMPTY_IMAGES);
+  const [uploaded, setUploaded] = useState([]);
+
   const loadPlots = () => plotsResource.refresh();
 
   const sameIds = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
+  const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
   const tagsChanged = !sameIds(tagIds, originalTagIds);
+  const screenshotsChanged = !sameOrder(images.imageIds, originalImages.imageIds);
+  const iconChanged = images.iconId !== originalImages.iconId;
   const changedFields = FIELDS.filter((f) => form[f.key] !== original[f.key]).map((f) => f.key);
-  const dirty = changedFields.length > 0 || tagsChanged;
+  const dirty = changedFields.length > 0 || tagsChanged || screenshotsChanged || iconChanged;
+
+  const imageOf = (id) => [...(shop?.images ?? []), ...uploaded].find((i) => i.id === id) ?? null;
+  const iconOf = (id) => (!id ? null : id === shop?.icon_id ? { id, kind: 'icon', url: shop.icon, card_url: shop.icon }
+    : uploaded.find((i) => i.id === id) ?? null);
+  const addImages = (kind, added) => {
+    setUploaded((list) => [...list, ...added]);
+    setImages((v) => (kind === 'icon' ? { ...v, iconId: added.at(-1).id }
+      : { ...v, imageIds: [...v.imageIds, ...added.map((i) => i.id)] }));
+  };
+  // A draft taken back out is deleted; the shop's own stay until saved.
+  const removeImage = (kind, image) => {
+    if (image.status === 'draft') deleteDraft(image.id).catch(() => {}); // it expires anyway
+    setImages((v) => (kind === 'icon' ? { ...v, iconId: null } : { ...v, imageIds: v.imageIds.filter((id) => id !== image.id) }));
+  };
 
   // Closing or reloading the tab with unsaved edits asks the browser to
   // confirm. A ref callback on the editor: it runs again whenever `dirty`
@@ -71,6 +98,10 @@ function AdminPlotEditor() {
     const ids = (detail.shop?.tags ?? []).map((t) => t.id);
     setTagIds(ids);
     setOriginalTagIds(ids);
+    const shopImages = { imageIds: (detail.shop?.images ?? []).map((i) => i.id), iconId: detail.shop?.icon_id ?? null };
+    setImages(shopImages);
+    setOriginalImages(shopImages);
+    setUploaded([]);
   };
 
   // Switching plots with unsaved edits asks first instead of throwing them away.
@@ -83,6 +114,7 @@ function AdminPlotEditor() {
   const discardChanges = () => {
     setForm(original);
     setTagIds(originalTagIds);
+    setImages(originalImages);
     setRename(false);
     setConfirming(null);
   };
@@ -95,7 +127,10 @@ function AdminPlotEditor() {
     const res = await adminFetch(`/api/plots/${selectedId}/shop`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, owner: form.owner.trim(), rename: ownerChanged && rename, tag_ids: tagIds }),
+      body: JSON.stringify({
+        ...form, owner: form.owner.trim(), rename: ownerChanged && rename, tag_ids: tagIds,
+        image_ids: images.imageIds, icon_id: images.iconId,
+      }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return setMessage(`Save failed: ${body.error || res.statusText}`);
@@ -196,6 +231,24 @@ function AdminPlotEditor() {
                     {tagsChanged && <span className="admin-editor__edited"> edited</span>}
                   </span>
                   <TagPicker catalog={tagCatalog} value={tagIds} onChange={setTagIds} />
+                </div>
+              )}
+              {/* Then the icon and screenshots, as on the card's form (a shop
+                  that's here: a new shop starts without images). */}
+              {f.key === 'stock' && shop && (
+                <div className="admin-editor__images">
+                  <ShopImages plotId={selectedId} images={images.imageIds.map(imageOf).filter(Boolean)}
+                    icon={iconOf(images.iconId)} staff onAdd={addImages} onRemove={removeImage}
+                    iconLabel={(
+                      <span id="shop-images-icon-label">
+                        Icon{iconChanged && <span className="admin-editor__edited"> edited</span>}
+                      </span>
+                    )}
+                    screenshotsLabel={(
+                      <span id="shop-images-screenshots-label">
+                        Screenshots{screenshotsChanged && <span className="admin-editor__edited"> edited</span>}
+                      </span>
+                    )} />
                 </div>
               )}
             </Fragment>
