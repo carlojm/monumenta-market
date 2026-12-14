@@ -17,6 +17,7 @@
 //   POST /revisions/:id/reject  {note?}
 //   POST /revisions/:id/undo                the author of a Force edit puts the page back
 //   POST /revisions/:id/revert              a moderator puts back any applied change (Mod log, 7.20)
+//   POST /revisions/:id/reopen              a moderator sends a rejected suggestion back to review (7.20)
 // Every one of these is recorded in the Mod log (lib/revisionLog.js).
 
 import express from 'express';
@@ -26,7 +27,7 @@ import { revisions as revisionLimit } from '../lib/rateLimits.js';
 import {
   ACTIONS, MAX_PENDING_PER_ACCOUNT, applyRevision, applyUndo, authorChanged, canPublishEdit, canReview, checkImages,
   cleanBase, cleanNote, cleanSnapshot, checkReviewImages, changesImages, discardImages, holdImages, runsShop, isStaff, isStale, mergeEdit, ownersOtherShop,
-  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, requeueSuggestion, sameSnapshot, sameTags,
+  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, requeueSuggestion, holdRejectedImages, sameSnapshot, sameTags,
   snapshotOf, getAccountName, undoCheck,
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
@@ -394,7 +395,8 @@ router.post('/revisions/:id/reject', (req, res) => {
       id: revision.id, status: 'rejected', reviewer_id: req.account.id, review_note: note,
       old_values: null, new_values: null,
     });
-    discardImages(parse(revision.proposed));
+    // Kept for a while (REJECTED_HOURS), so the rejection can be reopened.
+    holdRejectedImages(parse(revision.proposed));
   })();
   logRevision(req, 'reject', {
     revisionId: revision.id, plotId: revision.plot_id, ...asked(parsed(revision)),
@@ -437,17 +439,39 @@ router.post('/revisions/:id/revert', (req, res) => {
   const { problem, shop, row, moved } = undoCheck(revision);
   if (problem) return res.status(409).json({ error: problem });
   const result = db.transaction(() => {
-    const done = putBack(req, { revision, row, shop, moved, kind: 'revert' });
-    const requeued = revision.direct ? null : requeueSuggestion(revision);
+    // The page first (it takes the suggestion's images off), then the
+    // suggestion back to review (its images wait again).
+    const done = putBack(req, { revision, row, shop, moved, kind: 'revert', requeues: !revision.direct });
+    const requeued = revision.direct ? null : requeueSuggestion(revision).id;
     return { ...done, requeued };
   })();
   res.status(201).json({ status: 'reverted', ...result });
 });
 
+// A moderator reopens a rejected suggestion from the Mod log (7.20): a copy
+// goes back to Needs review, with its images if they're still kept (a
+// rejection keeps them REJECTED_HOURS). Once per rejection.
+const copyOf = db.prepare('SELECT id FROM revisions WHERE copied_from = ? LIMIT 1').pluck();
+router.post('/revisions/:id/reopen', (req, res) => {
+  if (!isStaff(req.account)) return res.status(403).json({ error: 'Only moderators can reopen suggestions.' });
+  const revision = getRevision.get(req.params.id);
+  if (!revision || revision.status !== 'rejected') return res.status(404).json({ error: 'Rejected suggestion not found' });
+  if (copyOf.get(revision.id)) return res.status(409).json({ error: 'This suggestion has already been reopened.' });
+  const result = db.transaction(() => {
+    const { id, lostImages } = requeueSuggestion(revision);
+    logRevision(req, 'reopen', {
+      revisionId: id, plotId: revision.plot_id, ...asked(parsed(revision)), reopened: revision.id,
+      author: getAccountName.get(revision.author_id)?.name, lost_images: lostImages || null,
+    });
+    return { id, lost_images: lostImages };
+  })();
+  res.status(201).json({ status: 'reopened', ...result });
+});
+
 // Undo and Revert: put the page (and a move's other plot) back as it was
 // before `revision`, saved as a revision of its own, and logged. Call inside
 // a transaction.
-function putBack(req, { revision, row, shop, moved, kind }) {
+function putBack(req, { revision, row, shop, moved, kind, requeues = false }) {
   const account = req.account;
   const applied = applyUndo({ revision: row, shop, account, moved });
   const id = recordDirect({
@@ -463,7 +487,7 @@ function putBack(req, { revision, row, shop, moved, kind }) {
   }
   logRevision(req, kind, {
     revisionId: id, plotId: revision.plot_id, ...made(applied.action, applied), undid: revision.id, moved_back: moved?.plot_id,
-    ...(kind === 'revert' && !revision.direct && { requeued: true }),
+    ...(requeues && { requeued: true }),
   });
   return { id, changed: applied.changed };
 }

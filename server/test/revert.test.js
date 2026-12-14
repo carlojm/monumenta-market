@@ -32,7 +32,7 @@ test('the mix-up: approving the move first strands the edit', async () => {
 
 test('the approval can be reverted from the Mod log; the move goes back to Needs review', async () => {
   const entry = await logEntry(moveId, 'revision.approve');
-  assert.deepEqual(entry.revert, { ready: true });
+  assert.equal(entry.undo.ready.url, `/api/revisions/${moveId}/revert`);
   assert.equal((await as('Tester').post(`/api/revisions/${moveId}/revert`)).status, 403, 'moderators only');
   const r = await as('ModTester').post(`/api/revisions/${moveId}/revert`);
   assert.equal(r.status, 201, show(r));
@@ -42,7 +42,7 @@ test('the approval can be reverted from the Mod log; the move goes back to Needs
   const again = queue.find((x) => x.id === r.body.requeued);
   assert.ok(again && again.action === 'open' && again.plot_id === vacant, 'the move waits for review again');
   assert.equal(queue.find((x) => x.id === editId).stale, false, 'the edit applies again');
-  assert.equal((await logEntry(moveId, 'revision.approve')).revert.done, r.body.id, 'the entry says it was reverted');
+  assert.equal((await logEntry(moveId, 'revision.approve')).undo.done, `Reverted by #${r.body.id}`, 'the entry says it was reverted');
   const revertEntry = (await as('ModTester').get('/api/admin/modlog?kind=edits')).body.entries[0];
   assert.match(revertEntry.details, /^Reverted #\d+, closing skelajon again and reopening the shop at corridors-1; the suggestion is back in Needs review$/);
 
@@ -55,10 +55,10 @@ test('the approval can be reverted from the Mod log; the move goes back to Needs
 test('newest first: an older change waits until the newer ones are reverted', async () => {
   const first = (await edit(as, 'ModTester', 'lime-1', { palette: 'First' })).body.id;
   const second = (await edit(as, 'ModTester', 'lime-1', { palette: 'Second' })).body.id;
-  assert.match((await logEntry(first, 'revision.publish')).revert.problem, /changed since/);
+  assert.match((await logEntry(first, 'revision.publish')).undo.problem, /changed since/);
   assert.equal((await as('ModTester').post(`/api/revisions/${first}/revert`)).status, 409);
   assert.equal((await as('ModTester').post(`/api/revisions/${second}/revert`)).status, 201);
-  assert.deepEqual((await logEntry(first, 'revision.publish')).revert, { ready: true }, 'now it can go');
+  assert.ok((await logEntry(first, 'revision.publish')).undo.ready, 'now it can go');
   assert.equal((await as('ModTester').post(`/api/revisions/${first}/revert`)).status, 201);
   assert.equal(db.prepare("SELECT palette FROM shops WHERE plot_id = 'lime-1' AND closed_at IS NULL").pluck().get(),
     (await as(null).get('/api/plots/lime-1')).body.shop.palette);
@@ -69,7 +69,7 @@ test("the plot editor's saves can be reverted too", async () => {
   const r = await as('ModTester').put('/api/plots/lime-2/shop', { palette: 'Editor palette' });
   assert.equal(r.status, 200, show(r));
   const entry = (await as('ModTester').get('/api/admin/modlog?kind=all')).body.entries.find((e) => e.action === 'shop.edit');
-  assert.deepEqual(entry.revert, { ready: true });
+  assert.ok(entry.undo.ready);
   assert.equal((await as('ModTester').post(`/api/revisions/${entry.revision_id}/revert`)).status, 201);
   assert.equal(current('lime-2').palette, before.palette);
 });
@@ -81,4 +81,70 @@ test('a mistaken revert can be reverted while it is the last change', async () =
   const again = await as('ModTester').post(`/api/revisions/${undo}/revert`);
   assert.equal(again.status, 201, show(again));
   assert.equal(current('lime-3').palette, 'Keep me', 'back again');
+});
+
+// 7.20b: a rejected suggestion can be reopened once, with its images while
+// they're kept (48 hours).
+test('Reopen sends a rejected suggestion back to Needs review, once', async () => {
+  const id = (await edit(as, 'Tester', 'lime-4', { palette: 'Rejected too soon' })).body.id;
+  await as('ModTester').post(`/api/revisions/${id}/reject`, { note: 'oops' });
+  const entry = await logEntry(id, 'revision.reject');
+  assert.equal(entry.undo.ready.label, 'Reopen');
+  assert.equal((await as('Tester').post(`/api/revisions/${id}/reopen`)).status, 403);
+  const r = await as('ModTester').post(`/api/revisions/${id}/reopen`);
+  assert.equal(r.status, 201, show(r));
+  const again = (await pending()).find((x) => x.id === r.body.id);
+  assert.ok(again, 'waits for review');
+  assert.equal((await logEntry(id, 'revision.reject')).undo.done, `Reopened as #${r.body.id}`);
+  assert.equal((await as('ModTester').post(`/api/revisions/${id}/reopen`)).status, 409, 'only once');
+  assert.equal((await as('ModTester').post(`/api/revisions/${r.body.id}/approve`, {})).status, 200);
+  assert.equal(current('lime-4').palette, 'Rejected too soon');
+});
+
+// 7.20c: tags and accounts.
+const lastEntry = async (action, name = 'AdminTester') => (await as(name).get('/api/admin/modlog?kind=staff')).body.entries
+  .find((e) => e.action === action);
+const call = (name, { method, url, body }) => as(name)[method.toLowerCase()](url, body);
+
+test('a tag edit, a new tag and a group color can be undone', async () => {
+  const tag = (await as('ModTester').get('/api/admin/tags')).body.tags.find((t) => t.kind === 'stock' && t.status === 'approved');
+  const r = await as('ModTester').put(`/api/admin/tags/${tag.id}`, { name: `${tag.name} (typo)`, aliases: [], group_id: tag.group_id, color: '' });
+  assert.equal(r.status, 200, show(r));
+  const edited = await lastEntry('tag.edit');
+  assert.equal((await call('ModTester', edited.undo.ready)).status, 200);
+  assert.equal((await as(null).get('/api/tags')).body.tags.find((t) => t.id === tag.id).name, tag.name, 'name back');
+
+  const added = (await as('ModTester').post('/api/admin/tags', { kind: 'category', name: 'Mistake Tag' })).body.id;
+  const add = await lastEntry('tag.add');
+  assert.equal(add.undo.ready.label, 'Retire tag');
+  await call('ModTester', add.undo.ready);
+  assert.ok(!(await as(null).get('/api/tags')).body.tags.some((t) => t.id === added), 'retired');
+  assert.equal((await lastEntry('tag.retire')).undo.ready.label, 'Bring back');
+
+  const group = (await as('ModTester').get('/api/admin/tags')).body.groups[0];
+  await as('ModTester').put(`/api/admin/tag-groups/${group.id}`, { color: '#123456' });
+  const color = await lastEntry('tag.group_color');
+  await call('ModTester', color.undo.ready);
+  assert.equal((await as('ModTester').get('/api/admin/tags')).body.groups[0].color, group.color);
+});
+
+test('bans and role changes: admins can undo them; a rejected tag says it cannot', async () => {
+  const player = (await as('AdminTester').get('/api/admin/accounts')).body.accounts.find((a) => a.name === 'Player2');
+  await as('AdminTester').put(`/api/admin/accounts/${player.id}/role`, { role: 'moderator' });
+  const role = await lastEntry('account.role');
+  assert.equal((await lastEntry('account.role', 'ModTester')).undo.problem, 'Only an admin can undo this.');
+  assert.equal((await call('AdminTester', role.undo.ready)).status, 200);
+  assert.equal((await as('AdminTester').get('/api/admin/accounts')).body.accounts.find((a) => a.id === player.id).role, 'player');
+
+  await as('AdminTester').put(`/api/admin/accounts/${player.id}/ban`, { reason: 'test' });
+  const ban = await lastEntry('account.ban');
+  assert.equal(ban.undo.ready.label, 'Unban');
+  await call('AdminTester', ban.undo.ready);
+  assert.equal((await lastEntry('account.unban')).undo.ready.label, 'Ban again');
+  assert.deepEqual((await lastEntry('account.ban')).undo, { done: 'Unbanned since' });
+
+  const suggested = await as('Tester').post('/api/tags/suggest', { kind: 'category', name: 'Nope' });
+  assert.equal(suggested.status, 201, show(suggested));
+  await as('ModTester').post(`/api/admin/tags/${suggested.body.id}/reject`);
+  assert.match((await lastEntry('tag.reject')).undo.problem, /can't be brought back/);
 });

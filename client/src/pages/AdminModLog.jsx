@@ -11,7 +11,8 @@ const FILTERS = [['all', 'All'], ['edits', 'Page edits'], ['comments', 'Comments
 // day headings. A filter or search starts a new request right away (no
 // effect): React keeps showing the current list until the new one is ready
 // (useTransition), so the page doesn't jump while you type.
-// `onReverted`: a change was reverted from the log (the review queue reloads).
+// `onReverted`: something was undone from the log (the review queue reloads: a
+// revert or a reopen can send a suggestion back to it).
 function AdminModLog({ onReverted }) {
   const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
@@ -133,6 +134,7 @@ function verb(kind, d) {
     case 'reject': return `rejected ${author}'s suggestion`;
     case 'undo': return `undid Force edit #${d.undid}`;
     case 'revert': return `reverted #${d.undid}`;
+    case 'reopen': return `reopened ${author}'s rejected suggestion #${d.reopened}`;
     default: return null;
   }
 }
@@ -185,9 +187,14 @@ function LogEntry({ entry: e, onChanged }) {
       {d.note && <Note by={actor} text={d.note} />}
       {d.replaced && <p className="admin-modlog__muted">Replaced their earlier suggestion</p>}
       {d.requeued && <p className="admin-modlog__muted">The suggestion is back in Needs review</p>}
+      {d.lost_images > 0 && (
+        <p className="admin-modlog__muted">
+          Without its {d.lost_images === 1 ? 'image' : `${d.lost_images} images`}: deleted 48 hours after the rejection
+        </p>
+      )}
       {kind && <RevisionChanges kind={kind} d={d} />}
       {e.restorable && <RestoreComment id={d.comment_id} />}
-      {e.revert && <RevertChange revisionId={e.revision_id} state={e.revert} onChanged={onChanged} />}
+      {e.undo && <LogUndo undo={e.undo} onChanged={onChanged} />}
     </li>
   );
 }
@@ -218,15 +225,15 @@ function RestoreComment({ id }) {
   );
 }
 
-// Revert (7.20): a page change put back, from its entry. Asks first, since
-// it changes the live page. `state` is the server's: { ready }, { done: id }
-// (reverted by #id) or { problem } (why not now: usually a newer change to
-// the same page, to revert first). After a revert the log reloads in place.
-function RevertChange({ revisionId, state, onChanged }) {
+// Undo from the Mod log (7.20): Revert a page change, Reopen a rejected
+// suggestion, Retire or Bring back a tag, Unban, and so on. The server says
+// what's possible (`undo` on the entry): { ready: { label, method, url, body,
+// question } }, { done } (already put back) or { problem } (why not). The
+// button asks first, since it changes the live site; after it, the log
+// reloads in place, and focus moves to what replaced the button.
+function LogUndo({ undo, onChanged }) {
   const [step, setStep] = useState('idle'); // 'asking' | 'busy' | 'idle'
   const [error, setError] = useState('');
-  // Focus goes back to Revert after Cancel, and to "Reverted by" after a
-  // revert (the buttons it replaces would take focus with them).
   const refocus = useRef(false);
   const focusIfAsked = (el) => {
     if (el && refocus.current) {
@@ -235,23 +242,25 @@ function RevertChange({ revisionId, state, onChanged }) {
     }
   };
 
-  if (state.done) {
-    return (
-      <p className="admin-modlog__muted modlog-entry__revert" tabIndex={-1} ref={focusIfAsked}>Reverted by #{state.done}</p>
-    );
+  if (!undo.ready) {
+    return <p className="admin-modlog__muted modlog-entry__revert" tabIndex={-1} ref={focusIfAsked}>{undo.done ?? undo.problem}</p>;
   }
-  if (state.problem) return <p className="admin-modlog__muted modlog-entry__revert">{state.problem}</p>;
+  const { label, method, url, body, question } = undo.ready;
 
-  const revert = async () => {
+  const run = async () => {
     if (step === 'busy') return;
     setStep('busy');
     setError('');
-    const res = await fetch(`/api/revisions/${revisionId}/revert`, { method: 'POST' });
-    const body = await res.json().catch(() => ({}));
+    const res = await adminFetch(url, {
+      method,
+      ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const answer = await res.json().catch(() => ({}));
     if (!res.ok) {
       setStep('asking');
-      return setError(body.error ?? 'Could not revert it.');
+      return setError(answer.error ?? 'That didn’t work. Please try again.');
     }
+    // Stays busy until the reload replaces the buttons.
     refocus.current = true;
     onChanged();
   };
@@ -259,13 +268,11 @@ function RevertChange({ revisionId, state, onChanged }) {
   return (
     <div className="modlog-entry__restore modlog-entry__revert">
       {step === 'idle' ? (
-        <button type="button" ref={focusIfAsked} onClick={() => setStep('asking')}>Revert</button>
+        <button type="button" ref={focusIfAsked} onClick={() => setStep('asking')}>{label}</button>
       ) : (
         <>
-          <span className="admin-modlog__muted">Put the page back as it was before this?</span>
-          <button type="button" onClick={revert} aria-disabled={step === 'busy'}>
-            {step === 'busy' ? 'Reverting…' : 'Revert'}
-          </button>
+          <span className="admin-modlog__muted">{question}</span>
+          <button type="button" onClick={run} aria-disabled={step === 'busy'}>{step === 'busy' ? 'Working…' : label}</button>
           {/* Focus starts on the safe choice. */}
           <button type="button" autoFocus aria-disabled={step === 'busy'}
             onClick={() => { if (step === 'busy') return; refocus.current = true; setStep('idle'); }}>

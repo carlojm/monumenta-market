@@ -544,19 +544,39 @@ export function undoCheck(revision) {
   return { shop, row, moved };
 }
 
-// A reverted suggestion goes back to the review queue (7.20): a new pending
-// copy, by the same author, with the same base and proposal. Its images,
-// taken off the page by the revert, wait for review again.
-const markImagePending = db.prepare("UPDATE images SET status = 'pending' WHERE id = ? AND status = 'removed'");
+// A suggestion sent back to the review queue (7.20: a reverted approval or a
+// reopened rejection): a new pending copy, by the same author, with the same
+// base and proposal. Its images (taken off the page by a revert, or kept for
+// a while after a rejection) wait for review again; ones already deleted are
+// left out. Returns { id, lostImages }.
+const markImagePending = db.prepare("UPDATE images SET status = 'pending' WHERE id = ? AND status IN ('removed', 'rejected')");
+const setCopiedFrom = db.prepare('UPDATE revisions SET copied_from = ? WHERE id = ?');
 export function requeueSuggestion(revision) {
   const proposed = parse(revision.proposed);
-  imageIdsOf(proposed).forEach((id) => markImagePending.run(id));
-  return insertRevision.run({
+  let lostImages = 0;
+  if (proposed) {
+    const kept = (id) => !!getImageRow.get(id);
+    const ids = imageIdsOf(proposed);
+    lostImages = ids.filter((id) => !kept(id)).length;
+    proposed.image_ids = (proposed.image_ids ?? []).filter(kept);
+    if (proposed.icon_id && !kept(proposed.icon_id)) proposed.icon_id = null;
+    ids.filter(kept).forEach((id) => markImagePending.run(id));
+  }
+  const id = insertRevision.run({
     plot_id: revision.plot_id, shop_id: revision.shop_id, action: revision.action, base: revision.base,
-    proposed: revision.proposed, summary: revision.summary, author_id: revision.author_id, direct: 0, status: 'pending',
+    proposed: json(proposed), summary: revision.summary, author_id: revision.author_id, direct: 0, status: 'pending',
     reviewer_id: null, old_values: null, new_values: null, reverts: null,
   }).lastInsertRowid;
+  setCopiedFrom.run(revision.id, id);
+  return { id, lostImages };
 }
+
+// A rejected suggestion's new images are kept REJECTED_HOURS (lib/images.js
+// deletes them after that), so a reopened suggestion still has them.
+const markImageRejected = db.prepare(
+  "UPDATE images SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'",
+);
+export const holdRejectedImages = (proposed) => imageIdsOf(proposed).forEach((id) => markImageRejected.run(id));
 
 export function applyUndo({ revision, shop, account, moved = null }) {
   const credit = ` (undo of #${revision.id})`;

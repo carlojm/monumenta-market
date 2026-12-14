@@ -61,7 +61,8 @@ router.put('/accounts/:id/role', requireAdmin, (req, res) => {
   db.prepare('UPDATE accounts SET role = ? WHERE id = ?').run(role, account.id);
   if (role !== account.role) {
     logModAction(req, 'account.role', `account:${account.id}`,
-      role === 'moderator' ? `Made ${account.name} a moderator` : `Removed moderator from ${account.name}`);
+      role === 'moderator' ? `Made ${account.name} a moderator` : `Removed moderator from ${account.name}`,
+      { data: { from: account.role, to: role } });
   }
   res.json(withRole(getAccount.get(account.id)));
 });
@@ -82,7 +83,8 @@ router.put('/accounts/:id/ban', requireAdmin, (req, res) => {
       ? db.prepare('DELETE FROM comments WHERE account_id = ? AND is_system = 0').run(account.id).changes
       : 0;
     logModAction(req, 'account.ban', `account:${account.id}`,
-      `Banned ${account.name}${reason ? ` (${reason})` : ''}${removed ? ` and deleted ${removed} comment${removed === 1 ? '' : 's'}` : ''}`);
+      `Banned ${account.name}${reason ? ` (${reason})` : ''}${removed ? ` and deleted ${removed} comment${removed === 1 ? '' : 's'}` : ''}`,
+      { data: { deleted_comments: removed || null } });
     return removed;
   })();
 
@@ -118,23 +120,111 @@ const modLogPage = db.prepare(`
 `);
 const isHidden = db.prepare('SELECT 1 FROM comments WHERE id = ? AND deleted_at IS NOT NULL').pluck();
 
-// A page change in the log (7.20) can be reverted while it's still the
-// last change to its page: `revert: { ready: true }`, or `{ problem }`
-// saying why not (an older change waits until the newer ones are reverted).
-// Entries that changed a page: approvals, Force edits, undos and reverts,
-// and the plot editor's saves.
+// --- Undo from the Mod log (7.20) ---
+//
+// Each entry that can be put back gets `undo`, one of:
+//   { ready: { label, method, url, body?, question } }  a button (it asks first)
+//   { done: 'Reverted by #12' }                         already put back
+//   { problem: '...' }                                   why it can't be, now or ever
+// Page changes are reverted newest first (undoCheck in lib/revisions.js says
+// when a newer change is in the way). Account changes are for admins only.
+
 const REVERTIBLE = ['revision.approve', 'revision.publish', 'revision.undo', 'revision.revert', 'shop.edit', 'shop.open', 'shop.vacate'];
 const getRevisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
 const revertedBy = db.prepare("SELECT id FROM revisions WHERE reverts = ? AND status = 'approved' ORDER BY id DESC LIMIT 1").pluck();
-function revertState(entry) {
-  if (!REVERTIBLE.includes(entry.action) || !entry.revision_id) return {};
+const copiedTo = db.prepare('SELECT id FROM revisions WHERE copied_from = ? ORDER BY id LIMIT 1').pluck();
+const imageExists = db.prepare('SELECT 1 FROM images WHERE id = ?').pluck();
+const getTagRow = db.prepare('SELECT * FROM tags WHERE id = ?');
+const getGroupRow = db.prepare('SELECT * FROM tag_groups WHERE id = ?');
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const post = (url, label, question, extra = {}) => ({ ready: { label, method: 'POST', url, question, ...extra } });
+
+function pageUndo(entry) {
   const revision = getRevisionRow.get(entry.revision_id);
-  if (!revision || revision.status !== 'approved') return {};
+  if (!revision || revision.status !== 'approved') return null;
   // Reverted (and that revert not reverted in turn, which brings it back).
   const later = revertedBy.get(revision.id);
-  if (later && !revertedBy.get(later)) return { revert: { done: later } };
+  if (later && !revertedBy.get(later)) return { done: `Reverted by #${later}` };
   const { problem } = undoCheck(revision);
-  return { revert: problem ? { problem } : { ready: true } };
+  if (problem) return { problem };
+  return post(`/api/revisions/${revision.id}/revert`, 'Revert', 'Put the page back as it was before this?');
+}
+
+function reopenUndo(entry) {
+  const revision = getRevisionRow.get(entry.revision_id);
+  if (!revision || revision.status !== 'rejected') return null;
+  const copy = copiedTo.get(revision.id);
+  if (copy) return { done: `Reopened as #${copy}` };
+  const proposed = revision.proposed ? JSON.parse(revision.proposed) : null;
+  const images = [...(proposed?.image_ids ?? []), ...(proposed?.icon_id ? [proposed.icon_id] : [])];
+  const gone = images.filter((id) => !imageExists.get(id)).length;
+  const note = gone ? ' Its images were deleted 48 hours after the rejection, so it comes back without them.' : '';
+  return post(`/api/revisions/${revision.id}/reopen`, 'Reopen', `Send this suggestion back to Needs review?${note}`);
+}
+
+function tagUndo(entry, data) {
+  const id = Number((entry.target ?? '').split(':')[1]);
+  if (entry.action === 'tag.group_color') {
+    const group = getGroupRow.get(id);
+    if (!group || !data || !('from' in data)) return { problem: 'This entry is from before undo, so change the color in Tags instead.' };
+    if ((group.color ?? null) !== (data.to ?? null)) return { problem: 'The color has changed since.' };
+    return { ready: { label: 'Undo', method: 'PUT', url: `/api/admin/tag-groups/${id}`, body: { color: data.from ?? '' },
+      question: `Set the color back to ${data.from ?? 'none'}?` } };
+  }
+  if (entry.action === 'tag.reject') return { problem: "A rejected tag suggestion is deleted, so it can't be brought back. Add the tag instead." };
+  if (entry.action === 'tag.auto') return { problem: "Auto-tagging can't be undone in one step. Each shop's History shows the tags it added." };
+  const tag = getTagRow.get(id);
+  if (!tag) return null;
+  if (['tag.add', 'tag.approve', 'tag.restore'].includes(entry.action)) {
+    if (tag.status !== 'approved') return { done: 'Retired since' };
+    return post(`/api/admin/tags/${id}/retire`, 'Retire tag', `Retire "${tag.name}"? It's hidden everywhere, but stays on its shops for if it comes back.`);
+  }
+  if (entry.action === 'tag.retire') {
+    if (tag.status !== 'retired') return { done: 'Brought back since' };
+    return post(`/api/admin/tags/${id}/restore`, 'Bring back', `Bring back "${tag.name}"?`);
+  }
+  if (entry.action === 'tag.edit') {
+    if (!data?.before) return { problem: 'This entry is from before undo, so edit the tag in Tags instead.' };
+    const now = { name: tag.name, aliases: JSON.parse(tag.aliases), group_id: tag.group_id ?? null, color: tag.color ?? null };
+    if (!sameJson(now, data.after)) return { problem: 'The tag has changed since.' };
+    return { ready: { label: 'Undo', method: 'PUT', url: `/api/admin/tags/${id}`,
+      body: { ...data.before, color: data.before.color ?? '' }, question: `Put "${tag.name}" back as it was?` } };
+  }
+  return null;
+}
+
+function accountUndo(entry, data, viewer) {
+  const id = Number((entry.target ?? '').split(':')[1]);
+  const account = getAccount.get(id);
+  if (!account) return null;
+  if (roleOf(viewer) !== 'admin') return { problem: 'Only an admin can undo this.' };
+  if (entry.action === 'account.ban') {
+    if (!account.banned_at) return { done: 'Unbanned since' };
+    const lost = data?.deleted_comments ? ` Their ${data.deleted_comments} deleted comment${data.deleted_comments === 1 ? '' : 's'} can't be brought back.` : '';
+    return { ready: { label: 'Unban', method: 'DELETE', url: `/api/admin/accounts/${id}/ban`, question: `Unban ${account.name}?${lost}` } };
+  }
+  if (entry.action === 'account.unban') {
+    if (account.banned_at) return { done: 'Banned again since' };
+    return { ready: { label: 'Ban again', method: 'PUT', url: `/api/admin/accounts/${id}/ban`, body: {}, question: `Ban ${account.name} again?` } };
+  }
+  if (entry.action === 'account.role') {
+    if (!data?.to) return { problem: 'This entry is from before undo, so change the role in Accounts instead.' };
+    if (account.role !== data.to) return { problem: 'Their role has changed since.' };
+    const back = data.from === 'moderator' ? 'a moderator' : 'a player';
+    return { ready: { label: 'Undo', method: 'PUT', url: `/api/admin/accounts/${id}/role`, body: { role: data.from },
+      question: `Make ${account.name} ${back} again?` } };
+  }
+  return null;
+}
+
+function undoFor(entry, data, viewer) {
+  let undo = null;
+  if (REVERTIBLE.includes(entry.action) && entry.revision_id) undo = pageUndo(entry);
+  else if (entry.action === 'revision.reject' && entry.revision_id) undo = reopenUndo(entry);
+  else if (entry.action.startsWith('tag.') && entry.action !== 'tag.suggest') undo = tagUndo(entry, data);
+  else if (entry.action.startsWith('account.')) undo = accountUndo(entry, data, viewer);
+  else if (entry.action === 'comment.delete_own') undo = { problem: "Deleted by its author, so it's gone." };
+  return undo ? { undo } : {};
 }
 
 router.get('/modlog', requireModerator, (req, res) => {
@@ -147,7 +237,7 @@ router.get('/modlog', requireModerator, (req, res) => {
     const data = e.data == null ? null : JSON.parse(e.data);
     // A deleted comment that's still hidden can be restored from its entry.
     const restorable = e.action === 'comment.delete' && !!data?.comment_id && !!isHidden.get(data.comment_id);
-    return { ...e, data, ...(restorable && { restorable }), ...revertState(e) };
+    return { ...e, data, ...(restorable && { restorable }), ...undoFor(e, data, req.account) };
   });
   res.json({ entries, hasMore: rows.length > PAGE });
 });

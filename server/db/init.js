@@ -229,6 +229,9 @@ export function createSchema() {
 
   // Nov 2026: one shop per owner; a move closes the old shop as part of the new one (3.12).
   addColumnIfMissing('revisions', 'part_of', 'INTEGER REFERENCES revisions(id)');
+  // A suggestion sent back to Needs review (7.20: a reverted approval, a
+  // reopened rejection) is a new pending copy; this is the one it copies.
+  addColumnIfMissing('revisions', 'copied_from', 'INTEGER REFERENCES revisions(id)');
   // An undo or revert (7.20): the revision it put back. Undos made before
   // this column say so only in their summary ("Undo of #12"), so it's filled
   // in from there.
@@ -248,7 +251,7 @@ export function createSchema() {
   // so they count as approved gallery images. `storage_key` is the file name
   // in storage without its ending (lib/images.js); old images have none.
   addColumnIfMissing('images', 'kind', "TEXT NOT NULL DEFAULT 'gallery'"); // gallery | icon
-  addColumnIfMissing('images', 'status', "TEXT NOT NULL DEFAULT 'approved'"); // draft | pending | approved | removed (lib/revisions.js)
+  addColumnIfMissing('images', 'status', "TEXT NOT NULL DEFAULT 'approved'"); // draft | pending | approved | removed | rejected (kept 48 hours, lib/revisions.js)
   addColumnIfMissing('images', 'account_id', 'INTEGER REFERENCES accounts(id)');
   addColumnIfMissing('images', 'storage_key', 'TEXT');
   addColumnIfMissing('images', 'card_url', 'TEXT');

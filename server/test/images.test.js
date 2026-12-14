@@ -108,7 +108,7 @@ test('the owner removes a screenshot with a Force edit, and can undo it', async 
   assert.deepEqual((await detail(null)).images.map((i) => i.id), [kept, dropped], 'back, in its place');
 });
 
-test('rejecting, withdrawing or replacing a suggestion deletes its new images', async () => {
+test('withdrawing or replacing a suggestion deletes its new images; rejecting keeps them 48 hours', async () => {
   const first = (await upload('ShopOwner')).body;
   const one = await addImages('ShopOwner', [first.id], { request_review: true });
   assert.equal(one.body.status, 'pending');
@@ -120,8 +120,11 @@ test('rejecting, withdrawing or replacing a suggestion deletes its new images', 
 
   const reject = await as('ModTester').post(`/api/revisions/${two.body.id}/reject`, { note: 'Not a screenshot' });
   assert.equal(reject.status, 200, show(reject));
-  assert.equal(statusOf(second.id), 'gone');
-  assert.equal((await fetchFile(second.card_url)).status, 404);
+  // Kept, so the rejection can be reopened (7.20); the hourly clean-up
+  // deletes it 48 hours on (lib/images.js, REJECTED_HOURS).
+  assert.equal(statusOf(second.id), 'rejected');
+  assert.equal((await fetchFile(second.card_url)).status, 200);
+  assert.equal((await detail(null)).images.some((i) => i.id === second.id), false, 'not on the card');
 
   const third = (await upload('ShopOwner')).body;
   const three = await addImages('ShopOwner', [third.id]);

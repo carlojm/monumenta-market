@@ -87,7 +87,11 @@ router.put('/tags/:id', requireModerator, (req, res) => {
       WHERE id = @id
     `).run({ ...tag, sort_order: sortOrder, id: existing.id });
     const renamed = tag.name !== existing.name ? ` (was "${existing.name}")` : '';
-    logModAction(req, 'tag.edit', `tag:${existing.id}`, `Edited tag "${tag.name}"${renamed}`);
+    // Before and after (7.20), so the edit can be undone from the Mod log.
+    const fields = (t) => ({ name: t.name, aliases: typeof t.aliases === 'string' ? JSON.parse(t.aliases) : t.aliases,
+      group_id: t.group_id ?? null, color: t.color ?? null });
+    logModAction(req, 'tag.edit', `tag:${existing.id}`, `Edited tag "${tag.name}"${renamed}`,
+      { data: { before: fields(existing), after: fields(tag) } });
   })();
   res.json({ updated: true });
 });
@@ -230,7 +234,8 @@ router.put('/tag-groups/:id', requireModerator, (req, res) => {
   const color = req.body.color ? String(req.body.color).trim() : null;
   if (color && !isHex(color)) return res.status(400).json({ error: 'Color must be a hex like #7bb0e0, or empty.' });
   db.prepare('UPDATE tag_groups SET color = ? WHERE id = ?').run(color, group.id);
-  logModAction(req, 'tag.group_color', `tag-group:${group.id}`, `Set the ${group.name} group color to ${color ?? 'none'}`);
+  logModAction(req, 'tag.group_color', `tag-group:${group.id}`, `Set the ${group.name} group color to ${color ?? 'none'}`,
+    { data: { from: group.color ?? null, to: color } });
   res.json({ updated: true });
 });
 
