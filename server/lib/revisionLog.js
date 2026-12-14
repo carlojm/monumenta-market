@@ -80,6 +80,10 @@ const SENTENCES = {
   undo: (d) => `Undid their Force edit #${d.undid}${
     d.action === 'edit' ? `: ${what(d)}` : d.action === 'open' ? `, bringing back ${d.owner}'s shop` : `, closing ${d.shop} again`}${
     d.moved_back ? ` and reopening their shop at ${d.moved_back}` : ''}`,
+  // A moderator's Revert from the Mod log (7.20); a reverted suggestion goes back to review.
+  revert: (d) => `Reverted #${d.undid}${
+    d.action === 'edit' ? `: ${what(d)}` : d.action === 'open' ? `, bringing back ${d.owner}'s shop` : `, closing ${d.shop} again`}${
+    d.moved_back ? ` and reopening the shop at ${d.moved_back}` : ''}${d.requeued ? '; the suggestion is back in Needs review' : ''}`,
 };
 
 // `kind` is one of SENTENCES' keys; `data` is described at the top.

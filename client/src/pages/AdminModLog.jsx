@@ -11,7 +11,8 @@ const FILTERS = [['all', 'All'], ['edits', 'Page edits'], ['comments', 'Comments
 // day headings. A filter or search starts a new request right away (no
 // effect): React keeps showing the current list until the new one is ready
 // (useTransition), so the page doesn't jump while you type.
-function AdminModLog() {
+// `onReverted`: a change was reverted from the log (the review queue reloads).
+function AdminModLog({ onReverted }) {
   const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState(() => ({ id: 0, kind: 'all', q: '', promise: loadLog() }));
@@ -21,9 +22,11 @@ function AdminModLog() {
 
   // The request starts here, in the handler: React may run a state updater
   // more than once, so starting it inside setQuery(prev => …) would loop.
-  const run = (next) => {
+  // `again`: the same query loaded again after a change made from the log
+  // (a Revert): the same key, so the list stays and focus stays put.
+  const run = (next, again = false) => {
     clearTimeout(typing.current);
-    queries.current += 1;
+    if (!again) queries.current += 1;
     const query = { id: queries.current, ...next, promise: loadLog(next) };
     startTransition(() => setQuery(query));
   };
@@ -56,7 +59,7 @@ function AdminModLog() {
       <div className={isPending ? 'admin-modlog__results admin-modlog__results--busy' : 'admin-modlog__results'} aria-busy={isPending}>
         <Suspense fallback={<p className="admin-modlog__muted">Loading…</p>}>
           {/* A new key per query, so "Load more" starts over. */}
-          <LogPages key={query.id} query={query} />
+          <LogPages key={query.id} query={query} onChanged={() => { run({ kind: query.kind, q: query.q }, true); onReverted?.(); }} />
         </Suspense>
       </div>
     </div>
@@ -64,7 +67,7 @@ function AdminModLog() {
 }
 
 // The first page (from the query's promise) and any pages loaded after it.
-function LogPages({ query }) {
+function LogPages({ query, onChanged }) {
   const first = use(query.promise);
   const [more, setMore] = useState([]);
   const [hasMore, setHasMore] = useState(first.hasMore);
@@ -103,7 +106,7 @@ function LogPages({ query }) {
         <section key={day} className="admin-modlog__day" aria-label={day}>
           <h3>{day}</h3>
           <ul>
-            {list.map((e) => <LogEntry key={e.id} entry={e} />)}
+            {list.map((e) => <LogEntry key={e.id} entry={e} onChanged={onChanged} />)}
           </ul>
         </section>
       ))}
@@ -126,9 +129,10 @@ function verb(kind, d) {
     case 'suggest': return 'suggested';
     case 'publish': return 'Force edited';
     case 'withdraw': return 'withdrew a suggestion';
-    case 'approve': return `approved ${author}'s suggestion${d.edited ? ', with changes' : ''}`;
+    case 'approve': return `approved ${author}'s suggestion${d.edited?.length || d.tags_fixed || d.images_fixed ? ', with changes' : ''}`;
     case 'reject': return `rejected ${author}'s suggestion`;
     case 'undo': return `undid Force edit #${d.undid}`;
+    case 'revert': return `reverted #${d.undid}`;
     default: return null;
   }
 }
@@ -137,8 +141,9 @@ function verb(kind, d) {
 // Which shop and what about it.
 function subject(kind, d) {
   const reopened = d.moved_back ? `, and their shop at ${d.moved_back} reopened` : '';
-  if (kind === 'undo' && d.action === 'open') return `Brought back ${d.owner}'s shop${reopened}`;
-  if (kind === 'undo' && d.action === 'vacate') return `${d.shop} closed again${reopened}`;
+  const back = kind === 'undo' || kind === 'revert';
+  if (back && d.action === 'open') return `Brought back ${d.owner}'s shop${reopened}`;
+  if (back && d.action === 'vacate') return `${d.shop} closed again${reopened}`;
   if (d.action === 'open') {
     return `New shop by ${d.owner}${d.shop ? `, replacing ${d.shop}` : ''}${d.moved_from ? `, moved from ${d.moved_from}` : ''}`;
   }
@@ -146,7 +151,7 @@ function subject(kind, d) {
   return `${d.shop}: ${changedFields(d) ?? 'nothing left to change'}`;
 }
 
-function LogEntry({ entry: e }) {
+function LogEntry({ entry: e, onChanged }) {
   const kind = e.action.startsWith('revision.') && e.data ? e.action.slice('revision.'.length) : null;
   const d = e.data ?? {};
   const actor = e.actor ?? 'Admin token';
@@ -179,8 +184,10 @@ function LogEntry({ entry: e }) {
       {d.summary && <Note by={summaryBy} text={d.summary} />}
       {d.note && <Note by={actor} text={d.note} />}
       {d.replaced && <p className="admin-modlog__muted">Replaced their earlier suggestion</p>}
+      {d.requeued && <p className="admin-modlog__muted">The suggestion is back in Needs review</p>}
       {kind && <RevisionChanges kind={kind} d={d} />}
       {e.restorable && <RestoreComment id={d.comment_id} />}
+      {e.revert && <RevertChange revisionId={e.revision_id} state={e.revert} onChanged={onChanged} />}
     </li>
   );
 }
@@ -206,6 +213,66 @@ function RestoreComment({ id }) {
       <button type="button" onClick={restore} aria-disabled={state !== 'idle'}>
         {state === 'done' ? 'Restored' : state === 'busy' ? 'Restoring…' : 'Restore comment'}
       </button>
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
+
+// Revert (7.20): a page change put back, from its entry. Asks first, since
+// it changes the live page. `state` is the server's: { ready }, { done: id }
+// (reverted by #id) or { problem } (why not now: usually a newer change to
+// the same page, to revert first). After a revert the log reloads in place.
+function RevertChange({ revisionId, state, onChanged }) {
+  const [step, setStep] = useState('idle'); // 'asking' | 'busy' | 'idle'
+  const [error, setError] = useState('');
+  // Focus goes back to Revert after Cancel, and to "Reverted by" after a
+  // revert (the buttons it replaces would take focus with them).
+  const refocus = useRef(false);
+  const focusIfAsked = (el) => {
+    if (el && refocus.current) {
+      refocus.current = false;
+      el.focus();
+    }
+  };
+
+  if (state.done) {
+    return (
+      <p className="admin-modlog__muted modlog-entry__revert" tabIndex={-1} ref={focusIfAsked}>Reverted by #{state.done}</p>
+    );
+  }
+  if (state.problem) return <p className="admin-modlog__muted modlog-entry__revert">{state.problem}</p>;
+
+  const revert = async () => {
+    if (step === 'busy') return;
+    setStep('busy');
+    setError('');
+    const res = await fetch(`/api/revisions/${revisionId}/revert`, { method: 'POST' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setStep('asking');
+      return setError(body.error ?? 'Could not revert it.');
+    }
+    refocus.current = true;
+    onChanged();
+  };
+
+  return (
+    <div className="modlog-entry__restore modlog-entry__revert">
+      {step === 'idle' ? (
+        <button type="button" ref={focusIfAsked} onClick={() => setStep('asking')}>Revert</button>
+      ) : (
+        <>
+          <span className="admin-modlog__muted">Put the page back as it was before this?</span>
+          <button type="button" onClick={revert} aria-disabled={step === 'busy'}>
+            {step === 'busy' ? 'Reverting…' : 'Revert'}
+          </button>
+          {/* Focus starts on the safe choice. */}
+          <button type="button" autoFocus aria-disabled={step === 'busy'}
+            onClick={() => { if (step === 'busy') return; refocus.current = true; setStep('idle'); }}>
+            Cancel
+          </button>
+        </>
+      )}
       {error && <span role="alert">{error}</span>}
     </div>
   );

@@ -77,12 +77,13 @@ function HistoryPages({ plotId, first, restore }) {
   );
 }
 
-// An undo is saved as the change it makes, with this summary (server).
-const UNDO = /^Undo of #\d+$/;
+// An undo or a moderator's revert (7.20) is saved as the change it makes,
+// with this summary (server).
+const UNDO = /^(Undo|Revert) of #\d+$/;
 
 // "Tester edited Keywords" and the like, after the name.
 function what(c) {
-  if (c.summary && UNDO.test(c.summary)) return 'undid a change';
+  if (c.summary && UNDO.test(c.summary)) return c.summary.startsWith('Revert') ? 'reverted a change' : 'undid a change';
   if (c.action === 'open') return `opened a new shop for ${c.owner}${c.moved_from ? `, moved from ${c.moved_from}` : ''}`;
   if (c.action === 'vacate') return `closed ${c.shop ?? 'the shop'}`;
   const fields = changedFields(c);

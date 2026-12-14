@@ -14,6 +14,7 @@ import db from '../db/init.js';
 import { endAllSessions, roleOf } from '../lib/auth.js';
 import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
+import { undoCheck } from '../lib/revisions.js';
 
 // requireAdmin goes on each route, not router.use(): this router is mounted at
 // /api/admin, which also has moderator routes (comments, images) in index.js.
@@ -117,6 +118,25 @@ const modLogPage = db.prepare(`
 `);
 const isHidden = db.prepare('SELECT 1 FROM comments WHERE id = ? AND deleted_at IS NOT NULL').pluck();
 
+// A page change in the log (7.20) can be reverted while it's still the
+// last change to its page: `revert: { ready: true }`, or `{ problem }`
+// saying why not (an older change waits until the newer ones are reverted).
+// Entries that changed a page: approvals, Force edits, undos and reverts,
+// and the plot editor's saves.
+const REVERTIBLE = ['revision.approve', 'revision.publish', 'revision.undo', 'revision.revert', 'shop.edit', 'shop.open', 'shop.vacate'];
+const getRevisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
+const revertedBy = db.prepare("SELECT id FROM revisions WHERE reverts = ? AND status = 'approved' ORDER BY id DESC LIMIT 1").pluck();
+function revertState(entry) {
+  if (!REVERTIBLE.includes(entry.action) || !entry.revision_id) return {};
+  const revision = getRevisionRow.get(entry.revision_id);
+  if (!revision || revision.status !== 'approved') return {};
+  // Reverted (and that revert not reverted in turn, which brings it back).
+  const later = revertedBy.get(revision.id);
+  if (later && !revertedBy.get(later)) return { revert: { done: later } };
+  const { problem } = undoCheck(revision);
+  return { revert: problem ? { problem } : { ready: true } };
+}
+
 router.get('/modlog', requireModerator, (req, res) => {
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   const patterns = LOG_KINDS[req.query.kind] ?? [];
@@ -127,7 +147,7 @@ router.get('/modlog', requireModerator, (req, res) => {
     const data = e.data == null ? null : JSON.parse(e.data);
     // A deleted comment that's still hidden can be restored from its entry.
     const restorable = e.action === 'comment.delete' && !!data?.comment_id && !!isHidden.get(data.comment_id);
-    return { ...e, data, ...(restorable && { restorable }) };
+    return { ...e, data, ...(restorable && { restorable }), ...revertState(e) };
   });
   res.json({ entries, hasMore: rows.length > PAGE });
 });

@@ -410,9 +410,10 @@ app.put('/api/plots/:id/shop', requireModerator, (req, res) => {
       const moved = result.moved ? `, moving them from ${result.moved.shop.plot_id}` : '';
       logModAction(req, 'shop.open', `plot:${plot.id}`, current
         ? `Closed ${current.owner}'s shop and opened one for ${values.owner}${moved}`
-        : `Opened a shop for ${values.owner}${moved}`);
+        : `Opened a shop for ${values.owner}${moved}`, { revisionId: id });
     } else {
-      logModAction(req, 'shop.edit', `plot:${plot.id}`, `Edited ${current.owner}'s shop: ${result.changed.join(', ')}`);
+      logModAction(req, 'shop.edit', `plot:${plot.id}`, `Edited ${current.owner}'s shop: ${result.changed.join(', ')}`,
+        { revisionId: id });
     }
     return result;
   })();
@@ -427,8 +428,8 @@ app.post('/api/plots/:id/vacate', requireModerator, (req, res) => {
   db.transaction(() => {
     const now = snapshotOf(current);
     const applied = applyRevision({ action: 'vacate', plotId: req.params.id, shop: current, author: req.account });
-    recordDirect({ plotId: req.params.id, shopId: current.id, action: 'vacate', base: now, proposed: null, account: req.account, applied });
-    logModAction(req, 'shop.vacate', `plot:${req.params.id}`, `Closed ${current.owner}'s shop; plot is now vacant`);
+    const id = recordDirect({ plotId: req.params.id, shopId: current.id, action: 'vacate', base: now, proposed: null, account: req.account, applied });
+    logModAction(req, 'shop.vacate', `plot:${req.params.id}`, `Closed ${current.owner}'s shop; plot is now vacant`, { revisionId: id });
   })();
   res.json({ closed: current.id });
 });

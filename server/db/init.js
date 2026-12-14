@@ -229,6 +229,17 @@ export function createSchema() {
 
   // Nov 2026: one shop per owner; a move closes the old shop as part of the new one (3.12).
   addColumnIfMissing('revisions', 'part_of', 'INTEGER REFERENCES revisions(id)');
+  // An undo or revert (7.20): the revision it put back. Undos made before
+  // this column say so only in their summary ("Undo of #12"), so it's filled
+  // in from there.
+  if (!db.prepare('PRAGMA table_info(revisions)').all().some((c) => c.name === 'reverts')) {
+    addColumnIfMissing('revisions', 'reverts', 'INTEGER REFERENCES revisions(id)');
+    // Only ones that point at a revision that exists: a bad one would stop
+    // the server from starting.
+    db.exec(`UPDATE revisions SET reverts = CAST(substr(summary, 10) AS INTEGER)
+      WHERE direct = 1 AND part_of IS NULL AND summary GLOB 'Undo of #[0-9]*'
+        AND CAST(substr(summary, 10) AS INTEGER) IN (SELECT id FROM revisions)`);
+  }
 
   // Nov 2026: shops list the players who help run them (3.8).
   addColumnIfMissing('shops', 'maintainers', 'TEXT');

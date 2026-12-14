@@ -16,6 +16,7 @@
 //   POST /revisions/:id/approve {values?, note?}  `values` resolves conflicts or fixes typos
 //   POST /revisions/:id/reject  {note?}
 //   POST /revisions/:id/undo                the author of a Force edit puts the page back
+//   POST /revisions/:id/revert              a moderator puts back any applied change (Mod log, 7.20)
 // Every one of these is recorded in the Mod log (lib/revisionLog.js).
 
 import express from 'express';
@@ -25,7 +26,8 @@ import { revisions as revisionLimit } from '../lib/rateLimits.js';
 import {
   ACTIONS, MAX_PENDING_PER_ACCOUNT, applyRevision, applyUndo, authorChanged, canPublishEdit, canReview, checkImages,
   cleanBase, cleanNote, cleanSnapshot, checkReviewImages, changesImages, discardImages, holdImages, runsShop, isStaff, isStale, mergeEdit, ownersOtherShop,
-  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, sameSnapshot, sameTags, snapshotOf, getAccountName,
+  parse, preview, publicRevision, recordDirect, recordMove, recordSuggestion, requeueSuggestion, sameSnapshot, sameTags,
+  snapshotOf, getAccountName, undoCheck,
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
 import { tagsForShop } from '../lib/tags.js';
@@ -44,9 +46,6 @@ const finishReview = db.prepare(`
   WHERE id = @id AND status = 'pending'
 `);
 const movedBy = db.prepare("SELECT * FROM revisions WHERE part_of = ? AND action = 'vacate'");
-const latestApplied = db.prepare(
-  "SELECT id FROM revisions WHERE plot_id = ? AND status = 'approved' ORDER BY id DESC LIMIT 1",
-);
 const pendingRevisions = db.prepare(`
   SELECT r.*, a.name AS author_name FROM revisions r LEFT JOIN accounts a ON a.id = r.author_id
   WHERE r.status = 'pending' ORDER BY r.created_at, r.id
@@ -416,53 +415,57 @@ router.post('/revisions/:id/undo', revisionLimit, (req, res) => {
   if (!revision || revision.author_id !== account.id || !revision.direct || revision.status !== 'approved') {
     return res.status(404).json({ error: 'Edit not found' });
   }
-  if (revision.part_of) {
-    return res.status(409).json({ error: `This was part of #${revision.part_of}. Undo that instead.` });
-  }
-  const shop = getCurrentShop.get(revision.plot_id) ?? null;
-  const row = { ...revision, old_values: parse(revision.old_values), new_values: parse(revision.new_values) };
-  const changedSince = latestApplied.get(revision.plot_id).id !== revision.id
-    || !sameSnapshot(snapshotOf(shop), row.new_values);
-  if (changedSince) {
-    return res.status(409).json({ error: 'The page has changed since, so this can no longer be undone. Edit it instead.' });
-  }
-  // A move closed the owner's old shop too: that plot must be untouched since.
-  const moved = movedBy.get(revision.id);
-  if (moved && (getCurrentShop.get(moved.plot_id) || latestApplied.get(moved.plot_id)?.id !== moved.id)) {
-    return res.status(409).json({ error: `${moved.plot_id} has changed since, so this can no longer be undone. Edit it instead.` });
-  }
-  // One shop per owner: a shop coming back can't belong to someone who has
-  // opened another since.
-  const back = [revision.action !== 'edit' && revision.shop_id && getShop.get(revision.shop_id), moved && getShop.get(moved.shop_id)]
-    .filter(Boolean);
-  for (const s of back) {
-    const other = ownersOtherShop(s.owner, revision.plot_id, moved?.plot_id);
-    if (other) return res.status(409).json({ error: `${s.owner} has a shop at ${other.plot_id} now, so this can no longer be undone.` });
-  }
+  const { problem, shop, row, moved } = undoCheck(revision);
+  if (problem) return res.status(409).json({ error: problem });
   // The same rule as making the change now: an owner can undo an edit to
   // their own shop; closing or replacing a shop needs a moderator.
   if (!canPublishEdit(account, revision.action === 'edit' ? 'edit' : 'open', shop, row.new_values, row.old_values)) {
     return res.status(403).json({ error: "You can't undo this edit." });
   }
-
-  const result = db.transaction(() => {
-    const applied = applyUndo({ revision: row, shop, account, moved });
-    const id = recordDirect({
-      plotId: revision.plot_id, shopId: shop?.id ?? null, action: applied.action, base: applied.old_values,
-      proposed: applied.new_values, summary: `Undo of #${revision.id}`, account, applied,
-    });
-    if (moved) {
-      recordMove({
-        moved: { shop: getShop.get(moved.shop_id), old_values: parse(moved.old_values) },
-        partOf: id, toPlot: revision.plot_id, account, reopen: true,
-      });
-    }
-    logRevision(req, 'undo', {
-      revisionId: id, plotId: revision.plot_id, ...made(applied.action, applied), undid: revision.id, moved_back: moved?.plot_id,
-    });
-    return { id, changed: applied.changed };
-  })();
+  const result = db.transaction(() => putBack(req, { revision, row, shop, moved, kind: 'undo' }))();
   res.status(201).json({ status: 'undone', ...result });
 });
+
+// A moderator reverts any applied change from the Mod log (7.20): a Force
+// edit, an approved suggestion, a new shop, an empty plot. Newest first: a
+// change with later ones on its page waits until those are reverted. A
+// reverted suggestion goes back to Needs review.
+router.post('/revisions/:id/revert', (req, res) => {
+  if (!isStaff(req.account)) return res.status(403).json({ error: 'Only moderators can revert changes.' });
+  const revision = getRevision.get(req.params.id);
+  if (!revision) return res.status(404).json({ error: 'Change not found' });
+  const { problem, shop, row, moved } = undoCheck(revision);
+  if (problem) return res.status(409).json({ error: problem });
+  const result = db.transaction(() => {
+    const done = putBack(req, { revision, row, shop, moved, kind: 'revert' });
+    const requeued = revision.direct ? null : requeueSuggestion(revision);
+    return { ...done, requeued };
+  })();
+  res.status(201).json({ status: 'reverted', ...result });
+});
+
+// Undo and Revert: put the page (and a move's other plot) back as it was
+// before `revision`, saved as a revision of its own, and logged. Call inside
+// a transaction.
+function putBack(req, { revision, row, shop, moved, kind }) {
+  const account = req.account;
+  const applied = applyUndo({ revision: row, shop, account, moved });
+  const id = recordDirect({
+    plotId: revision.plot_id, shopId: shop?.id ?? null, action: applied.action, base: applied.old_values,
+    proposed: applied.new_values, summary: `${kind === 'undo' ? 'Undo' : 'Revert'} of #${revision.id}`, account, applied,
+    reverts: revision.id,
+  });
+  if (moved) {
+    recordMove({
+      moved: { shop: getShop.get(moved.shop_id), old_values: parse(moved.old_values) },
+      partOf: id, toPlot: revision.plot_id, account, reopen: true,
+    });
+  }
+  logRevision(req, kind, {
+    revisionId: id, plotId: revision.plot_id, ...made(applied.action, applied), undid: revision.id, moved_back: moved?.plot_id,
+    ...(kind === 'revert' && !revision.direct && { requeued: true }),
+  });
+  return { id, changed: applied.changed };
+}
 
 export default router;
