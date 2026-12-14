@@ -375,7 +375,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
           </div>
           {mode !== 'edit' && (
             <p className="shop-edit__warning">
-              {displayName(shop)} closes. It stays under History, with its comments.
+              {displayName(shop)} will close. It will be moved to the History section of the plot.
             </p>
           )}
         </>
@@ -415,7 +415,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
                 )}
                 {f.key === 'owner' && moveNote && (
                   <p id={`${id}-moving`} className="shop-edit__warning">
-                    {movingFrom.shop.owner} already has a shop at <span className="coord">{movingFrom.id}</span>. Opening this one closes it.
+                    {movingFrom.shop.owner} already has a shop at <span className="coord">{movingFrom.id}</span>. Opening this shop closes that current shop.
                   </p>
                 )}
               </div>
@@ -441,7 +441,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
                   onReset={reset('primary_color')} />
                 <ColorInput id="shop-edit-primary_color" value={values.primary_color}
                   onChange={(v) => setValue('primary_color', v)} />
-                <p className="shop-edit__muted">Shown at the top of the card while it has no screenshots. Left empty, it&apos;s the zone&apos;s color.</p>
+                <p className="shop-edit__muted">Shown at the top of the page if there are no screenshots. Uses zone color if empty.</p>
               </div>
             </ShopImages>
           )}

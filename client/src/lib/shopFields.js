@@ -10,12 +10,12 @@ export const SHOP_FIELDS = ['owner', 'maintainers', 'shop_name', 'guild_name', '
 // Images part, for the people who run the shop.
 export const FIELDS = [
   { key: 'maintainers', label: 'Maintainers', max: 400,
-    hint: 'Minecraft names, separated by commas. They can edit this page without review.' },
+    hint: 'Minecraft names separated by commas. They can edit this page without review.' },
   { key: 'shop_name', label: 'Shop name', max: 80, hint: "Leave blank to use the owner's name." },
   { key: 'guild_name', label: 'Guild name', max: 80, guildOnly: true },
-  { key: 'description', label: 'About', max: 4000, multiline: true },
-  { key: 'stock', label: 'Keywords', max: 4000, multiline: true, hint: 'What the shop sells. Search looks here.' },
-  { key: 'palette', label: 'Palette', max: 200 },
+  { key: 'description', label: 'About', max: 4000, multiline: true, hint: 'Describe the shop.'},
+  { key: 'stock', label: 'Keywords', max: 4000, multiline: true, hint: 'Add extra keywords to help when searching for this shop.' },
+  { key: 'palette', label: 'Palette', max: 200, hint: 'Describe the palette or build if it helps players find the shop.'},
   { key: 'primary_color', label: 'Banner color', max: 40, banner: true },
 ];
 
