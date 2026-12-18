@@ -8,22 +8,22 @@ import { DESKTOP, expectNoProblems, pageAs, serverForFile } from './helpers.js';
 const server = serverForFile();
 let page;
 let lastId; // starred in the first test
-const rows = () => page.locator('.plot-table__open');
-const rowStar = (id) => page.locator('tr').filter({ has: page.locator(`.plot-table__open[data-plot-id="${id}"]`) }).locator('.star-button');
+const rows = () => page.locator('.plot-card__open');
+const rowStar = (id) => page.locator('.plot-card').filter({ has: page.locator(`.plot-card__open[data-plot-id="${id}"]`) }).locator('.star-button');
 
 test('starring a shop on its card pins its row to the top, and it stays after a reload', async ({ browser }) => {
   page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
   await expect(rows()).toHaveCount(168);
-  await expect(page.locator('.plot-table .star-button'), 'no stars until something is starred').toHaveCount(0);
+  await expect(page.locator('.plot-cards .star-button'), 'no stars until something is starred').toHaveCount(0);
   // The last shop in the list (vacant plots come after the shops).
-  lastId = await page.locator('tr:not(.plot-table__row--vacant) .plot-table__open').last().getAttribute('data-plot-id');
+  lastId = await page.locator('.plot-card:not(.plot-card--vacant) .plot-card__open').last().getAttribute('data-plot-id');
   await page.goto(`/plot/${lastId}`);
   await page.locator('.plot-detail__header .star-button').click();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(rows().first(), 'pinned to the top').toHaveAttribute('data-plot-id', lastId);
   await expect(rowStar(lastId)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.plot-table .star-button'), 'only on the starred row').toHaveCount(1);
+  await expect(page.locator('.plot-cards .star-button'), 'only on the starred row').toHaveCount(1);
   await page.reload();
   await expect(rows().first(), 'kept in this browser').toHaveAttribute('data-plot-id', lastId);
   await expectNoProblems(page);
@@ -59,12 +59,12 @@ test('"Only starred shops" shows just the starred ones', async () => {
   // Unstarring in the full list: the star goes, and focus moves to the name.
   await rowStar(lastId).click();
   await expect(rowStar(lastId)).toHaveCount(0);
-  await expect(page.locator(`.plot-table__open[data-plot-id="${lastId}"]`), 'focus goes to its name').toBeFocused();
+  await expect(page.locator(`.plot-card__open[data-plot-id="${lastId}"]`), 'focus goes to its name').toBeFocused();
   await expectNoProblems(page);
 });
 
 test('vacant plots have no star', async () => {
-  const vacant = page.locator('.plot-table__row--vacant').first();
+  const vacant = page.locator('.plot-card--vacant').first();
   await expect(vacant).toBeVisible();
   await expect(vacant.locator('.star-button')).toHaveCount(0);
   await expectNoProblems(page);

@@ -225,9 +225,9 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
 
   page = await pageAs(browser, server, 'ModTester', DESKTOP);
   await page.goto('/');
-  const row = page.getByRole('row').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
+  const row = page.locator('.plot-card').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
   await expect(row).toBeVisible();
-  await expect(page.locator('.plot-table__icon'), 'no shop has one yet: no icon space').toHaveCount(0);
+  await expect(page.locator('.plot-card__icon'), 'no shop has one yet: no icon space').toHaveCount(0);
   await page.goto(`/plot/${P}`);
   const item = await openPending();
   await expect(item.getByRole('img', { name: 'Icon, added' })).toBeVisible();
@@ -236,13 +236,13 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await expect(page.locator('.plot-detail__shop-icon')).toBeVisible();
 
   await page.goto('/');
-  const icon = row.locator('img.plot-table__icon');
+  const icon = row.locator('img.plot-card__icon');
   await expect(icon).toBeVisible();
   expect(await icon.evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([128, 128]);
   // Shops without one take no room for it: their name starts further left.
   const [mine, other] = await Promise.all([
-    row.locator('.plot-table__open').boundingBox(),
-    page.getByRole('row').filter({ has: page.locator('[data-plot-id="corridors-1"]') }).locator('.plot-table__open').boundingBox(),
+    row.locator('.plot-card__open').boundingBox(),
+    page.locator('.plot-card').filter({ has: page.locator('[data-plot-id="corridors-1"]') }).locator('.plot-card__open').boundingBox(),
   ]);
   expect(mine.x - other.x).toBeGreaterThan(20);
   await expectNoProblems(page);

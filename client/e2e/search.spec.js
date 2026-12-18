@@ -1,5 +1,5 @@
 // The main search (App): results follow the typing (useDeferredValue), the
-// best matches rank first, the table and map dim what doesn't match, and
+// best matches rank first, the list and map dim what doesn't match, and
 // matching tags are offered.
 
 import { expect, test } from '@playwright/test';
@@ -10,21 +10,21 @@ const server = serverForFile();
 test('typing searches; clearing shows everything again', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  const rows = page.locator('.plot-table__open');
+  const rows = page.locator('.plot-card__open');
   await expect(rows).toHaveCount(168);
   const box = page.getByPlaceholder('Search shops, owners, comments...');
   await box.pressSequentially('slime', { delay: 30 });
   await expect(box, 'every letter shows').toHaveValue('slime');
   await expect(rows.first(), 'the best match first').toHaveAttribute('data-plot-id', 'corridors-1');
   // Search ranks and dims; it doesn't hide (filters hide).
-  const dimmedRows = page.locator('.plot-table__row--dimmed');
+  const dimmedRows = page.locator('.plot-card--dimmed');
   await expect(dimmedRows.first()).toBeVisible();
   const dimmed = await dimmedRows.count();
   expect(dimmed).toBeGreaterThan(100);
   await expect(page.locator('.market-map__plot--dimmed'), 'the map dims the same ones').toHaveCount(dimmed);
-  await expect(page.locator('.plot-table__match').first(), 'with where it matched').not.toBeEmpty();
+  await expect(page.locator('.plot-card__match').first(), 'with where it matched').not.toBeEmpty();
   await box.fill('');
-  await expect(page.locator('.plot-table__row--dimmed')).toHaveCount(0);
+  await expect(page.locator('.plot-card--dimmed')).toHaveCount(0);
   await expect(page.locator('.market-map__plot--dimmed')).toHaveCount(0);
   await expectNoProblems(page);
 });
@@ -39,22 +39,25 @@ test('a matching tag is offered, and picking it filters', async ({ browser }) =>
   await expect(page.getByPlaceholder('Search shops, owners, comments...'), 'the text is cleared').toHaveValue('');
 });
 
-test('the third column: Zone, Match while searching, About with only a tag filter', async ({ browser }) => {
+test('the match box under a card: none, the About with only a tag filter, where it matched while searching', async ({ browser }) => {
   const rental = (await server.as(null).get('/api/tags')).body.tags.find((t) => t.name === 'Rental');
   await edit(server.as, 'ModTester', 'corridors-1', { tag_ids: [rental.id] });
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  const headers = page.locator('.plot-table th');
-  await expect(headers).toHaveText(['Shop', 'Zone', 'Status']);
+  const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
+  await expect(page.locator('.plot-card__open').first()).toBeVisible();
+  await expect(page.locator('.plot-card__match'), 'nothing narrows the list: no boxes').toHaveCount(0);
   await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('menuitem', { name: 'Tags' }).click();
   await page.locator('.filters__popup input[type="text"]').first().fill('Rental');
   await page.locator('.filters__popup .tag-picker__option').first().click();
   await page.mouse.click(5, 5);
-  await expect(headers).toHaveText(['Shop', 'Status', 'About']);
-  await expect(page.locator('.plot-table__about').first()).toHaveText('Slime shop for slimey needs.');
+  await expect(card.locator('.plot-card__about')).toHaveText('Slime shop for slimey needs.');
+  await expect(card.getByRole('list', { name: 'Matching tags' })).toHaveText('Rental');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('slime');
-  await expect(headers, 'searching wins').toHaveText(['Shop', 'Status', 'Match']);
+  await expect(card.locator('.plot-card__about'), 'searching wins').toHaveCount(0);
+  await expect(card.locator('.plot-card__match mark').first()).toHaveText(/^slime$/i);
+  await expect(card.getByRole('list', { name: 'Matching tags' }), 'the filter\'s tags stay').toHaveText('Rental');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('');
 
   // "Has none of" counts as a tag filter too.
@@ -62,8 +65,7 @@ test('the third column: Zone, Match while searching, About with only a tag filte
   await page.locator('.filters__popup').getByRole('button', { name: /has none of/i }).click();
   await page.mouse.click(5, 5);
   await expect(page.locator('.filters__chip-label')).toContainText('has none of');
-  await expect(headers).toHaveText(['Shop', 'Status', 'About']);
-  await expect(page.locator('.plot-table__open[data-plot-id="corridors-1"]'), 'the Rental shop is left out').toHaveCount(0);
+  await expect(page.locator('.plot-card__open[data-plot-id="corridors-1"]'), 'the Rental shop is left out').toHaveCount(0);
   await expectNoProblems(page);
 });
 
@@ -73,7 +75,7 @@ test('desktop: the columns and the map keep their size and place when a card ope
   const boxes = () => Promise.all(['.market-map', '.app-main__map', '.app-main__list'].map((s) => page.locator(s).boundingBox()));
   const [map, left, right] = await boxes();
   expect(Math.abs((map.x + map.width / 2) - (left.x + left.width / 2)), 'the map is centered in its column').toBeLessThan(1);
-  await page.locator('.plot-table__open').nth(2).click();
+  await page.locator('.plot-card__open').nth(2).click();
   await expect(page.locator('section.plot-detail__sheet--inline')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   const [mapNow, leftNow, rightNow] = await boxes();
@@ -85,13 +87,13 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('lime');
-  const rows = page.locator('.plot-table__open');
-  await expect(page.locator('.plot-table__row--dimmed').first()).toBeVisible();
+  const rows = page.locator('.plot-card__open');
+  await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
   const ids = await rows.evaluateAll((els) => els.map((el) => el.dataset.plotId));
   expect(ids.indexOf('lime-1'), 'lime-1 matched').toBeGreaterThanOrEqual(0);
   expect(ids.indexOf('lime-1'), 'before the slime shop').toBeLessThan(ids.indexOf('corridors-1'));
   // The snippet shows the exact word, not a loose match.
-  await expect(page.locator('.plot-table__match mark').first()).toHaveText(/^lime$/i);
+  await expect(page.locator('.plot-card__match mark').first()).toHaveText(/^lime$/i);
   await expectNoProblems(page);
 });
 
@@ -99,13 +101,13 @@ test('words found together rank first, and the snippet shows them from the About
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('ephemeral enhancement');
-  await expect(page.locator('.plot-table__row--dimmed').first()).toBeVisible();
-  const ids = await page.locator('.plot-table__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
+  await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
+  const ids = await page.locator('.plot-card__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
   // Both say "Ephemeral Enhancement(s)"; other Ephemeral shops come after.
   expect(ids.slice(0, 2).sort()).toEqual(['lime-8', 'shifting-7']);
-  const lime8 = page.locator('tr', { has: page.locator('[data-plot-id="lime-8"]') });
-  await expect(lime8.locator('.plot-table__match-field')).toHaveText('About:');
-  await expect(lime8.locator('.plot-table__match mark')).toHaveText(/^ephemeral enhancement$/i);
+  const lime8 = page.locator('.plot-card', { has: page.locator('[data-plot-id="lime-8"]') });
+  await expect(lime8.locator('.plot-card__field')).toHaveText('About:');
+  await expect(lime8.locator('.plot-card__match mark')).toHaveText(/^ephemeral enhancement$/i);
   await expectNoProblems(page);
 });
 
@@ -115,24 +117,24 @@ test('"Last page edit" sorts by the shop page\'s last change', async ({ browser 
   await page.goto('/');
   await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
   await page.getByRole('menuitemradio', { name: 'Last page edit' }).click();
-  const first = page.locator('.plot-table__open').first();
+  const first = page.locator('.plot-card__open').first();
   await expect(first).toHaveAttribute('data-plot-id', 'corridors-3');
   await page.getByRole('button', { name: 'Oldest first' }).click();
   await expect(first).not.toHaveAttribute('data-plot-id', 'corridors-3');
   await expectNoProblems(page);
 });
 
-test('phones: name and status only; searching, the matched text gets the most room', async ({ browser }) => {
+test('phones: the name and status share a row; the match box hangs under the card', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/');
-  const headers = page.locator('.plot-table th');
-  await expect(headers.filter({ visible: true })).toHaveText(['Shop', 'Status']);
   await page.getByPlaceholder('Search shops, owners, comments...').fill('slime');
-  await expect(headers.filter({ visible: true })).toHaveText(['Shop', 'Status', 'Match']);
-  const [shop, status, match, table] = await Promise.all([headers.nth(0).boundingBox(), headers.nth(1).boundingBox(),
-    headers.nth(2).boundingBox(), page.locator('.plot-table').boundingBox()]);
-  expect(shop.width / table.width, 'the name no longer takes half').toBeLessThan(0.42);
-  expect(match.width).toBeGreaterThan(status.width);
+  const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
+  await expect(card.locator('.plot-card__match')).toBeVisible();
+  const [body, name, status, match] = await Promise.all(['.plot-card__body', '.plot-card__open', '.plot-card__status', '.plot-card__match']
+    .map((s) => card.locator(s).boundingBox()));
+  expect(status.x, 'the status is right of the name').toBeGreaterThan(name.x + name.width - 1);
+  expect(match.y, 'the match box is under the card').toBeGreaterThanOrEqual(body.y + body.height - 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scrolling').toBeLessThanOrEqual(390);
   await expectNoProblems(page);
 });
 

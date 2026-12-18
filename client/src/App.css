@@ -133,6 +133,11 @@
   flex: 1;
 }
 
+/* The cards' own width decides one or two columns (PlotCards.css). */
+.app-main__rows {
+  container-type: inline-size;
+}
+
 .app-main__empty {
   margin: 0;
   color: var(--text-muted);
@@ -151,14 +156,14 @@
   min-width: 0;
 }
 
-/* Search stacked above the table. */
+/* Search stacked above the list. */
 .app-main__list-body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-/* Desktop: map on the left (always in view), search + table on the right. */
+/* Desktop: map on the left (always in view), search + list on the right. */
 @media (min-width: 900px) {
   /* App proportions (unslop): fluid up to 1600 wide, with 32 of padding at
      the sides. Long text in the card keeps a readable line length on its own
@@ -219,7 +224,7 @@
     padding-bottom: 1.25rem;
   }
 
-  /* A little room between the card (or the table) and the scrollbar beside
+  /* A little room between the card (or the list) and the scrollbar beside
      it, so the card's border doesn't run into it. */
   .app-main > .app-main__list {
     padding-inline-end: 0.5rem;
@@ -233,8 +238,8 @@
     padding-inline: 0.5rem;
   }
 
-  /* No card: the search stays on top, and only the table scrolls under it,
-     so its scrollbar starts at the table. */
+  /* No card: the search stays on top, and only the list scrolls under it,
+     so its scrollbar starts at the list. */
   .app-main__list .app-main__list-body {
     height: 100%;
   }
@@ -247,14 +252,6 @@
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     padding-inline-end: 0.5rem;
-  }
-
-  /* The column headers stay visible while the rows scroll. */
-  .app-main__list .plot-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--bg);
   }
 
   /* Card open: the left column holds the map, then the search and the whole

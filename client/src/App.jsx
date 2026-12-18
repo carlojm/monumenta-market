@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import MarketMap from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
-import PlotTable from './components/PlotTable';
+import PlotCards from './components/PlotCards';
 import PlotDetail from './components/PlotDetail';
 import SortMenu from './components/SortMenu';
 import { FilterButton, FilterChips } from './components/Filters';
@@ -24,7 +24,7 @@ function App() {
   const loadPlots = () => plotsResource.refresh();
   // `query` is the search box's text, shown as typed. `searchText` is what
   // the search uses: it catches up once typing pauses (SEARCH_PAUSE_MS), so a
-  // slow computer doesn't redo the whole table and map for every letter.
+  // slow computer doesn't redo the whole list and map for every letter.
   // Emptying the box applies at once.
   const [query, setQuery] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -50,9 +50,9 @@ function App() {
   const fromApp = !!location.state?.fromApp;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const listScroll = useRef(0);
-  // The table's own scroll area, in the right column on desktop (App.css).
+  // The list's own scroll area, in the right column on desktop (App.css).
   const rowsScroller = () => document.querySelector('.app-main__list .app-main__rows');
-  // Stable (useCallback), so the memoized map and table don't re-render for it.
+  // Stable (useCallback), so the memoized map and list don't re-render for it.
   const openPlot = useCallback((plot) => {
     if (!plotId) listScroll.current = rowsScroller()?.scrollTop ?? 0;
     navigate(`/plot/${plot.id}`, { replace: !!plotId, state: { fromApp: plotId ? fromApp : true } });
@@ -61,7 +61,7 @@ function App() {
 
   // Desktop: the card replaces the list, so start the card at the top of its
   // pane and put the list back where it was on "Back", with focus back on
-  // the row that opened the card (phones get this from the card's dialog).
+  // the shop that opened the card (phones get this from the card's dialog).
   // Ref callbacks: they run when the card or the list appears.
   const lastOpened = useRef(null);
   const cardShown = useCallback((el) => {
@@ -74,7 +74,7 @@ function App() {
     if (!el || !lastOpened.current) return;
     const rows = rowsScroller();
     if (rows) rows.scrollTop = listScroll.current;
-    document.querySelector(`.plot-table__open[data-plot-id="${CSS.escape(lastOpened.current)}"]`)
+    document.querySelector(`.plot-card__open[data-plot-id="${CSS.escape(lastOpened.current)}"]`)
       ?.focus({ preventScroll: true });
     lastOpened.current = null;
   }, []);
@@ -110,8 +110,8 @@ function App() {
   const filteredPlots = useMemo(() => filterPlots(plots, filters, starred), [plots, filters, starred]);
 
   // Typing stays quick: the box shows each letter at once, and the search,
-  // the table and the map follow once typing pauses (`searchText`, above),
-  // deferred so React works on them in the background. The map and table are
+  // the list and the map follow once typing pauses (`searchText`, above),
+  // deferred so React works on them in the background. The map and list are
   // memoized, so they skip the letter-only renders; everything they get below
   // is made once per real change.
   const deferredQuery = useDeferredValue(searchText);
@@ -150,7 +150,7 @@ function App() {
         {filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotTable rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          <PlotCards rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>

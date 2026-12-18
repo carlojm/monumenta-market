@@ -1,5 +1,5 @@
 // Desktop scrolling (4.17): the header stays, and each column scrolls on its
-// own. Scrolling over the list moves only the table; over a long card, only
+// own. Scrolling over the list moves only the list; over a long card, only
 // the card; with a card open, the left column (map, search, whole list)
 // scrolls as one.
 
@@ -21,23 +21,20 @@ async function wheelOver(page, locator, dy = 1200) {
   await page.waitForTimeout(400);
 }
 
-test('no card: the wheel over the list scrolls only the table', async ({ browser }) => {
+test('no card: the wheel over the list scrolls only the list', async ({ browser }) => {
   const page = await pageAs(browser, server, null, LAPTOP);
   await page.goto('/');
-  await expect(page.locator('.plot-table__open').first()).toBeVisible();
+  await expect(page.locator('.plot-card__open').first()).toBeVisible();
   const search = page.getByPlaceholder('Search shops, owners, comments...');
   const searchTop = (await search.boundingBox()).y;
   await wheelOver(page, page.locator('.app-main__rows'));
   const after = await scrollTops(page);
   expect(after.window, 'the page itself never scrolls').toBe(0);
-  expect(after.rows, 'the table did').toBeGreaterThan(300);
+  expect(after.rows, 'the list did').toBeGreaterThan(300);
   expect((await search.boundingBox()).y, 'the search stays put').toBe(searchTop);
   await expect(page.locator('.navbar')).toBeInViewport();
-  const head = await page.locator('.plot-table thead th').first().boundingBox();
-  const rowsBox = await page.locator('.app-main__rows').boundingBox();
-  expect(Math.abs(head.y - rowsBox.y), 'the column headers stay at the top of the table').toBeLessThan(2);
 
-  // At the end of the table, more scrolling doesn't spill into the page.
+  // At the end of the list, more scrolling doesn't spill into the page.
   await wheelOver(page, page.locator('.app-main__rows'), 40000);
   expect((await scrollTops(page)).window).toBe(0);
   await expectNoProblems(page);
@@ -48,7 +45,7 @@ test('a long card scrolls in its own pane; the left column scrolls as one', asyn
   for (let i = 0; i < 25; i++) await server.as('Tester').post('/api/plots/corridors-1/comments', { body: `Comment ${i} with enough text to take some room on the card.` });
   const page = await pageAs(browser, server, null, LAPTOP);
   await page.goto('/');
-  await page.locator('.plot-table__open[data-plot-id="corridors-1"]').click();
+  await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const card = page.locator('section.plot-detail__sheet--inline');
   await expect(card).toBeVisible();
   await wheelOver(page, card);
@@ -59,7 +56,7 @@ test('a long card scrolls in its own pane; the left column scrolls as one', asyn
   await expect(page.locator('.navbar')).toBeInViewport();
 
   // The left column: map, then search, then the whole list.
-  const rows = page.locator('.app-main__map .plot-table__open');
+  const rows = page.locator('.app-main__map .plot-card__open');
   await expect(rows).toHaveCount(168);
   await wheelOver(page, page.locator('.app-main__map .market-map'));
   tops = await scrollTops(page);
@@ -69,8 +66,8 @@ test('a long card scrolls in its own pane; the left column scrolls as one', asyn
   const column = await page.locator('.app-main__map').boundingBox();
   expect(Math.abs(search.y - column.y), 'the search sticks to the top of the column').toBeLessThan(2);
 
-  // Closing the card: the table is where it was, with focus on the row.
+  // Closing the card: the list is where it was, with focus on the shop.
   await page.getByRole('button', { name: 'Close' }).click();
-  await expect(page.locator('.app-main__list .plot-table__open[data-plot-id="corridors-1"]')).toBeFocused();
+  await expect(page.locator('.app-main__list .plot-card__open[data-plot-id="corridors-1"]')).toBeFocused();
   await expectNoProblems(page);
 });
