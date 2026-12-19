@@ -175,7 +175,7 @@ function tagUndo(entry, data) {
       question: `Set the color back to ${data.from ?? 'none'}?` } };
   }
   if (entry.action === 'tag.reject') return { problem: "A rejected tag suggestion is deleted, so it can't be brought back. Add the tag instead." };
-  if (entry.action === 'heads.check') return { problem: "Head checks can't be undone in one step. Each shop's History shows what changed." };
+  if (entry.action === 'heads.check') return { problem: "Head checks can't be undone here. Check a shop's History to see changes." };
   if (entry.action === 'tag.auto') return { problem: "Auto-tagging can't be undone in one step. Each shop's History shows the tags it added." };
   const tag = getTagRow.get(id);
   if (!tag) return null;

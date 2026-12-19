@@ -37,7 +37,7 @@ const MAX_BYTES = 64 * 1024; // a skin is 1 to 10 KB; profiles are smaller
 const ICON_SIZE = 128; // as uploaded icons (lib/images.js)
 const PAUSE_MS = TEST_MODE ? 0 : 1500; // between shops: up to 3 requests each, so about 2 a second
 
-// Draft wording, waiting for the user's OK (claude.md: new copy is confirmed first).
+// Wording approved by the user (12/18).
 const COPY = {
   credit: ' (automatic head check)',
   added: 'Player head added',

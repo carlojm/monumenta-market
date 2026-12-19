@@ -89,10 +89,10 @@ test('tags added in the admin tag tools are in the history too', async () => {
   const { tags } = (await as(null).get('/api/tags')).body;
   const current = (await as(null).get(`/api/plots/${P}`)).body.shop.tags.map((t) => t.id);
   const tag = tags.find((t) => !current.includes(t.id));
-  let r = await as('ModTester').post('/api/admin/tags/auto-apply', { shops: [{ plot_id: P, tag_ids: [tag.id] }] });
+  let r = await as('AdminTester').post('/api/admin/tags/auto-apply', { shops: [{ plot_id: P, tag_ids: [tag.id] }] });
   assert.equal(r.status, 200, show(r));
   let [latest] = (await history(P)).changes;
-  assert.ok(latest.summary === 'Auto-tagged from the description' && latest.author === 'ModTester', JSON.stringify(latest));
+  assert.ok(latest.summary === 'Auto-tagged from the description' && latest.author === 'AdminTester', JSON.stringify(latest));
   assert.deepEqual(latest.tags, { added: [tag.name], removed: [] });
 
   r = await as('Tester').post('/api/tags/suggest', { name: 'Slime blocks', kind: 'category', plot_id: P });

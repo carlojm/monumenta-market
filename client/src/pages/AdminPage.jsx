@@ -7,6 +7,7 @@ import AdminComments from './AdminComments';
 import AdminAccounts from './AdminAccounts';
 import AdminModLog from './AdminModLog';
 import AdminTags from './AdminTags';
+import AdminTools from './AdminTools';
 import AdminReview from './AdminReview';
 import { loadReview } from '../lib/review';
 
@@ -39,9 +40,12 @@ function StaffArea({ account }) {
         <button onClick={() => setTab('plots')} aria-pressed={tab === 'plots'}>Plots</button>
         <button onClick={() => setTab('comments')} aria-pressed={tab === 'comments'}>Comments</button>
         <button onClick={() => setTab('tags')} aria-pressed={tab === 'tags'}>Tags</button>
-        {/* Accounts (making moderators) is for admins only. */}
+        {/* Accounts (making moderators) and Tools (jobs over every shop) are for admins only. */}
         {account.role === 'admin' && (
           <button onClick={() => setTab('accounts')} aria-pressed={tab === 'accounts'}>Accounts</button>
+        )}
+        {account.role === 'admin' && (
+          <button onClick={() => setTab('tools')} aria-pressed={tab === 'tools'}>Tools</button>
         )}
         <button onClick={() => setTab('modlog')} aria-pressed={tab === 'modlog'}>Mod log</button>
       </div>
@@ -55,6 +59,7 @@ function StaffArea({ account }) {
       {tab === 'comments' && <AdminComments />}
       {tab === 'tags' && <AdminTags />}
       {tab === 'accounts' && account.role === 'admin' && <AdminAccounts />}
+      {tab === 'tools' && account.role === 'admin' && <AdminTools />}
       {/* A Revert can send a suggestion back to Needs review: its count reloads. */}
       {tab === 'modlog' && <AdminModLog onReverted={refreshReview} />}
     </>
