@@ -319,7 +319,7 @@ test("the owner's head (7.35b): a button beside Add icon, not on guild shops; pr
   const owner = (await server.as(null).get('/api/plots/corridors-3')).body.shop.owner;
   const head = p.locator('.shop-edit').getByRole('button', { name: `Use ${owner}'s head` });
   await head.click();
-  await expect(p.locator('.shop-edit').getByRole('alert')).toHaveText("Couldn't get the head from Minecraft right now. Try again later.");
+  await expect(p.locator('.shop-edit').getByRole('alert')).toHaveText("Couldn't get the head from Mojang right now. Try again later.");
   await expect(head, 'ready to try again').toBeEnabled();
   await expectNoProblems(p, { statuses: [503] });
 

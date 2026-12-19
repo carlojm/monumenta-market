@@ -16,7 +16,7 @@ import { getCurrentShop } from '../lib/shops.js';
 import { imageType } from '../lib/imageType.js';
 import { headDraft } from '../lib/heads.js';
 
-const HEAD_UNAVAILABLE = "Couldn't get the head from Minecraft right now. Try again later.";
+const HEAD_UNAVAILABLE = "Couldn't get the head from Mojang right now. Try again later.";
 import {
   ImageError, KINDS, MAX_UPLOAD_MB, addImage, deleteDraft, getImage, managesImages, publicImage, uploadBlocked,
 } from '../lib/images.js';
@@ -81,7 +81,7 @@ router.post('/plots/:id/head-icon', needAccount, uploadLimit, async (req, res) =
     console.error(`Head for shop ${shop.id} failed: ${err.message}`);
     return res.status(503).json({ error: HEAD_UNAVAILABLE });
   }
-  if (!id) return res.status(404).json({ error: `Couldn't find ${shop.owner} in Minecraft.` });
+  if (!id) return res.status(404).json({ error: `Couldn't find ${shop.owner} from Mojang.` });
   res.status(201).json(publicImage(getImage.get(id)));
 });
 

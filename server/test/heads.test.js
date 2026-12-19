@@ -223,7 +223,7 @@ test('the edit form\'s head: a draft icon, for the people who run the shop', asy
   db.close();
   const missing = await as('ModTester').post('/api/plots/cyan-6/head-icon');
   assert.equal(missing.status, 404);
-  assert.equal(missing.body.error, `Couldn't find ${shopOn('cyan-6').owner} in Minecraft.`);
+  assert.equal(missing.body.error, `Couldn't find ${shopOn('cyan-6').owner} from Mojang.`);
 });
 
 test('a new shop gets its owner\'s head once the save goes through', async () => {
