@@ -431,7 +431,7 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
 
           {mode === 'edit' && managesImages(account, shop) && (
             <ShopImages plotId={plot.id} images={imageIds.map(imageOf).filter(Boolean)} icon={iconOf(iconId)} staff={isStaff}
-              onAdd={addImages} onRemove={removeImage}
+              headOwner={shop.guild_name ? null : shop.owner} onAdd={addImages} onRemove={removeImage}
               iconLabel={<FieldLabel labelId="shop-images-icon-label" label="Icon" edited={iconEdited(drafts)}
                 onReset={() => change({ iconId: base.icon_id })} />}
               screenshotsLabel={<FieldLabel labelId="shop-images-screenshots-label" label="Screenshots"

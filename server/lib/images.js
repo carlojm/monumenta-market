@@ -80,7 +80,7 @@ export const managesImages = (account, shop) => isStaff(account) || runsShop(acc
 
 // --- Reading ---
 
-const IMAGE_COLUMNS = `i.id, i.shop_id, i.kind, i.status, i.url, i.card_url, i.width, i.height, i.created_at,
+const IMAGE_COLUMNS = `i.id, i.shop_id, i.kind, i.status, i.url, i.card_url, i.width, i.height, i.created_at, i.source,
   i.account_id, a.name AS uploader`;
 const getImage = db.prepare(`SELECT i.*, a.name AS uploader FROM images i LEFT JOIN accounts a ON a.id = i.account_id WHERE i.id = ?`);
 const approvedGallery = db.prepare(`SELECT ${IMAGE_COLUMNS} FROM images i LEFT JOIN accounts a ON a.id = i.account_id
@@ -92,7 +92,7 @@ export { getImage };
 
 // What the browser gets for an image.
 export const publicImage = (i) => ({
-  id: i.id, kind: i.kind, status: i.status, url: i.url, card_url: i.card_url ?? i.url,
+  id: i.id, kind: i.kind, status: i.status, url: i.url, card_url: i.card_url ?? i.url, source: i.source ?? 'upload',
   width: i.width, height: i.height, uploader: i.uploader ?? null, created_at: i.created_at,
 });
 

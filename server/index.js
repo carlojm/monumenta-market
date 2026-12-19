@@ -20,6 +20,7 @@ import * as limits from './lib/rateLimits.js';
 import { addLogEntry } from './lib/shopLog.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from './lib/shops.js';
 import { applyRevision, authorChanged, checkImages, cleanSnapshot, ownersOtherShop, pendingForPlot, recordDirect, recordMove, snapshotOf } from './lib/revisions.js';
+import { headAfterSave } from './lib/heads.js';
 import {
   KINDS, cleanTag, listTags, sameName, tagsByShop, tagsForShop,
 } from './lib/tags.js';
@@ -418,6 +419,7 @@ app.put('/api/plots/:id/shop', requireModerator, (req, res) => {
     return result;
   })();
 
+  headAfterSave(plot.id); // in the background (7.35b)
   if (action === 'open') return res.status(201).json({ ...(current ? { closed: current.id } : {}), opened: applied.opened });
   res.json({ updated: applied.changed });
 });

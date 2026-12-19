@@ -32,6 +32,7 @@ import {
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
 import { tagsForShop } from '../lib/tags.js';
+import { headAfterSave } from '../lib/heads.js';
 
 const router = express.Router();
 
@@ -148,6 +149,7 @@ router.post('/plots/:id/revisions', revisionLimit, (req, res) => {
       logRevision(req, 'publish', { revisionId: id, plotId: plot.id, ...made(action, applied), summary: row.summary, resolved });
       return { id, changed: applied.changed };
     })();
+    headAfterSave(plot.id); // in the background (7.35b)
     return res.status(201).json({ status: 'approved', ...result });
   }
 
@@ -382,6 +384,7 @@ router.post('/revisions/:id/approve', (req, res) => {
     });
     return { changed: applied.changed };
   })();
+  headAfterSave(revision.plot_id); // in the background (7.35b)
   res.json({ status: 'approved', ...result });
 });
 

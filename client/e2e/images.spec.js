@@ -308,3 +308,24 @@ test('the plot editor has the images part, and a moderator adds a screenshot the
   await expectNoProblems(page);
   await page.context().close();
 });
+
+test("the owner's head (7.35b): a button beside Add icon, not on guild shops; problems are explained", async ({ browser }) => {
+  // No Mojang in the browser tests (server/test/heads.test.js has a fake
+  // one): the button's request fails, and the form says so.
+  const p = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await p.goto('/plot/corridors-3');
+  await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.locator('.shop-edit__choice').first().click();
+  const owner = (await server.as(null).get('/api/plots/corridors-3')).body.shop.owner;
+  const head = p.locator('.shop-edit').getByRole('button', { name: `Use ${owner}'s head` });
+  await head.click();
+  await expect(p.locator('.shop-edit').getByRole('alert')).toHaveText("Couldn't get the head from Minecraft right now. Try again later.");
+  await expect(head, 'ready to try again').toBeEnabled();
+  await expectNoProblems(p, { statuses: [503] });
+
+  await p.goto('/plot/eastguild-1');
+  await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.locator('.shop-edit__choice').first().click();
+  await expect(p.locator('.shop-edit').getByRole('button', { name: /head$/ }), 'a guild has no one head').toHaveCount(0);
+  await p.context().close();
+});

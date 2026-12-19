@@ -3,6 +3,7 @@ import VersionChoice from './VersionChoice';
 import ColorInput from './ColorInput';
 import TagPicker from './TagPicker';
 import { FIELDS, OWNER } from '../lib/shopFields';
+import { isHead } from '../lib/images';
 import { tagsResource, useResource } from '../lib/resource';
 import './ReviewActions.css';
 
@@ -96,7 +97,8 @@ function checksFor(edit) {
   if (changed('owner') || changed('maintainers')) {
     checks.push({ key: 'names', label: 'These names are spelled correctly and will give the right people edit permissions.' });
   }
-  if (edit.images?.added.length > 0 || edit.icon?.to) {
+  // A head comes from the owner's skin, not an upload (7.35b).
+  if (edit.images?.added.length > 0 || (edit.icon?.to && !isHead(edit.icon.to))) {
     checks.push({ key: 'images', label: 'These images are in-game screenshots and meet our guidelines.' });
   }
   return checks;

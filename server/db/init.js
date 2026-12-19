@@ -254,6 +254,8 @@ export function createSchema() {
   // check with Mojang (at most one a day per shop).
   addColumnIfMissing('shops', 'owner_uuid', 'TEXT');
   addColumnIfMissing('shops', 'head_checked_at', 'TEXT');
+  // Set when someone removes the shop's icon: no head is added back on its own.
+  addColumnIfMissing('shops', 'no_head', 'INTEGER NOT NULL DEFAULT 0');
   // An icon's source: 'upload', 'head' (the owner's skin) or 'default-head'
   // (Steve: the owner has no skin of their own). source_ref: for heads, the
   // skin's address, so a check can tell whether the skin changed.

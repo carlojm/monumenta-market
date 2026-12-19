@@ -37,6 +37,10 @@ const MAX_BYTES = 64 * 1024; // a skin is 1 to 10 KB; profiles are smaller
 const ICON_SIZE = 128; // as uploaded icons (lib/images.js)
 const PAUSE_MS = TEST_MODE ? 0 : 1500; // between shops: up to 3 requests each, so about 2 a second
 
+// Off in TEST_MODE unless a test gives a fake Mojang: every save would
+// otherwise try (and log a failure).
+export const headsEnabled = /^https?:\/\//.test(PROFILES_URL);
+
 // Wording approved by the user (12/18).
 const COPY = {
   credit: ' (automatic head check)',
@@ -162,14 +166,15 @@ const markTried = db.prepare('UPDATE shops SET head_checked_at = CURRENT_TIMESTA
 const isHead = (icon) => icon && ['head', 'default-head'].includes(icon.source);
 
 // Checks one current shop with Mojang and brings it up to date: saves the
-// owner's UUID; gives it the owner's head as its icon if it has none, or a
-// new one if its head's skin changed (an uploaded icon is never touched);
+// owner's UUID; gives it the owner's head as its icon if it has none (when
+// `add`, and nobody removed its icon: no_head), or a new one if its head's
+// skin changed (an uploaded icon is never touched);
 // and follows a new Minecraft name (only when found by UUID, so it can't be
 // a different player). Returns what happened: a list of 'added', 'updated',
 // 'renamed', or ['unchanged'] / ['not-found'] / ['skipped'] (a guild's shop,
 // or the shop changed while Mojang was asked).
 // `actor`: the account the change is credited to, or null for the site.
-export async function checkShopHead(shopId, actor) {
+export async function checkShopHead(shopId, actor, { add = true } = {}) {
   const shop = shopById.get(shopId);
   if (!shop || shop.is_guild || shop.guild_name || !shop.owner) return ['skipped'];
   const knownUuid = shop.owner_uuid ?? accountUuid.get(shop.owner)?.uuid ?? null;
@@ -180,7 +185,7 @@ export async function checkShopHead(shopId, actor) {
   }
 
   const icon = currentIcon.get(shop.id);
-  const newFace = !icon || (isHead(icon) && icon.source_ref !== player.skin);
+  const newFace = (!icon && add && !shop.no_head) || (isHead(icon) && icon.source_ref !== player.skin);
   let image = null;
   if (newFace) {
     const png = await get(player.skin);
@@ -220,6 +225,48 @@ export async function checkShopHead(shopId, actor) {
     await removeFiles([`${image.key}.webp`]);
   }
   return outcome ?? ['skipped'];
+}
+
+// --- After a page change is saved (7.35b) ---
+
+const shopOnPlot = db.prepare(`SELECT s.id, s.head_checked_at, s.head_checked_at < datetime('now', '-1 day') AS due
+  FROM shops s WHERE s.plot_id = ? AND s.closed_at IS NULL`);
+const checking = new Set(); // shop ids being checked now, so quick saves don't double up
+
+// Called after any saved change to a plot's page (a Force edit, an approved
+// suggestion, the plot editor). A shop never checked for its owner (a new
+// shop, a new owner) gets its head; otherwise it's refreshed at most once a
+// day (new skin, new name), without adding a head it doesn't have. Runs in
+// the background: the save never waits for Mojang.
+export function headAfterSave(plotId) {
+  if (!headsEnabled) return;
+  const shop = shopOnPlot.get(plotId);
+  if (!shop || checking.has(shop.id)) return;
+  const fresh = !shop.head_checked_at;
+  if (!fresh && !shop.due) return;
+  checking.add(shop.id);
+  checkShopHead(shop.id, null, { add: fresh })
+    .catch((err) => console.error(`Head check after a save failed for shop ${shop.id}: ${err.message}`))
+    .finally(() => checking.delete(shop.id));
+}
+
+// --- The edit form's "use the owner's head" (7.35b) ---
+
+// The owner's head as `account`'s draft icon for `shop`, like an upload
+// (lib/images.js): it reaches the page only through an edit. null if Mojang
+// doesn't know the owner. Throws MojangBusy, or MojangError if it failed.
+export async function headDraft(shop, account) {
+  const player = await findPlayer({ name: shop.owner, uuid: shop.owner_uuid ?? accountUuid.get(shop.owner)?.uuid });
+  if (!player) return null;
+  const png = await get(player.skin);
+  if (!png) throw new MojangError('Skin missing');
+  const webp = await faceFromSkin(png);
+  const key = crypto.randomUUID();
+  await putFile(`${key}.webp`, webp, 'image/webp');
+  return insertHead.run({
+    shop_id: shop.id, url: urlFor(`${key}.webp`), storage_key: key, account_id: account.id,
+    source: player.isDefault ? 'default-head' : 'head', source_ref: player.skin,
+  }).lastInsertRowid;
 }
 
 // --- Checking every player shop (admin Tools, 7.35) ---

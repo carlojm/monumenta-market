@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test';
 import sharp from 'sharp';
 import { startServer } from './helpers/server.js';
 import { ACCOUNTS } from './helpers/fixtures.js';
-import { apiFor, readDb, show, writeDb } from './helpers/api.js';
+import { apiFor, edit, readDb, show, writeDb } from './helpers/api.js';
 
 const STEVE = '/texture/1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b';
 const plain = (uuid) => uuid.replaceAll('-', '');
@@ -188,4 +188,78 @@ test('"too many requests" stops the check', async () => {
   busy = false;
   assert.equal(job.stopped, 'busy');
   assert.equal(job.done, 0);
+});
+
+// --- Step 2: the edit form's head, and checks after saves (7.35b) ---
+
+const waitFor = async (what, ok) => {
+  for (let i = 0; i < 200; i++) {
+    if (ok()) return;
+    await new Promise((resolve) => { setTimeout(resolve, 25); });
+  }
+  throw new Error(`Waited too long for ${what}`);
+};
+const setChecked = (plot, when) => {
+  const db = writeDb(server);
+  db.prepare('UPDATE shops SET head_checked_at = ? WHERE plot_id = ? AND closed_at IS NULL').run(when, plot);
+  db.close();
+};
+
+test('the edit form\'s head: a draft icon, for the people who run the shop', async () => {
+  const P = 'cyan-5';
+  assert.equal((await as('Tester').post(`/api/plots/${P}/head-icon`)).status, 403);
+  assert.equal((await as(null).post(`/api/plots/${P}/head-icon`)).status, 401);
+  const r = await as('ModTester').post(`/api/plots/${P}/head-icon`);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(r.body.status, 'draft');
+  assert.equal(r.body.source, 'default-head');
+  const e = await edit(as, 'ModTester', P, { icon_id: r.body.id });
+  assert.equal(e.status, 201, show(e));
+  assert.equal(iconOf(P).id, r.body.id);
+
+  unknown.add(shopOn('cyan-6').owner.toLowerCase());
+  const db = writeDb(server);
+  db.prepare('UPDATE shops SET owner_uuid = NULL WHERE plot_id = ?').run('cyan-6');
+  db.close();
+  const missing = await as('ModTester').post('/api/plots/cyan-6/head-icon');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.error, `Couldn't find ${shopOn('cyan-6').owner} in Minecraft.`);
+});
+
+test('a new shop gets its owner\'s head once the save goes through', async () => {
+  const plot = query('SELECT id FROM plots WHERE is_guild = 0 AND id NOT IN (SELECT plot_id FROM shops WHERE closed_at IS NULL)').id;
+  const r = await as('ModTester').put(`/api/plots/${plot}/shop`, { owner: 'Fresh_Owner' });
+  assert.equal(r.status, 201, show(r));
+  await waitFor('the head', () => iconOf(plot));
+  assert.equal(iconOf(plot).source, 'default-head');
+  const rev = lastRevision(plot);
+  assert.equal(rev.summary, 'Player head added');
+  assert.equal(rev.author_id, null, 'by the site');
+});
+
+test('a save refreshes a head at most once a day', async () => {
+  const P = 'corridors-3';
+  const uuid = shopOn(P).owner_uuid;
+  players.set(uuid, { name: shopOn(P).owner, skin: 'green' });
+  // Checked by the earlier runs, just now: an edit doesn't check again.
+  assert.equal((await edit(as, 'ModTester', P, { palette: 'one' })).status, 201);
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  assert.equal(iconOf(P).source, 'default-head', 'not checked again yet');
+
+  setChecked(P, '2000-01-01 00:00:00');
+  assert.equal((await edit(as, 'ModTester', P, { palette: 'two' })).status, 201);
+  await waitFor('the new skin', () => iconOf(P).source === 'head');
+  assert.equal(lastRevision(P).summary, 'Player head updated (new skin)');
+});
+
+test('a removed icon stays removed', async () => {
+  const P = 'corridors-3';
+  assert.equal((await edit(as, 'ModTester', P, { icon_id: null })).status, 201);
+  assert.equal(shopOn(P).no_head, 1);
+  setChecked(P, null);
+  assert.equal((await edit(as, 'ModTester', P, { palette: 'three' })).status, 201);
+  await waitFor('the check', () => shopOn(P).head_checked_at);
+  assert.equal(iconOf(P), undefined, 'no head added back');
+  await check();
+  assert.equal(iconOf(P), undefined, 'not by the admin check either');
 });

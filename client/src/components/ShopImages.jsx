@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_UPLOAD_MB, uploadImage } from '../lib/images';
+import { MAX_UPLOAD_MB, headIcon, isHead, uploadImage } from '../lib/images';
 import './ShopImages.css';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
@@ -14,7 +14,9 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // change them. `iconLabel` and `screenshotsLabel`
 // are the form's label rows (with "Edited" and undo); `children` (the banner
 // color) shows while there are no screenshots, as the card then shows it.
-function ShopImages({ plotId, images, icon, staff, onAdd, onRemove, iconLabel, screenshotsLabel, children }) {
+// `headOwner`: the player whose head can be the icon (7.35b), or null (a
+// guild's shop).
+function ShopImages({ plotId, images, icon, staff, headOwner, onAdd, onRemove, iconLabel, screenshotsLabel, children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -40,6 +42,19 @@ function ShopImages({ plotId, images, icon, staff, onAdd, onRemove, iconLabel, s
     if (!added.length) return;
     onAdd(kind, added);
     setStatus(kind === 'icon' ? 'Icon added to your edit.' : `${count(added.length, 'screenshot')} added to your edit.`);
+  };
+
+  const useHead = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      onAdd('icon', [await headIcon(plotId)]);
+      setStatus(`${headOwner}'s head added to your edit.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const remove = (kind, image, label) => {
@@ -68,10 +83,17 @@ function ShopImages({ plotId, images, icon, staff, onAdd, onRemove, iconLabel, s
             {reviewNote}
             <li>PNG, JPEG, WebP or GIF, at least 16 × 16 (an item&apos;s texture works). Other shapes are cut to a square from the middle</li>
           </ul>
-          <label className="shop-images__file">
-            {busy ? 'Uploading…' : icon ? 'Replace icon' : 'Add icon'}
-            <input type="file" accept={ACCEPT} onChange={upload('icon')} disabled={busy} />
-          </label>
+          <div className="shop-images__buttons">
+            <label className="shop-images__file">
+              {busy ? 'Uploading…' : icon ? 'Replace icon' : 'Add icon'}
+              <input type="file" accept={ACCEPT} onChange={upload('icon')} disabled={busy} />
+            </label>
+            {headOwner && !isHead(icon) && (
+              <button type="button" className="shop-images__head" onClick={useHead} disabled={busy}>
+                Use {headOwner}&apos;s head
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
