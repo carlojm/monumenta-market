@@ -42,17 +42,21 @@
   color: var(--text-muted);
 }
 
+.shop-motd__post-one:hover {
+  color: var(--text);
+}
+
 .shop-motd__edit:hover {
   color: var(--text);
   background: var(--code-bg);
 }
 
-/* "Post a MOTD": a text button, like a link in the row. */
+/* "Post a MOTD": a quiet text button, underlined so it still reads as one. */
 .shop-motd__post-one {
   padding: 0;
   border: none;
   background: none;
-  color: var(--link);
+  color: var(--text-muted);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;

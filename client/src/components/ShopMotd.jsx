@@ -4,7 +4,7 @@ import { managesImages } from '../lib/images';
 import { maintainersOf } from '../lib/shopFields';
 import './ShopMotd.css';
 
-export const MOTD_MAX = 60; // as the server (lib/motd.js); counted like the browser does
+export const MOTD_MAX = 40; // as the server (lib/motd.js); counted like the browser does
 
 // "6 days", "5 hours", "1 minute"
 function span(ms) {
@@ -108,7 +108,7 @@ function ShopMotd({ plotId, shop, account, onChanged }) {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
             <p id="shop-motd-help" className="shop-motd__help">
               Owners/Maintainers can post a Message of the Day. This will expire after 7 days. Don&apos;t say anything
-              crass, this is only for promoting your shop. {MOTD_MAX - text.length} characters remaining
+              crass! This is only for promoting your shop. {MOTD_MAX - text.length} characters remaining
             </p>
             {shop.motd && (
               <p className="shop-motd__line">

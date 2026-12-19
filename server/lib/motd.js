@@ -3,7 +3,7 @@
 // A shop's MOTD (7.31): the rules shared by its routes (routes/motd.js) and
 // the plot list.
 
-export const MOTD_MAX = 60; // characters (as the browser counts them: an emoji is usually 2)
+export const MOTD_MAX = 40; // characters (as the browser counts them: an emoji is usually 2)
 export const MOTD_DAYS = 7;
 export const MOTD_PER_DAY = 5; // posts per shop
 

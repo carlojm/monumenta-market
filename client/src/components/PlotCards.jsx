@@ -42,6 +42,9 @@ function boxTags(shop, found) {
 // either is on.
 // memo: while searching, a card whose props didn't change isn't redrawn.
 // "1h", "2d": timeAgo without "ago", after the MOTD's closing quote.
+// MOTDs longer than this (of 40) get the smaller size.
+const MOTD_SMALL_AFTER = 24;
+
 const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
 
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
@@ -63,11 +66,22 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
           )}
           <div className="plot-card__names">
             {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
-            <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
-              {title}
-              {shop && starred && <span className="visually-hidden">, starred</span>}
-            </button>
-            {owner && <p className="plot-card__owner">{owner}</p>}
+            <p className="plot-card__title">
+              <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
+                {title}
+                {shop && starred && <span className="visually-hidden">, starred</span>}
+              </button>
+              {owner && <span className="plot-card__owner">{owner}</span>}
+            </p>
+            {/* The MOTD (7.31) while it shows, under the name: in quotes (the
+                owner's voice), then how long ago. No label: the page has one. A
+                longer one is a step smaller, so more of them fit on one line. */}
+            {shop?.motd && (
+              <p className={`plot-card__motd${shop.motd.length > MOTD_SMALL_AFTER ? ' plot-card__motd--long' : ''}`}>
+                <q>{shop.motd}</q>
+                {shop.motd_at && <span className="plot-card__age">{shortAgo(shop.motd_at)}</span>}
+              </p>
+            )}
           </div>
           {shop && (report || shop.last_edit_at) && (
             <div className="plot-card__status">
@@ -78,15 +92,6 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
             </div>
           )}
         </div>
-        {/* The MOTD (7.31) while it shows: the shop's sign, along the bottom
-            edge, as a quote in the owner's voice, then how long ago. No
-            label: the page has one. */}
-        {shop?.motd && (
-          <p className="plot-card__motd">
-            <q>{shop.motd}</q>
-            {shop.motd_at && <span className="plot-card__age"> {shortAgo(shop.motd_at)}</span>}
-          </p>
-        )}
       </div>
       {hasMatch && (
         <div className="plot-card__match">

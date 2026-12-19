@@ -16,7 +16,7 @@ async function open(browser, name) {
   return { page, dialog, motd: dialog.locator('.shop-motd') };
 }
 
-const HELP = "Owners/Maintainers can post a Message of the Day. This will expire after 7 days. Don't say anything crass, this is only for promoting your shop.";
+const HELP = "Owners/Maintainers can post a Message of the Day. This will expire after 7 days. Don't say anything crass! This is only for promoting your shop.";
 
 test('the owner posts a MOTD from the row; it shows on the page and the card', async ({ browser }) => {
   const { page, dialog, motd } = await open(browser, 'ShopOwner');
@@ -24,8 +24,8 @@ test('the owner posts a MOTD from the row; it shows on the page and the card', a
   const field = dialog.getByRole('textbox', { name: 'MOTD' });
   await expect(field).toBeFocused();
   await field.fill('~*~ Holiday Sale! ~*~');
-  await expect(motd.locator('.shop-motd__help')).toHaveText(`${HELP} 39 characters remaining`);
-  await expect(field).toHaveAttribute('maxlength', '60');
+  await expect(motd.locator('.shop-motd__help')).toHaveText(`${HELP} 19 characters remaining`);
+  await expect(field).toHaveAttribute('maxlength', '40');
   await field.press('Enter');
   await expect(motd.locator('.shop-motd__text')).toHaveText('~*~ Holiday Sale! ~*~');
   await expect(field, 'posting closes the editor').toHaveCount(0);

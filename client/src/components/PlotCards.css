@@ -42,7 +42,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--sheet-bg);
-  overflow: hidden; /* the MOTD's band follows the rounded corners */
 }
 
 .plot-card__row {
@@ -52,23 +51,35 @@
   padding: 0.75rem;
 }
 
-/* The MOTD: the shop's sign along the bottom edge, a darker band under a
-   hairline, centered, in quotes and italics (the owner's voice, not the
-   site's), then its age. */
-.plot-card__motd {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-  text-align: center;
+/* The name, then (for a named shop) its owner beside it, small and muted. */
+.plot-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+}
+
+/* The MOTD, under the name: in quotes and italics (the owner's voice, not
+   the site's), then its age, a small gap after the closing quote. */
+.plot-card__names .plot-card__motd {
+  margin-block-start: 0.125rem;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
-  text-wrap: balance; /* two lines of about equal length, not one long and one word */
+}
+
+/* A long one: a step smaller before it wraps (no smaller: it's still text
+   people read). */
+.plot-card__names .plot-card__motd--long {
+  font-size: 0.8125rem;
 }
 
 .plot-card__motd q {
   font-style: italic;
   quotes: '\201C' '\201D';
+}
+
+.plot-card__motd .plot-card__age {
+  margin-inline-start: 0.5rem;
 }
 
 .plot-card:hover .plot-card__body {
@@ -145,6 +156,7 @@
 }
 
 .plot-card__owner {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

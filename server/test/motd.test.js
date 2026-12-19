@@ -22,9 +22,9 @@ test('only the shop\'s people and moderators post', async () => {
   assert.equal((await post(null, 'hi')).status, 401);
   assert.equal((await post('Tester', 'hi')).status, 403);
   assert.equal((await post('ShopOwner', '')).status, 400);
-  const long = await post('ShopOwner', 'x'.repeat(61));
+  const long = await post('ShopOwner', 'x'.repeat(41));
   assert.equal(long.status, 400);
-  assert.equal(long.body.error, 'MOTDs can be at most 60 characters.');
+  assert.equal(long.body.error, 'MOTDs can be at most 40 characters.');
 });
 
 test('a post shows on the card and the page, counts as Active, and is in History and the Mod log', async () => {
