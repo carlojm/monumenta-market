@@ -221,12 +221,26 @@ function accountUndo(entry, data, viewer) {
   return null;
 }
 
+// A moderator's MOTD removal (7.31): Undo puts the same text back, while
+// the shop has no MOTD of its own since.
+const currentShopOn = db.prepare('SELECT * FROM shops WHERE plot_id = ? AND closed_at IS NULL');
+function motdUndo(entry, data) {
+  const plot = entry.target?.replace(/^plot:/, '');
+  const shop = plot && currentShopOn.get(plot);
+  if (!shop || shop.id !== data?.shop_id) return null;
+  if (shop.motd === data.text && shop.motd_posted_at === data.posted_at) return { done: 'Put back since' };
+  if (shop.motd) return null;
+  return { ready: { label: 'Undo', method: 'POST', url: `/api/plots/${plot}/motd/restore`, body: { revision_id: entry.revision_id },
+    question: 'Put this MOTD back?' } };
+}
+
 function undoFor(entry, data, viewer) {
   let undo = null;
   if (REVERTIBLE.includes(entry.action) && entry.revision_id) undo = pageUndo(entry);
   else if (entry.action === 'revision.reject' && entry.revision_id) undo = reopenUndo(entry);
   else if (entry.action.startsWith('tag.') && entry.action !== 'tag.suggest') undo = tagUndo(entry, data);
   else if (entry.action.startsWith('account.')) undo = accountUndo(entry, data, viewer);
+  else if (entry.action === 'shop.motd_remove' && entry.revision_id) undo = motdUndo(entry, data);
   else if (entry.action === 'comment.delete_own') undo = { problem: "Deleted by its author, so it's gone." };
   return undo ? { undo } : {};
 }

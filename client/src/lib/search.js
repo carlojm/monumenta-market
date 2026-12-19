@@ -8,6 +8,7 @@ const FUSE_OPTIONS = {
     { name: 'tag_terms', weight: 3 },
     { name: 'stock', weight: 3 },
     { name: 'description', weight: 3 },
+    { name: 'motd', weight: 2 },
     { name: 'comment_text', weight: 2 },
     { name: 'shop_name', weight: 1.5 },
     { name: 'guild_name', weight: 1.5 },
@@ -34,13 +35,14 @@ const FIELD_LABELS = {
   stock: 'Keywords',
   palette: 'Appearance',
   comment_text: 'Comments',
+  motd: 'MOTD',
 };
 
 // Which field the match box shows when several matched: the About text
 // first, since a sentence says the most about why a shop matched; then
 // Keywords. Tags come third for ranking; for the box, a matched tag is a
 // chip instead (PlotCards.jsx), so its text snippet skips tags.
-const FIELD_PRIORITY = ['description', 'stock', 'tag_terms', 'comment_text', 'palette', 'shop_name', 'guild_name', 'owner', 'id', 'zone'];
+const FIELD_PRIORITY = ['description', 'stock', 'motd', 'tag_terms', 'comment_text', 'palette', 'shop_name', 'guild_name', 'owner', 'id', 'zone'];
 const TEXT_FIELDS = FIELD_PRIORITY.filter((key) => key !== 'tag_terms');
 
 // Fuse's loose match, in the best text field.

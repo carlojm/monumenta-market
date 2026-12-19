@@ -73,6 +73,8 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
             {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
           </div>
         )}
+        {/* The MOTD (7.31), along the bottom, while it shows. No label: the page has one. */}
+        {shop?.motd && <p className="plot-card__motd">{shop.motd}</p>}
       </div>
       {hasMatch && (
         <div className="plot-card__match">

@@ -254,6 +254,13 @@ export function createSchema() {
   // check with Mojang (at most one a day per shop).
   addColumnIfMissing('shops', 'owner_uuid', 'TEXT');
   addColumnIfMissing('shops', 'head_checked_at', 'TEXT');
+  // Dec 2026 (7.31): the shop's MOTD, a line its owner or maintainers post
+  // without review. Only the latest is kept (each post is also a 'motd'
+  // revision, for History and the Mod log). It shows for 7 days from
+  // motd_posted_at; taking it down clears the time but keeps the text, for
+  // "Post again".
+  addColumnIfMissing('shops', 'motd', 'TEXT');
+  addColumnIfMissing('shops', 'motd_posted_at', 'TEXT');
   // Set when someone removes the shop's icon: no head is added back on its own.
   addColumnIfMissing('shops', 'no_head', 'INTEGER NOT NULL DEFAULT 0');
   // An icon's source: 'upload', 'head' (the owner's skin) or 'default-head'

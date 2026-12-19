@@ -502,7 +502,8 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
 // revisions row: the undo is saved as the change it makes.
 // --- Undoing an applied revision (an owner's Undo, a moderator's Revert) ---
 
-const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' ORDER BY id DESC");
+// (A MOTD isn't a change to the page: it never stands in the way of an undo.)
+const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' AND action != 'motd' ORDER BY id DESC");
 const revisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
 const moveOf = db.prepare("SELECT * FROM revisions WHERE part_of = ? AND action = 'vacate'");
 

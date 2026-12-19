@@ -40,12 +40,21 @@
 
 .plot-card__body {
   display: flex;
+  flex-wrap: wrap; /* the MOTD takes a row of its own */
   align-items: center;
   gap: 0.75rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--sheet-bg);
+}
+
+/* The MOTD: its own row along the bottom of the card. */
+.plot-card__motd {
+  flex-basis: 100%;
+  margin: -0.25rem 0 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .plot-card:hover .plot-card__body {

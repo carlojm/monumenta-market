@@ -30,3 +30,4 @@ dist-ssr
 market.db
 market.db-shm
 market.db-wal
+market.db.bak*

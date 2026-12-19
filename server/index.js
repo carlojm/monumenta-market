@@ -28,6 +28,8 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import adminTagRoutes from './routes/adminTags.js';
 import revisionRoutes from './routes/revisions.js';
+import motdRoutes from './routes/motd.js';
+import { liveMotd, motdForOwners } from './lib/motd.js';
 import imageRoutes from './routes/images.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +79,7 @@ app.use('/api/admin', adminRoutes); // admin-only account management
 app.use('/api/admin', adminTagRoutes); // tag management (moderators and admins)
 app.use('/api', revisionRoutes); // page revisions: suggest, review, publish
 app.use('/api', imageRoutes); // shop images: upload and review
+app.use('/api', motdRoutes); // a shop's MOTD (7.31)
 // The tests' stand-in for the image host (lib/imageStore.js).
 if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 
@@ -131,7 +134,7 @@ function latestStatus(plotId) {
 // imported shops is when they were imported.
 const lastEditOf = db.prepare(`
   SELECT max(at) FROM (
-    SELECT COALESCE(reviewed_at, created_at) AS at FROM revisions WHERE shop_id = @id AND status = 'approved'
+    SELECT COALESCE(reviewed_at, created_at) AS at FROM revisions WHERE shop_id = @id AND status = 'approved' AND action != 'motd'
     UNION ALL SELECT created_at FROM comments WHERE shop_id = @id AND is_system = 1 AND deleted_at IS NULL)
 `).pluck();
 
@@ -144,6 +147,11 @@ function shopWithDetails(shop, account) {
     comments: getApprovedComments.all(shop.id).map((c) => forViewer(c, account)),
     ...imagesForShop(shop),
     last_edit_at: lastEditOf.get({ id: shop.id }) ?? null,
+    // The MOTD while it shows (7.31), and for the shop's own people the
+    // latest one either way ("Expired 2 days ago", "Post again").
+    motd: liveMotd(shop)?.text ?? null,
+    motd_info: motdForOwners(shop),
+    motd_posted_at: undefined,
   };
 }
 
@@ -153,7 +161,7 @@ app.get('/api/plots', (req, res) => {
   const rows = db.prepare(`
     SELECT p.*,
       s.id AS shop_id, s.owner, s.maintainers, s.shop_name, s.guild_name, s.description, s.stock, s.palette,
-      s.guild_color, s.primary_color, s.secondary_color, s.updated_at,
+      s.guild_color, s.primary_color, s.secondary_color, s.updated_at, s.motd, s.motd_posted_at,
       (SELECT url FROM images i WHERE i.shop_id = s.id AND i.kind = 'icon' AND i.status = 'approved'
        ORDER BY i.id DESC LIMIT 1) AS icon,
       (SELECT COUNT(*) FROM images i WHERE i.shop_id = s.id AND i.kind = 'gallery' AND i.status = 'approved') AS image_count,
@@ -177,6 +185,7 @@ app.get('/api/plots', (req, res) => {
       ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, r[f]])),
       updated_at: r.updated_at,
       last_edit_at: lastEditOf.get({ id: r.shop_id }) ?? null, // for the Last update and Last page edit sorts
+      motd: liveMotd(r)?.text ?? null, // while it shows (7.31)
       icon: r.icon,
       image_count: r.image_count, // so the card keeps the screenshots' space while they load
       comment_text: r.comment_text,

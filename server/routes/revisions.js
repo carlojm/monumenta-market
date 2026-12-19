@@ -219,7 +219,7 @@ router.get('/revisions/pending', (req, res) => {
 const MINE_PAGE = 20;
 const myRevisions = db.prepare(`
   SELECT r.*, rv.name AS reviewer_name FROM revisions r LEFT JOIN accounts rv ON rv.id = r.reviewer_id
-  WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL
+  WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL AND r.action != 'motd'
   ORDER BY r.created_at DESC, r.id DESC LIMIT @limit OFFSET @offset
 `);
 const countWithdrawn = db.prepare("SELECT count(*) FROM revisions WHERE author_id = ? AND status = 'withdrawn'").pluck();

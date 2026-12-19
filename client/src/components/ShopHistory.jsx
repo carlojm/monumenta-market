@@ -91,6 +91,18 @@ function what(c) {
 }
 
 function Change({ change: c, restore }) {
+  // A MOTD (7.31): its line says what happened, then who.
+  if (c.action === 'motd') {
+    return (
+      <li className="shop-history__item">
+        <div className="shop-history__head">
+          <span>{c.summary}</span>
+          <When at={c.saved_at} />
+        </div>
+        <p className="plot-detail__muted">by {c.author ?? 'A deleted account'}</p>
+      </li>
+    );
+  }
   const summary = c.summary && !UNDO.test(c.summary) ? c.summary : null;
   const current = restore && snapshotOf(restore.shop);
   return (
