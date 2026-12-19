@@ -34,6 +34,7 @@ test('a post shows on the card and the page, counts as Active, and is in History
   const clean = text.trim();
   assert.equal(r.body.motd.text, clean, 'one line, ends trimmed, inner spaces kept');
   assert.equal((await listed()).shop.motd, clean);
+  assert.ok((await listed()).shop.motd_at, 'with its time, for the card');
   const shop = (await page()).shop;
   assert.equal(shop.motd, clean);
   assert.equal(shop.motd_info.live, true);
@@ -87,6 +88,7 @@ test('the owner takes it down (the text stays); a moderator removes one, and Und
   r = await as('ModTester').post(entry.undo.ready.url, entry.undo.ready.body);
   assert.equal(r.status, 200, show(r));
   assert.equal((await listed()).shop.motd, 'Rude words');
+  assert.equal((await history())[0].summary, 'MOTD put back by a moderator');
   const again = (await as('ModTester').get('/api/admin/modlog?kind=edits')).body.entries.find((e) => e.id === entry.id);
   assert.deepEqual(again.undo, { done: 'Put back since' });
 });

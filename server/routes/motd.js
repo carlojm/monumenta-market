@@ -89,7 +89,8 @@ router.delete('/plots/:id/motd', (req, res) => {
 });
 
 // The Mod log's Undo for a removal: the same text, with its original time
-// (so it still expires when it would have). Only while the shop has no MOTD.
+// (so it still expires when it would have), and a line in History. Only
+// while the shop has no MOTD.
 router.post('/plots/:id/motd/restore', requireModerator, (req, res) => {
   const shop = getCurrentShop.get(req.params.id);
   const removal = getRevision.get(Number(req.body?.revision_id));
@@ -98,7 +99,10 @@ router.post('/plots/:id/motd/restore', requireModerator, (req, res) => {
   if (shop.motd) return res.status(409).json({ error: 'Something went wrong. Please try again.' });
   const entry = db.prepare("SELECT data FROM mod_log WHERE revision_id = ? AND action = 'shop.motd_remove'").get(removal.id);
   const postedAt = entry ? JSON.parse(entry.data).posted_at : null;
-  setMotd.run(before, postedAt, shop.id);
+  db.transaction(() => {
+    setMotd.run(before, postedAt, shop.id);
+    record(req, shop, null, before, 'MOTD put back by a moderator');
+  })();
   res.json({ motd: liveMotd(getCurrentShop.get(shop.plot_id)) });
 });
 

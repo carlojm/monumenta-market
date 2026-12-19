@@ -41,6 +41,9 @@ function boxTags(shop, found) {
 // found (Sets), or null when there's no search / filter. The box shows when
 // either is on.
 // memo: while searching, a card whose props didn't change isn't redrawn.
+// "1h", "2d": timeAgo without "ago", after the MOTD's closing quote.
+const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
+
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
 const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, onSelectPlot }) {
@@ -53,28 +56,37 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
     <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}`}>
       {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
       <div className="plot-card__body">
-        {shop?.icon && (
-          // Beside the name, so screen readers skip it (alt="").
-          <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
-        )}
-        <div className="plot-card__names">
-          {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
-          <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
-            {title}
-            {shop && starred && <span className="visually-hidden">, starred</span>}
-          </button>
-          {owner && <p className="plot-card__owner">{owner}</p>}
-        </div>
-        {shop && (report || shop.last_edit_at) && (
-          <div className="plot-card__status">
-            {report && (
-              <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
-            )}
-            {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+        <div className="plot-card__row">
+          {shop?.icon && (
+            // Beside the name, so screen readers skip it (alt="").
+            <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
+          )}
+          <div className="plot-card__names">
+            {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
+            <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
+              {title}
+              {shop && starred && <span className="visually-hidden">, starred</span>}
+            </button>
+            {owner && <p className="plot-card__owner">{owner}</p>}
           </div>
+          {shop && (report || shop.last_edit_at) && (
+            <div className="plot-card__status">
+              {report && (
+                <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
+              )}
+              {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+            </div>
+          )}
+        </div>
+        {/* The MOTD (7.31) while it shows: the shop's sign, along the bottom
+            edge, as a quote in the owner's voice, then how long ago. No
+            label: the page has one. */}
+        {shop?.motd && (
+          <p className="plot-card__motd">
+            <q>{shop.motd}</q>
+            {shop.motd_at && <span className="plot-card__age"> {shortAgo(shop.motd_at)}</span>}
+          </p>
         )}
-        {/* The MOTD (7.31), along the bottom, while it shows. No label: the page has one. */}
-        {shop?.motd && <p className="plot-card__motd">{shop.motd}</p>}
       </div>
       {hasMatch && (
         <div className="plot-card__match">
