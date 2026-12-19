@@ -8,6 +8,8 @@
 //   GET /modlog?kind=&q=&offset= staff actions, comments and page revisions, newest first (moderators too)
 //                                kind: all | edits | comments | staff; q matches a plot, a name or any text
 //                                a comment.delete entry whose comment is still hidden has `restorable`
+//   GET /heads                   the player-head check's progress: {job} (null if none ran since the server started)
+//   POST /heads/check            check every player shop's head with Mojang, in the background (7.35); 409 if running
 
 import express from 'express';
 import db from '../db/init.js';
@@ -15,6 +17,7 @@ import { endAllSessions, roleOf } from '../lib/auth.js';
 import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
 import { undoCheck } from '../lib/revisions.js';
+import { headJob, startHeadJob } from '../lib/heads.js';
 
 // requireAdmin goes on each route, not router.use(): this router is mounted at
 // /api/admin, which also has moderator routes (comments, images) in index.js.
@@ -105,7 +108,7 @@ router.delete('/accounts/:id/ban', requireAdmin, (req, res) => {
 const LOG_KINDS = {
   edits: ['revision.%', 'shop.%', 'image.%'],
   comments: ['comment.%'],
-  staff: ['account.%', 'tag.%'],
+  staff: ['account.%', 'tag.%', 'heads.%'],
 };
 const modLogPage = db.prepare(`
   SELECT m.id, m.action, m.target, m.details, m.revision_id, m.data, m.created_at,
@@ -172,6 +175,7 @@ function tagUndo(entry, data) {
       question: `Set the color back to ${data.from ?? 'none'}?` } };
   }
   if (entry.action === 'tag.reject') return { problem: "A rejected tag suggestion is deleted, so it can't be brought back. Add the tag instead." };
+  if (entry.action === 'heads.check') return { problem: "Head checks can't be undone in one step. Each shop's History shows what changed." };
   if (entry.action === 'tag.auto') return { problem: "Auto-tagging can't be undone in one step. Each shop's History shows the tags it added." };
   const tag = getTagRow.get(id);
   if (!tag) return null;
@@ -240,6 +244,16 @@ router.get('/modlog', requireModerator, (req, res) => {
     return { ...e, data, ...(restorable && { restorable }), ...undoFor(e, data, req.account) };
   });
   res.json({ entries, hasMore: rows.length > PAGE });
+});
+
+// --- Player heads (7.35, admin Tools) ---
+
+router.get('/heads', requireAdmin, (req, res) => res.json({ job: headJob() }));
+
+router.post('/heads/check', requireAdmin, (req, res) => {
+  const job = startHeadJob(req.account);
+  if (!job) return res.status(409).json({ error: 'A head check is already running.' });
+  res.status(202).json({ job });
 });
 
 export default router;

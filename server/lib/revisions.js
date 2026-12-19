@@ -436,6 +436,7 @@ function applyImages(shopId, old, values, author, credit) {
   return changed;
 }
 
+const clearOwnerUuid = db.prepare('UPDATE shops SET owner_uuid = NULL WHERE id = ?');
 const updateShop = (shopId, values, fields) => db.prepare(
   `UPDATE shops SET ${[...fields.map((f) => `${f} = @${f}`), 'updated_at = CURRENT_TIMESTAMP'].join(', ')} WHERE id = @id`,
 ).run({ ...Object.fromEntries(fields.map((f) => [f, values[f]])), id: shopId });
@@ -485,6 +486,8 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
   const imagesChanged = 'image_ids' in values ? applyImages(shop.id, old, values, author, credit) : [];
   // Tag- and image-only edits still count as an update to the page.
   if (fields.length || added.length || removed.length || imagesChanged.length) updateShop(shop.id, values, fields);
+  // A different owner: the UUID found for the old one no longer applies (7.35).
+  if (fields.includes('owner')) clearOwnerUuid.run(shop.id);
   const changed = [...fields, ...(added.length || removed.length ? ['tags'] : []), ...imagesChanged];
   return { old_values: old, new_values: snapshotOf({ ...values, id: shop.id }), changed };
 }
