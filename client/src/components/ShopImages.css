@@ -89,7 +89,7 @@
 @media (pointer: coarse) {
   .shop-images__actions button,
   .shop-images__file {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }
 

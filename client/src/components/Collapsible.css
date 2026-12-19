@@ -9,7 +9,7 @@
   align-items: center;
   gap: 0.5rem;
   inline-size: 100%;
-  min-block-size: 2.25rem;
+  min-block-size: var(--tap-target);
   padding: 0.25rem 0;
   border: none;
   background: none;

@@ -52,11 +52,17 @@
   background: var(--code-bg);
 }
 
-/* The star sits above the name's ::after, so it gets its own clicks. */
-.plot-card .star-button {
-  position: relative;
+/* A starred shop: a star over the card's top-left corner, in the star
+   button's amber. Only a sign: clicks go through to the card. */
+.plot-card__star {
+  position: absolute;
+  top: -0.45rem;
+  left: -0.45rem;
   z-index: 1;
-  margin-inline: -0.375rem -0.5rem;
+  color: #e0b87a;
+  /* A ring in the page's color cuts it out of the card's border. */
+  filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg));
+  pointer-events: none;
 }
 
 .plot-card__icon {
@@ -149,16 +155,14 @@
 .plot-card__line {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.plot-card__about {
-  /* At most 3 lines, then "…"; the full text is on the page. */
+  /* At most 4 lines, then "…" (the match is near the start, lib/search.js). */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
   overflow: hidden;
 }
+
 
 .plot-card__field {
   font-weight: 600;
@@ -166,12 +170,14 @@
 }
 
 .plot-card__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  margin-block-start: 0.125rem;
+}
+
+/* A tag the search or filter found: bolder, with a stronger tint. */
+.plot-card__tag--found {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tag-color, var(--accent)) 38%, transparent);
+  color: var(--text);
 }
 
 /* A tint of the accent, with the card's own text color: marks the words
@@ -181,12 +187,6 @@
   color: var(--text);
   padding: 0 1px;
   border-radius: 2px;
-}
-
-.plot-card__tags mark {
-  display: inline-block;
-  padding: 0 0.375rem;
-  border-radius: var(--radius-chip);
 }
 
 /* Narrow phones: the edit time is the first thing to go. */

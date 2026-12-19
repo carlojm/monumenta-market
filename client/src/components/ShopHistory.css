@@ -65,6 +65,6 @@
 
 @media (pointer: coarse) {
   .shop-history__actions button {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }

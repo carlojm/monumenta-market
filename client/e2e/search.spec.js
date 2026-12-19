@@ -53,11 +53,11 @@ test('the match box under a card: none, the About with only a tag filter, where 
   await page.locator('.filters__popup .tag-picker__option').first().click();
   await page.mouse.click(5, 5);
   await expect(card.locator('.plot-card__about')).toHaveText('Slime shop for slimey needs.');
-  await expect(card.getByRole('list', { name: 'Matching tags' })).toHaveText('Rental');
+  await expect(card.getByRole('list', { name: 'Tags' }).locator('.plot-card__tag--found')).toHaveText('Rental (matches)');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('slime');
   await expect(card.locator('.plot-card__about'), 'searching wins').toHaveCount(0);
   await expect(card.locator('.plot-card__match mark').first()).toHaveText(/^slime$/i);
-  await expect(card.getByRole('list', { name: 'Matching tags' }), 'the filter\'s tags stay').toHaveText('Rental');
+  await expect(card.getByRole('list', { name: 'Tags' }).locator('.plot-card__tag--found'), 'the filter\'s tags stay').toHaveText('Rental (matches)');
   await page.getByPlaceholder('Search shops, owners, comments...').fill('');
 
   // "Has none of" counts as a tag filter too.
@@ -152,4 +152,24 @@ test('iPhones get maximum-scale=1, so tapping a field doesn\'t zoom; other phone
   expect(await viewport(android)).not.toContain('maximum-scale');
   await expectNoProblems(iphone);
   await expectNoProblems(android);
+});
+
+test('a search that finds a tag marks it among the shop\'s categories, not as a snippet', async ({ browser }) => {
+  const { tags } = (await server.as(null).get('/api/tags')).body;
+  const id = (name) => tags.find((t) => t.name === name).id;
+  await edit(server.as, 'ModTester', 'corridors-1', { tag_ids: [id('Rental'), id('Potions')] });
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  const box = page.getByPlaceholder('Search shops, owners, comments...');
+  const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
+  const chips = card.getByRole('list', { name: 'Tags' }).getByRole('listitem');
+
+  await box.fill('potion'); // only its Potions tag says it ("Potion" is its alias)
+  await expect(chips).toHaveText(['Rental', 'Potions (matches)']);
+  await expect(card.locator('.plot-card__field'), 'no "Tag:" line').toHaveCount(0);
+
+  await box.fill('slimey'); // in its About: the categories still show
+  await expect(card.locator('.plot-card__field')).toHaveText('About:');
+  await expect(chips).toHaveText(['Rental']);
+  await expectNoProblems(page);
 });

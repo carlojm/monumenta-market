@@ -367,11 +367,12 @@
 
 @media (pointer: coarse) {
   .account-edits__withdrawn summary {
-    padding-block: 0.5rem; /* 36px tall */
+    padding-block: calc((var(--tap-target) - 1lh) / 2); /* 36px tall */
+    min-block-size: var(--tap-target); /* (the padding alone can round to 35.98) */
   }
 
   .account-edit__actions button {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }
 

@@ -34,44 +34,30 @@ const FIELD_LABELS = {
   stock: 'Keywords',
   palette: 'Appearance',
   comment_text: 'Comments',
-  tag_terms: 'Tag',
 };
 
-// Which field the Match column shows when several matched: the About text
+// Which field the match box shows when several matched: the About text
 // first, since a sentence says the most about why a shop matched; then
-// Keywords, then tags. A tag alone ("Ephemeral") can't tell "sells
-// Ephemeral Enhancements" apart from "is in the Ephemeral zone".
+// Keywords. Tags come third for ranking; for the box, a matched tag is a
+// chip instead (PlotCards.jsx), so its text snippet skips tags.
 const FIELD_PRIORITY = ['description', 'stock', 'tag_terms', 'comment_text', 'palette', 'shop_name', 'guild_name', 'owner', 'id', 'zone'];
+const TEXT_FIELDS = FIELD_PRIORITY.filter((key) => key !== 'tag_terms');
 
-function buildSnippet(matches, record) {
-  if (!matches || matches.length === 0) return null;
-
-  const sorted = [...matches].sort(
-    (a, b) => FIELD_PRIORITY.indexOf(a.key) - FIELD_PRIORITY.indexOf(b.key)
-  );
-  const match = sorted[0];
-  if (!match.indices || match.indices.length === 0) return null;
-
-  // A tag matched: show the tag's name, plus the alias if that's what matched.
-  if (match.key === 'tag_terms') {
-    const tagName = record.tag_term_names[match.refIndex];
-    return {
-      field: FIELD_LABELS.tag_terms,
-      before: '',
-      highlight: tagName,
-      after: match.value === tagName ? '' : ` (${match.value})`,
-    };
-  }
-
+// Fuse's loose match, in the best text field.
+function looseSnippet(matches) {
+  const match = (matches ?? []).filter((m) => m.key !== 'tag_terms' && m.indices?.length)
+    .sort((a, b) => FIELD_PRIORITY.indexOf(a.key) - FIELD_PRIORITY.indexOf(b.key))[0];
+  if (!match) return null;
   const [start, end] = match.indices[0];
   return textSnippet(match.key, match.value, start, end + 1);
 }
 
-// A few words either side of value[start, end), for the table's Match column.
+// The text around value[start, end), for the match box under a card (7.32):
+// more after the match than before, so the match stays in the box's first
+// lines (it shows 4).
 export function textSnippet(key, value, start, end) {
-  const CONTEXT = 40;
-  const snippetStart = Math.max(0, start - CONTEXT);
-  const snippetEnd = Math.min(value.length, end + CONTEXT);
+  const snippetStart = Math.max(0, start - 80);
+  const snippetEnd = Math.min(value.length, end + 240);
   return {
     field: FIELD_LABELS[key] || key,
     before: (snippetStart > 0 ? '…' : '') + value.slice(snippetStart, start),
@@ -81,22 +67,21 @@ export function textSnippet(key, value, start, end) {
 }
 
 // Flattens a plot and its current shop into one searchable record. Tag names
-// and aliases are one list (tag_terms); tag_term_names says which tag each
-// entry belongs to, so an alias match ("white") can show its tag's name.
+// and aliases are one list (tag_terms); tag_term_ids says which tag each
+// entry belongs to, so an alias match ("white") marks its tag.
 function toSearchRecord(plot) {
   const tags = plot.shop?.tags ?? [];
-  const terms = tags.flatMap((t) => [t.name, ...t.aliases].map((term) => [term, t.name]));
+  const terms = tags.flatMap((t) => [t.name, ...t.aliases].map((term) => [term, t.id]));
   // Plot id last: the shop has its own numeric id that must not win.
   return {
     ...(plot.shop || {}),
     tag_terms: terms.map(([term]) => term),
-    tag_term_names: terms.map(([, name]) => name),
+    tag_term_ids: terms.map(([, id]) => id),
     id: plot.id,
     zone: plot.zone,
   };
 }
 
-// Returns { matchedIds: Set, orderedIds: string[], snippets: Record<plotId, snippet> } | null
 // The search index for a list of plots. Building it is the slow part, so
 // it's made once per list (App keeps it in a useMemo), not per keystroke.
 export const createSearchIndex = (plots) => new Fuse(plots.map(toSearchRecord), FUSE_OPTIONS);
@@ -111,12 +96,12 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const NOT_WORD = '[^\\p{L}\\p{N}]';
 
 // Where `word` is in the record, best tier first, fields in FIELD_PRIORITY
-// order: { tier, key, value, start, end, refIndex } or null.
-function findWord(record, word) {
+// order (or only `keys`): { tier, key, value, start, end, refIndex } or null.
+function findWord(record, word, keys = FIELD_PRIORITY) {
   const whole = new RegExp(`(^|${NOT_WORD})(${escape(word)})(?=$|${NOT_WORD})`, 'iu');
   const start = new RegExp(`(^|${NOT_WORD})(${escape(word)})`, 'iu');
   for (const [tier, pattern] of [[0, whole], [1, start]]) {
-    for (const key of FIELD_PRIORITY) {
+    for (const key of keys) {
       const values = key === 'tag_terms' ? record.tag_terms : [record[key]];
       for (const [refIndex, value] of values.entries()) {
         if (typeof value !== 'string') continue;
@@ -149,14 +134,30 @@ function exactness(record, words) {
   return { tier, first };
 }
 
-function exactSnippet(found, record) {
-  if (found.key === 'tag_terms') {
-    const tagName = record.tag_term_names[found.refIndex];
-    return { field: FIELD_LABELS.tag_terms, before: '', highlight: tagName, after: found.value === tagName ? '' : ` (${found.value})` };
+// The shop's tags the search found: the words as typed together, or any one
+// word, at the start of a word in a tag's name or alias ("pot" finds
+// Potions). If none, Fuse's looser tag matches (a typo).
+function tagHits(record, words, matches) {
+  const patterns = [...new Set([words.join(' '), ...words])].map((w) => new RegExp(`(^|${NOT_WORD})${escape(w)}`, 'iu'));
+  const ids = new Set(record.tag_term_ids.filter((id, i) => patterns.some((p) => p.test(record.tag_terms[i]))));
+  if (ids.size === 0) {
+    for (const m of matches ?? []) if (m.key === 'tag_terms') ids.add(record.tag_term_ids[m.refIndex]);
   }
-  return textSnippet(found.key, found.value, found.start, found.end);
+  return ids;
 }
 
+// Where the search is in the shop's text: the words together, else the
+// first word found. If only tags have it, no snippet (the tags show as
+// chips); else Fuse's loose match.
+function snippetFor(record, words, matches, tags) {
+  const found = (words.length > 1 && findWord(record, words.join(' '), TEXT_FIELDS))
+    || words.map((w) => findWord(record, w, TEXT_FIELDS)).find(Boolean);
+  if (found) return textSnippet(found.key, found.value, found.start, found.end);
+  return tags.size ? null : looseSnippet(matches);
+}
+
+// { matchedIds: Set, orderedIds: string[], snippets: Record<plotId, snippet | null>,
+//   tagIds: Record<plotId, Set of the shop's tag ids it found> } | null
 export function getSearchResults(index, query) {
   if (!query.trim()) return null;
   const words = query.trim().split(/\s+/);
@@ -165,9 +166,11 @@ export function getSearchResults(index, query) {
 
   const orderedIds = ranked.map(({ r }) => r.item.id);
   const snippets = {};
-  for (const { r, tier, first } of ranked) {
-    snippets[r.item.id] = tier < 2 && first ? exactSnippet(first, r.item) : buildSnippet(r.matches, r.item);
+  const tagIds = {};
+  for (const { r } of ranked) {
+    tagIds[r.item.id] = tagHits(r.item, words, r.matches);
+    snippets[r.item.id] = snippetFor(r.item, words, r.matches, tagIds[r.item.id]);
   }
 
-  return { matchedIds: new Set(orderedIds), orderedIds, snippets };
+  return { matchedIds: new Set(orderedIds), orderedIds, snippets, tagIds };
 }

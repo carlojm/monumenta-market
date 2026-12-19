@@ -133,9 +133,14 @@
   flex: 1;
 }
 
-/* The cards' own width decides one or two columns (PlotCards.css). */
+/* The cards' own width decides one or two columns (PlotCards.css). The
+   padding, undone by the margin, makes room above and left of the cards for
+   a starred card's corner star, which sticks out: on desktop this is a
+   scroll area, which would cut it off. */
 .app-main__rows {
   container-type: inline-size;
+  padding: 0.5rem 0 0 0.5rem;
+  margin: -0.5rem 0 0 -0.5rem;
 }
 
 .app-main__empty {
@@ -225,9 +230,11 @@
   }
 
   /* A little room between the card (or the list) and the scrollbar beside
-     it, so the card's border doesn't run into it. */
+     it, so the card's border doesn't run into it. On the left, room for a
+     starred card's corner star (undone by the margin, so nothing moves). */
   .app-main > .app-main__list {
-    padding-inline-end: 0.5rem;
+    padding-inline: 0.5rem;
+    margin-inline-start: -0.5rem;
   }
 
   /* The map's column reserves the scrollbar's room on both sides, so the
@@ -652,7 +659,7 @@
 
 @media (pointer: coarse) {
   .admin-modlog__filters button {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }
 

@@ -1,11 +1,9 @@
+import { Star } from 'lucide-react';
 import { memo } from 'react';
-import { displayName } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
-import StarButton from './StarButton';
 import StatusLabel from './StatusLabel';
 import './PlotCards.css';
-
-const NO_TAGS = []; // one shared empty list, so cards without tags keep equal props
+import './TagChips.css';
 
 // What the card is called (7.30): a guild's tag and its shop's name; a
 // player's shop name with the owner under it; or just the owner when the shop
@@ -28,22 +26,33 @@ function Snippet({ snippet }) {
   );
 }
 
+// The tags in the match box: the shop's categories (what kind of shop it
+// is), and the stock tags the search or a tag filter found, marked.
+function boxTags(shop, found) {
+  return (shop?.tags ?? []).filter((t) => t.kind === 'category' || found.has(t.id))
+    .map((t) => ({ ...t, found: found.has(t.id) }));
+}
+
 // One shop. The name is the button that opens it; its ::after covers the
 // whole card and the match box under it, so a click anywhere opens it while
-// the keyboard and screen readers get one stop per shop (plus a star).
+// the keyboard and screen readers get one stop per shop. A starred shop gets
+// a star in the corner; it's only a sign (unstar from the shop's page).
+// `searchTags` / `filterTags`: the shop's tag ids the search / a tag filter
+// found (Sets), or null when there's no search / filter. The box shows when
+// either is on.
 // memo: while searching, a card whose props didn't change isn't redrawn.
-const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, tagNames, onSelectPlot }) {
+const EMPTY = new Set(); // one shared empty set, so cards keep equal props
+
+const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, onSelectPlot }) {
   const { shop, latest_report: report } = plot;
   const { title, owner } = names(shop);
-  const hasMatch = snippet || context || about || tagNames.length > 0;
+  const listing = !dimmed && (searchTags || filterTags);
+  const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
+  const hasMatch = snippet || context || about || tags.length > 0;
   return (
     <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}`}>
+      {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
       <div className="plot-card__body">
-        {/* Unstarring removes the star, so focus goes to the name. */}
-        {shop && starred && (
-          <StarButton plotId={plot.id} name={displayName(shop)} starred
-            onToggle={(e) => e.currentTarget.closest('.plot-card').querySelector('.plot-card__open').focus()} />
-        )}
         {shop?.icon && (
           // Beside the name, so screen readers skip it (alt="").
           <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
@@ -52,6 +61,7 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
           {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
           <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
             {title}
+            {shop && starred && <span className="visually-hidden">, starred</span>}
           </button>
           {owner && <p className="plot-card__owner">{owner}</p>}
         </div>
@@ -71,9 +81,15 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
           {/* Cut to 3 lines by CSS only, so the whole text is still there for
               Find in page and screen readers. */}
           {about && <p className="plot-card__line plot-card__about">{about}</p>}
-          {tagNames.length > 0 && (
-            <ul className="plot-card__tags" aria-label="Matching tags">
-              {tagNames.map((name) => <li key={name}><mark>{name}</mark></li>)}
+          {tags.length > 0 && (
+            <ul className="tag-chips plot-card__tags" aria-label="Tags">
+              {tags.map((t) => (
+                <li key={t.id} className={`tag-chip${t.color ? '' : ' tag-chip--plain'}${t.found ? ' plot-card__tag--found' : ''}`}
+                  style={t.color ? { '--tag-color': t.color } : undefined}>
+                  {t.name}
+                  {t.found && <span className="visually-hidden"> (matches)</span>}
+                </li>
+              ))}
             </ul>
           )}
         </div>
@@ -84,13 +100,12 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
 
 // The list of shops as cards (7.30). `rows` arrive already sorted (see
 // lib/sort.js). Under each card, a match box says why it's in the list:
-// - searching: where the text matched (`searchResults.snippets`), and any
-//   tags a tag filter matched;
-// - a tag filter alone: the matching tags, and where they appear in the
-//   shop's text (`tagMatches`), or its About when they don't (cut to 3 lines);
+// - searching: where the text matched (`searchResults.snippets`);
+// - a tag filter alone: where its tags appear in the shop's text
+//   (`tagMatches`), or the About when they don't (cut to 3 lines);
+// - either way, the shop's category tags and any tags found, marked;
 // - neither: no box.
-// `starred`: the starred plot ids. Only starred cards show a star (to
-// unstar); shops are starred from their page.
+// `starred`: the starred plot ids (starred from the shop's page).
 function PlotCards({ rows, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
   return (
     <ul className="plot-cards" aria-label="Shops">
@@ -103,7 +118,8 @@ function PlotCards({ rows, searchResults, tagMatches, tagFiltering, starred, onS
           <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
             dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
             starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
-            tagNames={tagMatch?.names ?? NO_TAGS} />
+            searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
+            filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
         );
       })}
     </ul>

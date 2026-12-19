@@ -39,6 +39,7 @@
 
 @media (pointer: coarse) {
   .revision-changes summary {
-    padding-block: 0.5rem; /* 36px tall, text centered */
+    padding-block: calc((var(--tap-target) - 1lh) / 2); /* 36px tall, text centered */
+    min-block-size: var(--tap-target); /* (the padding alone can round to 35.98) */
   }
 }
