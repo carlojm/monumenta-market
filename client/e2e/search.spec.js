@@ -22,10 +22,12 @@ test('typing searches; clearing shows everything again', async ({ browser }) => 
   const dimmed = await dimmedRows.count();
   expect(dimmed).toBeGreaterThan(100);
   await expect(page.locator('.market-map__plot--dimmed'), 'the map dims the same ones').toHaveCount(dimmed);
+  await expect(page.locator('.market-map__plot--matched'), 'and circles the rest').toHaveCount(168 - dimmed);
   await expect(page.locator('.plot-card__match').first(), 'with where it matched').not.toBeEmpty();
   await box.fill('');
   await expect(page.locator('.plot-card--dimmed')).toHaveCount(0);
   await expect(page.locator('.market-map__plot--dimmed')).toHaveCount(0);
+  await expect(page.locator('.market-map__plot--matched'), 'no search: no circles').toHaveCount(0);
   await expectNoProblems(page);
 });
 

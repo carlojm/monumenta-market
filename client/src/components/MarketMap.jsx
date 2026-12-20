@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import mapImage from '../assets/market_map.png';
 import { plotRect } from '../lib/coordTransform';
-import { displayName, statusColor, MAP_CATEGORIES } from '../lib/plots';
+import { displayName, ringColor, statusColor, MAP_CATEGORIES } from '../lib/plots';
 import './MarketMap.css';
 
 // Remembered per browser, so someone who prefers the plain map keeps it.
@@ -17,6 +17,11 @@ function readOverlaySetting() {
 }
 
 // `highlightIds`: the plots that match the search and filters (null = all).
+// While searching or filtering (7.34), matches get a circle around the
+// square (a bright shade of its status color, the corners touching it) and
+// the rest fade out. A shop with an icon shows it in the middle of its
+// square, inside a frame of its status color; a guild shop without one
+// shows its tag.
 function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
   const [showSquares, setShowSquares] = useState(readOverlaySetting);
 
@@ -36,6 +41,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
         <img src={mapImage} alt="Market island map" className="market-map__image" />
         {showSquares && plots.map((plot) => {
           const dimmed = highlightIds && !highlightIds.has(plot.id);
+          const matched = highlightIds && !dimmed;
           const color = statusColor(plot);
           return (
             <button
@@ -43,16 +49,27 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
               className={[
                 'market-map__plot',
                 dimmed && 'market-map__plot--dimmed',
+                matched && 'market-map__plot--matched',
                 plot.id === selectedId && 'market-map__plot--selected',
               ].filter(Boolean).join(' ')}
               style={{
                 ...plotRect(plot.x, plot.z, plot.is_guild),
                 '--plot-color': color,
+                '--ring-color': ringColor(plot),
               }}
               onClick={() => onSelectPlot(plot)}
               aria-label={`${displayName(plot.shop)} (${plot.id})`}
               title={`${displayName(plot.shop)} (${plot.id})`}
-            />
+            >
+              {plot.shop?.icon ? (
+                <img className="market-map__icon" src={plot.shop.icon} alt="" decoding="async" />
+              ) : plot.shop?.guild_name && (
+                // Sized to fit by its length (the CSS); the button's label already names the shop.
+                <span className="market-map__tag" style={{ '--len': plot.shop.owner.length }} aria-hidden="true">
+                  {plot.shop.owner}
+                </span>
+              )}
+            </button>
           );
         })}
       </div>

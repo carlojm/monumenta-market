@@ -239,6 +239,13 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   const icon = row.locator('img.plot-card__icon');
   await expect(icon).toBeVisible();
   expect(await icon.evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([128, 128]);
+  // On the map too (7.34), in the middle of its square, only for this shop.
+  await expect(page.locator('.market-map__icon')).toHaveCount(1);
+  const [square, onMap] = await Promise.all([
+    page.getByRole('button', { name: new RegExp(`\\(${P}\\)$`) }).boundingBox(),
+    page.locator('.market-map__icon').boundingBox(),
+  ]);
+  expect(Math.abs((square.x + square.width / 2) - (onMap.x + onMap.width / 2))).toBeLessThan(1);
   // Shops without one take no room for it: their name starts further left.
   const [mine, other] = await Promise.all([
     row.locator('.plot-card__open').boundingBox(),
