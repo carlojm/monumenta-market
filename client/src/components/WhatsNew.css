@@ -1,0 +1,107 @@
+/* What's new (WhatsNew.jsx, 7.33): a group per plot, like a card from the
+   list (same surface, border and gaps), with its changes inside in History's
+   rows. */
+.whats-new__groups {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new__group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  padding: 0.75rem 0.75rem 0;
+}
+
+/* The plot: its icon, name (opens the card), owner, and plot ID. */
+.whats-new__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+}
+
+.whats-new__icon {
+  flex-shrink: 0;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 4px;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.whats-new__open {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new__open:hover {
+  text-decoration: underline;
+}
+
+.whats-new__owner {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* The plot ID, last on the line, in monospace like elsewhere. */
+.whats-new__plot {
+  margin-inline-start: auto;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* History's rows, with the last one's line dropped (the group's border
+   closes it). */
+.whats-new__entries .shop-history__item:last-child {
+  border-bottom: none;
+}
+
+.whats-new__comment {
+  white-space: pre-wrap;
+}
+
+.whats-new__comment:focus {
+  outline: none;
+}
+
+/* "more": quiet grey text at the end of a cut comment. */
+.whats-new__more {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.whats-new__more:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.whats-new__load {
+  margin-block: 0.75rem;
+}
+
+.whats-new > .app-main__empty {
+  margin-block: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .whats-new__open,
+  .whats-new__more {
+    min-block-size: var(--tap-target);
+  }
+}

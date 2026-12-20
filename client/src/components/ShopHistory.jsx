@@ -90,14 +90,17 @@ function what(c) {
   return fields ? `edited ${fields}` : 'saved an edit';
 }
 
-function Change({ change: c, restore }) {
+// One saved change (also What's new's, 7.33). An edit's changes are folded
+// under "Show changes" (RevisionChanges). `showTime` false: What's new leaves
+// out a time that's the same as the entry above.
+export function Change({ change: c, restore, showTime = true }) {
   // A MOTD (7.31): its line says what happened, then who.
   if (c.action === 'motd') {
     return (
       <li className="shop-history__item">
         <div className="shop-history__head">
           <span>{c.summary}</span>
-          <When at={c.saved_at} />
+          {showTime && <When at={c.saved_at} />}
         </div>
         <p className="plot-detail__muted">by {c.author ?? 'A deleted account'}</p>
       </li>
@@ -112,7 +115,7 @@ function Change({ change: c, restore }) {
           <strong>{c.author ?? 'A deleted account'}</strong> {what(c)}
           {c.reviewer && <span className="plot-detail__muted">, approved by {c.reviewer}</span>}
         </span>
-        <When at={c.saved_at} />
+        {showTime && <When at={c.saved_at} />}
       </div>
       {summary && <p className="shop-history__note">“{summary}”</p>}
       {c.note && <p className="shop-history__note"><span className="plot-detail__muted">{c.reviewer ?? 'Reviewer'}:</span> “{c.note}”</p>}
@@ -196,7 +199,7 @@ function Restore({ change: c, current, plotId, shop, account, onRestored }) {
   );
 }
 
-function When({ at }) {
+export function When({ at }) {
   const date = parseUtc(at);
   return (
     <time className="plot-detail__muted" dateTime={date.toISOString()} title={date.toLocaleString()}>

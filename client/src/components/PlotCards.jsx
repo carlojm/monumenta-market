@@ -1,19 +1,11 @@
 import { Star } from 'lucide-react';
 import { memo } from 'react';
+import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
 import './PlotCards.css';
 import './TagChips.css';
 
-// What the card is called (7.30): a guild's tag and its shop's name; a
-// player's shop name with the owner under it; or just the owner when the shop
-// has no name.
-function names(shop) {
-  if (!shop) return { title: 'Vacant plot' };
-  if (shop.guild_name) return { title: `[${shop.owner}] ${shop.shop_name || shop.guild_name}` };
-  if (shop.shop_name) return { title: shop.shop_name, owner: shop.owner };
-  return { title: shop.owner };
-}
 
 function Snippet({ snippet }) {
   return (

@@ -278,6 +278,41 @@
     padding-block: 0.5rem 0.25rem;
   }
 }
+/* Shops | What's new (7.33), above the search: two links, the current one
+   on a raised step with a hairline, like a selected tab. */
+.view-switch {
+  display: flex;
+  gap: 0.25rem;
+  margin-block-end: 0.5rem;
+}
+
+.view-switch__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.view-switch__link:hover {
+  color: var(--text);
+}
+
+.view-switch__link[aria-current='page'] {
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+@media (pointer: coarse) {
+  .view-switch__link {
+    min-block-size: var(--tap-target);
+  }
+}
+
 /* --- Admin (functional only; visual cleanup is a TODO) --- */
 .admin-page {
   padding: 1rem;

@@ -1,11 +1,14 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import MarketMap from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
 import PlotCards from './components/PlotCards';
 import PlotDetail from './components/PlotDetail';
 import SortMenu from './components/SortMenu';
+import ShowMenu from './components/ShowMenu';
+import WhatsNew from './components/WhatsNew';
+import { ALL_KINDS } from './lib/feed';
 import { FilterButton, FilterChips } from './components/Filters';
 import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './lib/filters';
 import { useFavorites } from './lib/favorites';
@@ -48,6 +51,10 @@ function App() {
   // Back always closes the card instead of stepping through cards.
   const location = useLocation();
   const fromApp = !!location.state?.fromApp;
+  // What's new (7.33) is its own address, /new (and /new/plot/:id with a
+  // card open over it), so it can be shared and survives a refresh.
+  const feedView = location.pathname === '/new' || location.pathname.startsWith('/new/');
+  const base = feedView ? '/new' : '';
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const listScroll = useRef(0);
   // The list's own scroll area, in the right column on desktop (App.css).
@@ -55,9 +62,9 @@ function App() {
   // Stable (useCallback), so the memoized map and list don't re-render for it.
   const openPlot = useCallback((plot) => {
     if (!plotId) listScroll.current = rowsScroller()?.scrollTop ?? 0;
-    navigate(`/plot/${plot.id}`, { replace: !!plotId, state: { fromApp: plotId ? fromApp : true } });
-  }, [plotId, fromApp, navigate]);
-  const closePlot = () => (fromApp ? navigate(-1) : navigate('/', { replace: true }));
+    navigate(`${base}/plot/${plot.id}`, { replace: !!plotId, state: { fromApp: plotId ? fromApp : true } });
+  }, [plotId, fromApp, navigate, base]);
+  const closePlot = () => (fromApp ? navigate(-1) : navigate(base || '/', { replace: true }));
 
   // Desktop: the card replaces the list, so start the card at the top of its
   // pane and put the list back where it was on "Back", with focus back on
@@ -74,7 +81,8 @@ function App() {
     if (!el || !lastOpened.current) return;
     const rows = rowsScroller();
     if (rows) rows.scrollTop = listScroll.current;
-    document.querySelector(`.plot-card__open[data-plot-id="${CSS.escape(lastOpened.current)}"]`)
+    // The card's name in the list, or the plot's name in What's new.
+    document.querySelector(`.app-main__rows [data-plot-id="${CSS.escape(lastOpened.current)}"]`)
       ?.focus({ preventScroll: true });
     lastOpened.current = null;
   }, []);
@@ -130,15 +138,23 @@ function App() {
   const tagMatches = useMemo(() => filterMatches(filteredPlots, filters), [filteredPlots, filters]);
   // Any tag filter, "has none of" included (it has no matches to show).
   const tagFiltering = filters.some((f) => f.type === 'tags' && isActive(f));
+  // What's new: the kinds of update the Show menu picked.
+  const [kinds, setKinds] = useState(ALL_KINDS);
 
   const cardOpenOnDesktop = isDesktop && !!selectedPlot;
   const list = (
     <div className="app-main__list-body">
       <div className="app-main__search">
+        {/* Shops or What's new: the same search and filters, a different list. */}
+        <nav className="view-switch" aria-label="View">
+          <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+          <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
+        </nav>
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
           <FilterButton filters={filters} onAdd={addFilter} />
-          <SortMenu sort={sort} onChange={setPickedSort} searching={searching} />
+          {feedView ? <ShowMenu kinds={kinds} onChange={setKinds} />
+            : <SortMenu sort={sort} onChange={setPickedSort} searching={searching} />}
         </div>
         <SearchTagSuggestions query={searchText} catalog={catalog} skipTagIds={filteredTagIds}
           onPick={addTagFilter} />
@@ -147,7 +163,9 @@ function App() {
       </div>
       {/* On desktop, its own scroll area under the search (App.css). */}
       <div className="app-main__rows">
-        {filtering && rows.length === 0 ? (
+        {feedView ? (
+          <WhatsNew plots={plots} plotIds={highlightIds} kinds={kinds} onSelectPlot={openPlot} />
+        ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
           <PlotCards rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}

@@ -57,3 +57,13 @@ export function statusColor(plot) {
 export function ringColor(plot) {
   return RING_COLORS[mapCategory(plot)];
 }
+
+// What a card is called (7.30), in the list and What's new: a guild's tag and
+// its shop's name; a player's shop name with the owner beside it; or just the
+// owner when the shop has no name.
+export function cardNames(shop) {
+  if (!shop) return { title: 'Vacant plot' };
+  if (shop.guild_name) return { title: `[${shop.owner}] ${shop.shop_name || shop.guild_name}` };
+  if (shop.shop_name) return { title: shop.shop_name, owner: shop.owner };
+  return { title: shop.owner };
+}
