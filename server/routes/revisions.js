@@ -13,6 +13,9 @@
 //                                           shop, with can_review false where only a mod or the owner may approve)
 //   GET  /revisions/mine?offset=&withdrawn= your own edits, newest first, 20 at a time
 //   GET  /plots/:id/history?offset=         a plot's saved changes, public, newest first, 20 at a time
+//   GET  /feed?at=&kind=&id=                What's new (7.33): every plot's saved changes and comments from
+//                                           the last 90 days, public, newest first, 50 at a time (after the
+//                                           last entry of the page before: at, kind, id)
 //   POST /revisions/:id/approve {values?, note?}  `values` resolves conflicts or fixes typos
 //   POST /revisions/:id/reject  {note?}
 //   POST /revisions/:id/undo                the author of a Force edit puts the page back
@@ -276,6 +279,17 @@ const earlierLines = db.prepare(`
   ORDER BY c.created_at DESC, c.id DESC LIMIT @limit
 `);
 
+// A saved change, as History and What's new show it.
+function savedChange(r) {
+  return {
+    id: r.id, action: r.action, direct: !!r.direct, author: r.author_name ?? null,
+    reviewer: r.direct ? null : r.reviewer_name ?? null, summary: r.summary, note: r.review_note,
+    saved_at: r.reviewed_at ?? r.created_at, part_of: r.part_of,
+    ...made(r.action, { old_values: parse(r.old_values), new_values: parse(r.new_values) }),
+    moved_from: movedBy.get(r.id)?.plot_id ?? null,
+  };
+}
+
 // Public, like a wiki's History tab: only saved changes (approved
 // suggestions, Force edits, undos, moves). Suggestions that were rejected or
 // withdrawn stay with their author (Your edits) and staff (the Mod log).
@@ -291,17 +305,57 @@ router.get('/plots/:id/history', (req, res) => {
   const rows = plotHistory.all(plot.id, HISTORY_PAGE + 1, offset);
   const current = getCurrentShop.get(plot.id);
   const changes = rows.slice(0, HISTORY_PAGE).map((r) => ({
-    id: r.id, action: r.action, direct: !!r.direct, author: r.author_name ?? null,
-    reviewer: r.direct ? null : r.reviewer_name ?? null, summary: r.summary, note: r.review_note,
-    saved_at: r.reviewed_at ?? r.created_at, part_of: r.part_of,
-    ...made(r.action, { old_values: parse(r.old_values), new_values: parse(r.new_values) }),
-    moved_from: movedBy.get(r.id)?.plot_id ?? null,
+    ...savedChange(r),
     ...(r.action === 'edit' && current && r.shop_id === current.id && { version: parse(r.new_values) }),
   }));
   const hasMore = rows.length > HISTORY_PAGE;
   const earlier = hasMore ? undefined : earlierLines.all({ plot: plot.id, before: firstRevisionAt.get(plot.id), limit: EARLIER_MAX })
     .map(({ id, body, author, created_at: at, ...shop }) => ({ id, body, author, created_at: at, shop: shopName(shop) }));
   res.json({ changes, hasMore, ...(earlier && { earlier }) });
+});
+
+// --- What's new (7.33) ---
+
+const FEED_PAGE = 50;
+const FEED_DAYS = 90;
+// One timeline of saved changes and people's comments (not the automatic
+// Update lines), newest first. Many imported comments share a time, so a
+// page starts after the last one's (at, kind, id), not just its time.
+const feedPage = db.prepare(`
+  SELECT * FROM (
+    SELECT 'change' AS kind, r.id, r.plot_id, COALESCE(r.reviewed_at, r.created_at) AS at FROM revisions r
+    WHERE r.status = 'approved'
+    UNION ALL
+    SELECT 'comment', c.id, s.plot_id, c.created_at FROM comments c JOIN shops s ON s.id = c.shop_id
+    WHERE c.is_system = 0 AND c.status = 'approved' AND c.deleted_at IS NULL
+  )
+  WHERE at > datetime('now', '-${FEED_DAYS} days') AND (@at IS NULL OR (at, kind, id) < (@at, @kind, @id))
+  ORDER BY at DESC, kind DESC, id DESC LIMIT @limit
+`);
+const feedRevision = db.prepare(`
+  SELECT r.*, a.name AS author_name, rv.name AS reviewer_name FROM revisions r
+  LEFT JOIN accounts a ON a.id = r.author_id LEFT JOIN accounts rv ON rv.id = r.reviewer_id WHERE r.id = ?
+`);
+const feedComment = db.prepare(`
+  SELECT c.id, c.body, c.created_at, COALESCE(a.name, c.author) AS author, a.id IS NOT NULL AS verified
+  FROM comments c LEFT JOIN accounts a ON a.id = c.account_id WHERE c.id = ?
+`);
+
+// Each entry: { kind, plot_id, at, change | comment }. `next` is where the
+// next page starts (null on the last one).
+router.get('/feed', (req, res) => {
+  const { at = null, kind = null } = req.query;
+  const id = Number.parseInt(req.query.id, 10);
+  const from = typeof at === 'string' && ['change', 'comment'].includes(kind) && Number.isInteger(id) ? { at, kind, id } : { at: null, kind: null, id: null };
+  const rows = feedPage.all({ ...from, limit: FEED_PAGE + 1 });
+  const entries = rows.slice(0, FEED_PAGE).map((r) => ({
+    kind: r.kind, plot_id: r.plot_id, at: r.at,
+    ...(r.kind === 'change'
+      ? { change: savedChange(feedRevision.get(r.id)) }
+      : { comment: (({ verified, ...c }) => ({ ...c, verified: !!verified }))(feedComment.get(r.id)) }),
+  }));
+  const last = rows.length > FEED_PAGE ? rows[FEED_PAGE - 1] : null;
+  res.json({ entries, next: last && { at: last.at, kind: last.kind, id: last.id } });
 });
 
 // --- Approve and reject ---
