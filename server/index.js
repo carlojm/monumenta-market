@@ -85,7 +85,7 @@ if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 
 const ACTIVITY = ['vacant', 'wip', 'unclear', 'inactive', 'active'];
 const LOCK = ['locked', 'unlocked'];
-const REPORT_HISTORY = 20;
+const REPORT_HISTORY = 50; // the card merges repeats in a row and shows 10 lines (12/21)
 
 // --- Shared queries ---
 

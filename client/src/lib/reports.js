@@ -64,3 +64,36 @@ export function timeAgo(dateString) {
 export function formatDate(dateString) {
   return parseUtc(dateString).toLocaleDateString();
 }
+
+// A card's report history (12/21): identical reports in a row (the same
+// activity and lock) as one line with all their times, newest first:
+// [{ activity, lock, times: [created_at, ...] }]. A different report between
+// two identical ones keeps them apart.
+export function reportRuns(reports) {
+  const runs = [];
+  for (const r of reports) {
+    const last = runs.at(-1);
+    if (last && last.activity === (r.activity ?? null) && last.lock === (r.lock ?? null)) last.times.push(r.created_at);
+    else runs.push({ activity: r.activity ?? null, lock: r.lock ?? null, times: [r.created_at] });
+  }
+  return runs;
+}
+
+// A run's times, "ago" once at the end: "1d, 5d, 12d ago"; the same time
+// over and over as "2mo ago ×3"; a long run as its first four and its
+// oldest: "1d, 2d, 3d, 4d … 30d ago".
+export function runTimes(times) {
+  const counted = [];
+  for (const text of times.map(timeAgo)) {
+    const last = counted.at(-1);
+    if (last?.text === text) last.n++;
+    else counted.push({ text, n: 1 });
+  }
+  const shown = counted.length > 5 ? [...counted.slice(0, 4), null, counted.at(-1)] : counted;
+  const word = (c, i) => {
+    const text = i === shown.length - 1 ? c.text : c.text.replace(/ ago$/, '');
+    return c.n > 1 ? `${text} ×${c.n}` : text;
+  };
+  return shown.map((c, i) => (c ? word(c, i) : null))
+    .reduce((out, w, i) => (w === null ? out : out + (i === 0 ? '' : shown[i - 1] === null ? ' … ' : ', ') + w), '');
+}

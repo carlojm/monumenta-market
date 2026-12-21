@@ -14,7 +14,9 @@ import StarButton from './StarButton';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
-import { canReport, clearReport, recordReport, cooldownRemainingMinutes, timeAgo, formatDate } from '../lib/reports';
+import {
+  canReport, clearReport, recordReport, cooldownRemainingMinutes, reportRuns, runTimes, timeAgo, formatDate,
+} from '../lib/reports';
 import { hoursSinceWeeklyUpdate } from '../lib/weeklyUpdate';
 import { ACTIVITIES, ACTIVITY_LABELS, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
 
@@ -286,6 +288,9 @@ function PastShop({ summary }) {
 }
 
 // `onUndone`: the report just sent was taken back.
+// The report history's lines: repeats in a row are one line (reportRuns).
+const HISTORY_LINES = 10;
+
 // Whether the shop locks on weekly update (12/21), under its status: in the
 // day after the update, also how long ago it was ("6h"; hours, since a day
 // is too vague here).
@@ -516,6 +521,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   const shop = detail ? detail.shop : plot.shop;
   const comments = [...myComments, ...(shop?.comments || [])].filter((c) => !deletedIds.includes(c.id));
   const reports = [...myReports, ...(detail?.reports || [])];
+  const historyRuns = reportRuns(reports).slice(0, HISTORY_LINES);
   // The server's latest_report already fills in a missing part from earlier
   // reports. A report submitted here is merged on top the same way.
   const serverReport = detail?.latest_report ?? plot.latest_report;
@@ -816,12 +822,13 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <span className="plot-detail__muted">No reports yet</span>
               )}
               {shop && reports.length > 1 && (
+                // Repeats in a row as one line (12/21), the last 10 lines.
                 <details className="plot-detail__history">
-                  <summary>History ({reports.length})</summary>
+                  <summary>History ({historyRuns.reduce((n, r) => n + r.times.length, 0)})</summary>
                   <ul>
-                    {reports.map((r, i) => (
+                    {historyRuns.map((r, i) => (
                       <li key={i}>
-                        <StatusLabel report={r} /> <span className="plot-detail__muted">{timeAgo(r.created_at)}</span>
+                        <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
                       </li>
                     ))}
                   </ul>
