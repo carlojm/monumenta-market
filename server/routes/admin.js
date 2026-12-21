@@ -129,8 +129,8 @@ const isHidden = db.prepare('SELECT 1 FROM comments WHERE id = ? AND deleted_at 
 //   { ready: { label, method, url, body?, question } }  a button (it asks first)
 //   { done: 'Reverted by #12' }                         already put back
 //   { problem: '...' }                                   why it can't be, now or ever
-// Page changes are reverted newest first (undoCheck in lib/revisions.js says
-// when a newer change is in the way). Account changes are for admins only.
+// An edit is reverted field by field; a new shop or empty plot only while
+// it's the last change (undoCheck in lib/revisions.js says what's in the way). Account changes are for admins only.
 
 const REVERTIBLE = ['revision.approve', 'revision.publish', 'revision.undo', 'revision.revert', 'shop.edit', 'shop.open', 'shop.vacate'];
 const getRevisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
@@ -150,7 +150,7 @@ function pageUndo(entry) {
   if (later && !revertedBy.get(later)) return { done: `Reverted by #${later}` };
   const { problem } = undoCheck(revision);
   if (problem) return { problem };
-  return post(`/api/revisions/${revision.id}/revert`, 'Revert', 'Put the page back as it was before this?');
+  return post(`/api/revisions/${revision.id}/revert`, 'Revert', 'Put back these changes? Later changes to unaffected fields will stay.');
 }
 
 function reopenUndo(entry) {

@@ -55,18 +55,18 @@ test("the owner undoes an edit", async ({ browser }) => {
   expect((await server.as('Tester').post(`/api/revisions/${r.id}/undo`)).status, "someone else's").toBe(404);
 });
 
-test("after someone else's edit, Undo explains it can't", async () => {
+test("after someone else changes the same field, Undo explains it can't", async () => {
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await tb(form, 'Appearance').fill('Owner palette');
   await form.getByRole('button', { name: 'Force edit' }).click();
   await expect(notice()).toContainText('Edit saved.');
-  await edit(server.as, 'ModTester', 'corridors-2', { stock: 'Mod stock' });
+  await edit(server.as, 'ModTester', 'corridors-2', { palette: 'Mod palette', stock: 'Mod stock' });
   await notice().getByRole('button', { name: 'Undo' }).click();
-  await expect(notice().getByRole('alert')).toContainText('can no longer be undone');
+  await expect(notice().getByRole('alert')).toHaveText('Appearance has changed since, so this can no longer be undone. Edit it instead.');
   await expect(notice().getByRole('button', { name: 'Undo' })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
-  expect(current('corridors-2')).toMatchObject({ palette: 'Owner palette', stock: 'Mod stock' });
+  expect(current('corridors-2')).toMatchObject({ palette: 'Mod palette', stock: 'Mod stock' });
   await expect(card.locator('.plot-detail__meta'), 'the card reloads').toContainText('Mod stock');
   await expectNoProblems(page, { statuses: [409] });
   await page.context().close();

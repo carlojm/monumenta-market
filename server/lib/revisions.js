@@ -22,6 +22,7 @@
 
 import db from '../db/init.js';
 import { roleOf } from './auth.js';
+import { isHeadCheck } from './headCopy.js';
 import { addLogEntry } from './shopLog.js';
 import { SHOP_FIELDS, closeShop, getCurrentShop, getPlot, getShop, openShop, reopenShop } from './shops.js';
 import { checkTagIds, setShopTags } from './tags.js';
@@ -495,60 +496,114 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
   return { old_values: old, new_values: snapshotOf({ ...values, id: shop.id }), changed };
 }
 
-// Undoes a direct revision (3.3e). Call inside a transaction, after checking
-// the page is still exactly as it left it. `revision` is the row, with
-// old_values and new_values parsed; `moved` is the row recordMove saved for
-// it, if any. Returns { action, old_values, new_values, changed } for the new
+// Undoes a direct revision (3.3e). Call inside a transaction, after
+// undoCheck. `revision` is the row, with old_values and new_values parsed;
+// `moved` is the row recordMove saved for it, if any; `values` is undoCheck's
+// page for an edit. Returns { action, old_values, new_values, changed } for the new
 // revisions row: the undo is saved as the change it makes.
 // --- Undoing an applied revision (an owner's Undo, a moderator's Revert) ---
 
 // (A MOTD isn't a change to the page: it never stands in the way of an undo.)
-const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' AND action != 'motd' ORDER BY id DESC");
+const appliedOn = db.prepare(`
+  SELECT id, part_of, reverts, action, shop_id, summary, new_values FROM revisions
+  WHERE plot_id = ? AND status = 'approved' AND action != 'motd' ORDER BY id DESC
+`);
 const revisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
 const moveOf = db.prepare("SELECT * FROM revisions WHERE part_of = ? AND action = 'vacate'");
 
 // The last change to a plot's page that still counts: an undo or revert and
 // the change it put back cancel out (newest first, so a revert that was
 // itself reverted counts again), and so do a move's halves on its other plot.
-function latestAppliedOn(plotId) {
+// The head check's own edits to shop `siteShopId` are passed over (12/21: it
+// follows every new shop, which would otherwise never be undoable); `after`
+// is the newest one passed over. Returns { row, after } or null.
+function latestAppliedOn(plotId, siteShopId = null) {
   const cancelled = new Set();
+  let after = null;
   for (const r of appliedOn.all(plotId)) {
     if (cancelled.has(r.id)) continue;
+    if (siteShopId && r.shop_id === siteShopId && r.action === 'edit' && !r.reverts && isHeadCheck(r.summary)) {
+      after ??= r;
+      continue;
+    }
     const reverts = r.reverts ?? (r.part_of && revisionRow.get(r.part_of)?.reverts);
-    if (!reverts) return r;
+    if (!reverts) return { row: r, after };
     // The undo itself, or its half here, cancels what it put back (here).
     cancelled.add(r.part_of ? moveOf.get(reverts)?.id : reverts);
   }
   return null;
 }
 
-// Whether revision `revision` (a row) can be put back now: it must be the
-// last change to its page, the page unchanged since, a move's other plot
-// untouched too, and a shop coming back mustn't belong to someone who has
-// another shop now. Returns { problem } (a message) or { shop, row, moved }.
+// Every field of a snapshot, so old ones (from before a field existed) merge
+// like new ones. image_ids stays missing when it was: mergeEdit leaves those.
+const fullSnapshot = (s) => ({
+  ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, s?.[f] ?? null])),
+  tag_ids: s?.tag_ids ?? [], image_ids: s?.image_ids, icon_id: s?.icon_id ?? null,
+});
+
+// "Keywords and appearance have changed since, so ..." (wording approved
+// 12/21), with the fields' names from the edit form (client lib/shopFields.js).
+const FORM_NAMES = {
+  owner: 'owner', maintainers: 'maintainers', shop_name: 'shop name', guild_name: 'guild name', description: 'about',
+  stock: 'keywords', palette: 'appearance', guild_color: 'guild color', primary_color: 'banner color',
+  secondary_color: 'secondary color', icon_id: 'icon',
+};
+function changedSince(fields) {
+  const names = fields.map((f) => FORM_NAMES[f] ?? f);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  const plural = names.length > 1 || ['keywords', 'maintainers'].includes(names[0]);
+  const text = `${list} ${plural ? 'have' : 'has'} changed since, so this can no longer be undone. Edit it instead.`;
+  return text[0].toUpperCase() + text.slice(1);
+}
+const PAGE_CHANGED = 'The page has changed since, so this can no longer be undone. Edit it instead.';
+
+// Whether revision `revision` (a row) can be put back now.
+//   An edit (12/21: field by field): the same shop is still there, and each
+//   field it changed still has the value it left, so only its own changes go
+//   back and later changes to other fields stay (mergeEdit, from what it left
+//   to what was before, onto the page now). Tags and screenshots are sets:
+//   its additions come off and its removals come back. `values` is the page
+//   to write.
+//   A new shop or empty plot: it must be the last change to its page (the
+//   head check's edits aside), the page unchanged since, a move's other plot
+//   untouched too, and a shop coming back mustn't belong to someone who has
+//   another shop now.
+// Returns { problem } (a message) or { shop, row, moved, values }.
 export function undoCheck(revision) {
   if (revision.status !== 'approved') return { problem: 'Only an applied change can be undone.' };
   if (revision.part_of) return { problem: `This was part of #${revision.part_of}. Undo that instead.` };
   const shop = getCurrentShop.get(revision.plot_id) ?? null;
   const row = { ...revision, old_values: parse(revision.old_values), new_values: parse(revision.new_values) };
+
+  if (revision.action === 'edit') {
+    if (isStale(revision, shop)) return { problem: PAGE_CHANGED };
+    const now = snapshotOf(shop);
+    const left = fullSnapshot(row.new_values);
+    const before = fullSnapshot(row.old_values);
+    const { values, conflicts } = mergeEdit(left, before, now);
+    const fields = conflicts.map((c) => c.field);
+    if (left.icon_id !== before.icon_id && now.icon_id !== left.icon_id && now.icon_id !== before.icon_id) fields.push('icon_id');
+    if (fields.length) return { problem: changedSince(fields) };
+    if (sameSnapshot(values, now)) return { problem: 'These fields already have their earlier values.' };
+    return { shop, row, moved: null, values };
+  }
+
   // The last change that counts, or (to redo a mistaken revert) a revert
   // that is the very last change.
-  const last = latestAppliedOn(revision.plot_id)?.id === revision.id
-    || (revision.reverts && appliedOn.get(revision.plot_id)?.id === revision.id);
-  if (!last || !sameSnapshot(snapshotOf(shop), row.new_values)) {
-    return { problem: 'The page has changed since, so this can no longer be undone. Edit it instead.' };
-  }
+  const found = latestAppliedOn(revision.plot_id, shop?.id);
+  const redo = revision.reverts && appliedOn.get(revision.plot_id)?.id === revision.id;
+  const left = found?.row.id === revision.id && found.after ? parse(found.after.new_values) : row.new_values;
+  if (!(found?.row.id === revision.id || redo) || !sameSnapshot(snapshotOf(shop), left)) return { problem: PAGE_CHANGED };
   const moved = moveOf.get(revision.id) ?? null;
-  if (moved && (getCurrentShop.get(moved.plot_id) || latestAppliedOn(moved.plot_id)?.id !== moved.id)) {
+  if (moved && (getCurrentShop.get(moved.plot_id) || latestAppliedOn(moved.plot_id)?.row.id !== moved.id)) {
     return { problem: `${moved.plot_id} has changed since, so this can no longer be undone. Edit it instead.` };
   }
-  const back = [revision.action !== 'edit' && revision.shop_id && getShop.get(revision.shop_id), moved && getShop.get(moved.shop_id)]
-    .filter(Boolean);
+  const back = [revision.shop_id && getShop.get(revision.shop_id), moved && getShop.get(moved.shop_id)].filter(Boolean);
   for (const s of back) {
     const other = ownersOtherShop(s.owner, revision.plot_id, moved?.plot_id);
     if (other) return { problem: `${s.owner} has a shop at ${other.plot_id} now, so this can no longer be undone.` };
   }
-  return { shop, row, moved };
+  return { shop, row, moved, values: null };
 }
 
 // A suggestion sent back to the review queue (7.20: a reverted approval or a
@@ -585,10 +640,11 @@ const markImageRejected = db.prepare(
 );
 export const holdRejectedImages = (proposed) => imageIdsOf(proposed).forEach((id) => markImageRejected.run(id));
 
-export function applyUndo({ revision, shop, account, moved = null }) {
+export function applyUndo({ revision, shop, account, moved = null, values = null }) {
   const credit = ` (undo of #${revision.id})`;
   if (revision.action === 'edit') {
-    const applied = applyRevision({ action: 'edit', plotId: revision.plot_id, shop, values: revision.old_values, author: account, credit });
+    // `values`: undoCheck's page, with only this edit's changes put back.
+    const applied = applyRevision({ action: 'edit', plotId: revision.plot_id, shop, values, author: account, credit });
     return { action: 'edit', ...applied };
   }
   // A new shop was opened here: close it, and bring back the one it replaced.

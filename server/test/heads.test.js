@@ -237,6 +237,27 @@ test('a new shop gets its owner\'s head once the save goes through', async () =>
   assert.equal(rev.author_id, null, 'by the site');
 });
 
+// 12/21: the head that follows a new shop doesn't stop it being undone; a
+// person's edit after it does.
+test('a new shop can still be reverted after its head was added', async () => {
+  const empty = () => query('SELECT id FROM plots WHERE is_guild = 0 AND id NOT IN (SELECT plot_id FROM shops WHERE closed_at IS NULL)').id;
+  const plot = empty();
+  assert.equal((await as('ModTester').put(`/api/plots/${plot}/shop`, { owner: 'Undo_Me' })).status, 201);
+  const opened = lastRevision(plot).id;
+  await waitFor('the head', () => iconOf(plot));
+  const r = await as('ModTester').post(`/api/revisions/${opened}/revert`);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(shopOn(plot), undefined, 'empty again');
+
+  const other = empty();
+  assert.equal((await as('ModTester').put(`/api/plots/${other}/shop`, { owner: 'Keep_Me' })).status, 201);
+  const open2 = lastRevision(other).id;
+  await waitFor('the head', () => iconOf(other));
+  assert.equal((await edit(as, 'ModTester', other, { palette: 'A person was here' })).status, 201);
+  const blocked = await as('ModTester').post(`/api/revisions/${open2}/revert`);
+  assert.equal(blocked.status, 409, 'a person\'s later edit still blocks it');
+});
+
 test('a save refreshes a head at most once a day', async () => {
   const P = 'corridors-3';
   const uuid = shopOn(P).owner_uuid;

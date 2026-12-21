@@ -24,6 +24,7 @@ import db from '../db/init.js';
 import { TEST_MODE } from './env.js';
 import { putFile, removeFiles, urlFor } from './imageStore.js';
 import { logModAction } from './modlog.js';
+import { HEAD_COPY } from './headCopy.js';
 import { applyRevision, recordDirect, snapshotOf } from './revisions.js';
 
 const address = (key, real) => process.env[key] ?? (TEST_MODE ? '' : real);
@@ -41,13 +42,7 @@ const PAUSE_MS = TEST_MODE ? 0 : 1500; // between shops: up to 3 requests each, 
 // otherwise try (and log a failure).
 export const headsEnabled = /^https?:\/\//.test(PROFILES_URL);
 
-// Wording approved by the user (12/18).
-const COPY = {
-  credit: ' (automatic head check)',
-  added: 'Player head added',
-  updated: 'Player head updated (new skin)',
-  renamed: 'Owner renamed in Minecraft',
-};
+const COPY = HEAD_COPY; // its wording (lib/headCopy.js)
 
 // Mojang said "too many requests": stop, and try again later.
 export class MojangBusy extends Error {}
