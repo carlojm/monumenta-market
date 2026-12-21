@@ -139,6 +139,10 @@
    scroll area, which would cut it off. */
 .app-main__rows {
   container-type: inline-size;
+  /* The anchor for anything positioned inside (like screen-reader-only
+     text), so it stays in this pane; on desktop it otherwise stretched the
+     whole page in What's new, whose groups aren't positioned like cards. */
+  position: relative;
   padding: 0.5rem 0 0 0.5rem;
   margin: -0.5rem 0 0 -0.5rem;
 }
@@ -278,6 +282,16 @@
     padding-block: 0.5rem 0.25rem;
   }
 }
+/* Phones: the list holds at least a screen's height, so switching Shops |
+   What's new (while the feed loads, or to a short list) never makes the page
+   shorter than where you are, which would snap it to the top. Desktop's
+   list is its own scroll pane, so it doesn't need this. */
+@media (max-width: 899.98px) {
+  .app-main__rows {
+    min-block-size: 100svh;
+  }
+}
+
 /* Shops | What's new (7.33), above the search: two links, the current one
    on a raised step with a hairline, like a selected tab. */
 .view-switch {
@@ -294,6 +308,11 @@
   color: var(--text-muted);
   font-size: 0.9rem;
   text-decoration: none;
+}
+
+/* :visited too, or the site's purple for visited links wins. */
+.view-switch__link:visited {
+  color: var(--text-muted);
 }
 
 .view-switch__link:hover {

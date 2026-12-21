@@ -132,3 +132,12 @@ test('a long change is cut to a few lines, and "more" shows the rest', async ({ 
   await expectNoProblems(page);
   await page.context().close();
 });
+
+test('desktop: only the list pane scrolls in What\'s new, never the page', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/new');
+  await expect(page.locator('.whats-new__group').first()).toBeVisible();
+  const [pageHeight, windowHeight] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+  expect(pageHeight).toBe(windowHeight);
+  await page.context().close();
+});
