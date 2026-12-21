@@ -53,15 +53,6 @@ const GROUP_MS = 48 * 60 * 60 * 1000;
 const BULK_MS = 60 * 60 * 1000;
 const BULK_MIN = 5;
 
-// Which category an entry counts under (the Show menu's kinds).
-export function kindOf(entry) {
-  if (entry.kind === 'comment') return 'comments';
-  const { action } = entry.change;
-  if (action === 'motd') return 'motds';
-  if (action === 'open' || action === 'vacate') return 'shops';
-  return 'edits';
-}
-
 // Edits that could be part of a bulk run: one person's, the same change
 // ("edited icon") and note, not an undo.
 function bulkKey(entry) {

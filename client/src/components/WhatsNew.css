@@ -23,7 +23,7 @@
 }
 
 /* The plot: its icon, name (opens the card), owner and plot ID; on the
-   right, its counts by kind and its status, like a card's. */
+   right, its status, like a card's. */
 .whats-new__head {
   display: flex;
   align-items: center;
@@ -47,20 +47,6 @@
   margin-inline-start: auto;
   font-size: 0.875rem;
   white-space: nowrap;
-}
-
-.whats-new__counts {
-  display: inline-flex;
-  gap: 0.5rem;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.whats-new__count {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
 }
 
 .whats-new__icon {

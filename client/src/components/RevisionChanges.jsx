@@ -17,16 +17,14 @@ function keptLabel(kind, kept) {
 // `d.tags_fixed` / `d.images_fixed` when the reviewer changed the suggested
 // tags or images).
 // `kind` is the mod log's ('approve', 'publish', …); `fixedLabel` names an
-// edited field.
-function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
+// edited field. `inline` (What's new): the changes themselves, not folded.
+function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving', inline = false }) {
   const changes = d.changes ?? [];
   const fields = SHOP_FIELDS.filter((f) => [changes, d.resolved ?? [], d.edited ?? []].some((list) => list.some((x) => x.field === f)));
   const tags = d.tags && (d.tags.added.length > 0 || d.tags.removed.length > 0) ? d.tags : null;
   if (!fields.length && !tags && !hasImageChanges(d)) return null;
-  return (
-    <details className="revision-changes">
-      <summary>Show changes</summary>
-      <div className="revision-changes__list">
+  const list = (
+      <div className={`revision-changes__list${inline ? ' revision-changes__list--inline' : ''}`}>
         {fields.map((f) => {
           const change = changes.find((c) => c.field === f);
           const resolved = d.resolved?.find((x) => x.field === f);
@@ -58,6 +56,12 @@ function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving' }) {
         <ImageChanges images={d.images} icon={d.icon} fieldClass="revision-changes__field" labelClass="revision-changes__label" />
         {d.images_fixed && <p className="revision-changes__muted">Images {fixedLabel}</p>}
       </div>
+  );
+  if (inline) return list;
+  return (
+    <details className="revision-changes">
+      <summary>Show changes</summary>
+      {list}
     </details>
   );
 }

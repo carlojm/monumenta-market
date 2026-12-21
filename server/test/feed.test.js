@@ -94,3 +94,18 @@ test('only the plots and kinds asked for, 50 of those a page', async () => {
   assert.ok(page2.entries.every((e) => e.plot_id === P && e.kind === 'comment'));
   assert.equal((await feed({ plots: '' })).entries.length, 0, 'no plots: nothing');
 });
+
+test('one person\'s same edit at 5+ plots counts as one entry, and is never split across pages', async () => {
+  const all = (await as(null).get('/api/plots')).body.filter((p) => p.shop && p.id !== P);
+  const many = all.slice(0, 60).map((p) => p.id);
+  for (const plot of many) {
+    const r = await edit(as, 'ModTester', plot, { palette: 'Bulk fix' }, { summary: 'Same everywhere' });
+    assert.equal(r.status, 201, show(r));
+  }
+  const first = await feed();
+  const bulk = first.entries.filter((e) => e.change?.summary === 'Same everywhere');
+  assert.equal(bulk.length, 60, 'the whole run on one page');
+  assert.ok(first.entries.length > 60, 'and 49 more entries with it');
+  const second = await feed(first.next);
+  assert.ok(!second.entries.some((e) => e.change?.summary === 'Same everywhere'));
+});

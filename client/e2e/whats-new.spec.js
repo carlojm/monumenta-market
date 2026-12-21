@@ -33,7 +33,8 @@ test('the switch goes to /new, where one plot\'s recent changes are one group', 
   await expect(items.nth(2)).toContainText('ShopOwner edited');
   await expect(group.locator('time'), 'one time for entries made together').toHaveCount(1);
   await expect(items.locator('.shop-history__icon svg'), 'each row has its icon').toHaveCount(3);
-  await expect(group.locator('.whats-new__counts .visually-hidden')).toHaveText('1 edit, 1 comment, 1 MOTD');
+  await expect(items.nth(2).locator('.revision-changes__list'), 'the change itself, not folded').toContainText('Fresh stock');
+  await expect(group.getByText('Show changes')).toHaveCount(0);
   await expectNoProblems(page);
   await page.context().close();
 });
@@ -111,6 +112,23 @@ test('one person\'s same edit at 5 or more shops is one item, with the shops fol
   await expect(bulk.locator('.whats-new__shop')).toHaveCount(5);
   await bulk.locator('.whats-new__shop').first().click();
   await expect(page).toHaveURL(new RegExp(`/plot/(${plots.join('|')})$`));
+  await expectNoProblems(page);
+  await page.context().close();
+});
+
+test('a long change is cut to a few lines, and "more" shows the rest', async ({ browser }) => {
+  const long = Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of the new stock list`).join('\n');
+  expect((await edit(server.as, 'ShopOwner', P, { stock: long })).status).toBe(201);
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/new');
+  const row = page.locator('.whats-new__group').first().locator('.shop-history__item').first();
+  const more = row.getByRole('button', { name: 'more' });
+  await expect(more).toBeVisible();
+  const clamp = row.locator('.clamp');
+  expect(await clamp.evaluate((el) => el.scrollHeight > el.clientHeight + 20), 'cut off').toBe(true);
+  await more.click();
+  await expect(more).toHaveCount(0);
+  await expect(row.locator('.clamp'), 'focus moves to the changes').toBeFocused();
   await expectNoProblems(page);
   await page.context().close();
 });

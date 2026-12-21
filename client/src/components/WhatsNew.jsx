@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { DoorClosed, Megaphone, MessageSquare, Pencil, Store, Undo2 } from 'lucide-react';
-import { buildFeed, entryKey, feedFor, kindOf, loadMoreFeed } from '../lib/feed';
+import { buildFeed, entryKey, feedFor, loadMoreFeed } from '../lib/feed';
 import { UNDO, what } from '../lib/history';
 import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
@@ -33,27 +33,6 @@ function rowIcon(entry) {
   if (c.action === 'vacate') return <DoorClosed {...ICON} />;
   if (c.summary && UNDO.test(c.summary)) return <Undo2 {...ICON} />;
   return <Pencil {...ICON} />;
-}
-
-// The group's counts, by kind: an icon and a number each (screen readers
-// hear "2 edits, 3 comments").
-const COUNTS = [
-  { kind: 'edits', Icon: Pencil, one: 'edit', many: 'edits' },
-  { kind: 'comments', Icon: MessageSquare, one: 'comment', many: 'comments' },
-  { kind: 'motds', Icon: Megaphone, one: 'MOTD', many: 'MOTDs' },
-  { kind: 'shops', Icon: Store, one: 'shop opened or closed', many: 'shops opened or closed' },
-];
-
-function Counts({ entries }) {
-  const counts = COUNTS.map((c) => ({ ...c, n: entries.filter((e) => kindOf(e) === c.kind).length })).filter((c) => c.n);
-  return (
-    <span className="whats-new__counts">
-      <span className="visually-hidden">{counts.map((c) => `${c.n} ${c.n === 1 ? c.one : c.many}`).join(', ')}</span>
-      {counts.map(({ kind, Icon, n }) => (
-        <span key={kind} className="whats-new__count" aria-hidden="true"><Icon size={12} />{n}</span>
-      ))}
-    </span>
-  );
 }
 
 function Row({ icon, children }) {
@@ -98,7 +77,7 @@ function Entry({ entry, showTime }) {
   if (entry.kind === 'comment') return <Comment entry={entry} showTime={showTime} />;
   const c = entry.change;
   const posted = c.action === 'motd' && c.summary?.match(POSTED);
-  if (!posted) return <Change change={c} showTime={showTime} icon={rowIcon(entry)} />;
+  if (!posted) return <Change change={c} showTime={showTime} icon={rowIcon(entry)} inline />;
   return (
     <Row icon={rowIcon(entry)}>
       <div className="shop-history__head">
@@ -150,7 +129,7 @@ function Bulk({ item, byId, onSelectPlot }) {
 // plot's entries within 48 hours of its newest) and bulk items (lib/feed.js).
 // `plotIds`: the plots the search and filters show (null: all); `kinds`: the
 // Show menu's picks. A group's name opens the plot's card, like a card in
-// the list; its head also has its counts by kind and the shop's status.
+// the list; its head also has the shop's status, like a card's.
 function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
   // The server sends only these plots and kinds (lib/feed.js).
   const resource = useMemo(() => feedFor(plotIds, kinds), [plotIds, kinds]);
@@ -197,7 +176,6 @@ function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
                     <span className="whats-new__plot">{g.plotId}</span>
                   </div>
                   <div className="whats-new__meta">
-                    {g.entries.length > 1 && <Counts entries={g.entries} />}
                     <StatusLabel report={plot?.latest_report} />
                   </div>
                 </div>

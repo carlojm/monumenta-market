@@ -21,6 +21,11 @@
   border-left: 1px solid var(--border);
 }
 
+/* Shown as is (What's new): no fold above it, so no gap for one. */
+.revision-changes__list--inline {
+  margin-top: 0;
+}
+
 .revision-changes__field {
   display: flex;
   flex-direction: column;

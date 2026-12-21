@@ -1,4 +1,5 @@
 import { Suspense, use, useState } from 'react';
+import Clamp from './Clamp';
 import RevisionChanges from './RevisionChanges';
 import { UNDO, loadHistory, what } from '../lib/history';
 import { SHOP_FIELDS, maintainersOf } from '../lib/shopFields';
@@ -81,8 +82,10 @@ function HistoryPages({ plotId, first, restore }) {
 // One saved change (also What's new's, 7.33). An edit's changes are folded
 // under "Show changes" (RevisionChanges). `showTime` false: What's new leaves
 // out a time that's the same as the entry above.
-// `icon` (What's new): a small icon before the row, for the kind of change.
-export function Change({ change: c, restore, showTime = true, icon = null }) {
+// What's new passes `icon`, a small icon before the row for the kind of
+// change, and `inline`: the changes shown as they are (cut to a few lines,
+// with "more"), not folded under "Show changes".
+export function Change({ change: c, restore, showTime = true, icon = null, inline = false }) {
   const itemClass = `shop-history__item${icon ? ' shop-history__item--icon' : ''}`;
   const iconBox = icon && <span className="shop-history__icon" aria-hidden="true">{icon}</span>;
   // A MOTD (7.31): its line says what happened, then who.
@@ -112,7 +115,9 @@ export function Change({ change: c, restore, showTime = true, icon = null }) {
       </div>
       {summary && <p className="shop-history__note">“{summary}”</p>}
       {c.note && <p className="shop-history__note"><span className="plot-detail__muted">{c.reviewer ?? 'Reviewer'}:</span> “{c.note}”</p>}
-      {c.action === 'edit' && <RevisionChanges kind="publish" d={c} />}
+      {c.action === 'edit' && (inline
+        ? <Clamp><RevisionChanges kind="publish" d={c} inline /></Clamp>
+        : <RevisionChanges kind="publish" d={c} />)}
       {current && c.version && !sameVersion(c.version, current) && (
         <Restore change={c} current={current} {...restore} />
       )}
