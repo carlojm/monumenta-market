@@ -17,7 +17,7 @@ function Footer() {
       <div className="site-footer__also">
         <span id="footer-also">Also see:</span>
         <ul className="site-footer__links" aria-labelledby="footer-also">
-          <li><a href="https://sts.deepa.cat/">Spare the Sympathy</a> by Deepacat</li>
+          <li><a href="https://sts.deepa.cat/">Spare the Sympathy</a> by jkitter and Deepacat</li>
           <li><a href="https://odetomisery.vercel.app/">Oh the Misery (old)</a> by Albin et al.</li>
           <li><a href="https://tovle.net">Tovle</a> by me</li>
         </ul>

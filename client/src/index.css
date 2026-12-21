@@ -35,7 +35,7 @@ html {
 }
 
 :root {
-  --bg: #13150f;
+  --bg: #0e100b; /* was #13150f (12/20: trying darker) */
   --text: #d8d6c9;
   --text-muted: #8b8a7c;
   --border: #2c2e24;
@@ -45,7 +45,7 @@ html {
   --link-visited: #b09be0;
   --code-bg: #1c1f16;
   --sheet-bg: #191c13;
-  --footer-bg: #0c0d09;
+  --footer-bg: #080906; /* was #0c0d09 */
 
   /* Scrollbars (Modern Web Guidance: adapt scrollbar to contrast
      preferences): quiet, but the thumb keeps 3:1 against the page (3.5)
