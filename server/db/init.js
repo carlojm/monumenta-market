@@ -247,6 +247,28 @@ export function createSchema() {
   // Nov 2026: shops list the players who help run them (3.8).
   addColumnIfMissing('shops', 'maintainers', 'TEXT');
 
+  // Dec 2026 (7.35): player heads as default icons (lib/heads.js). The site
+  // fills these in itself; they aren't page fields. owner_uuid: the owner's
+  // Mojang UUID once found (cleared when the owner changes), so later checks
+  // don't depend on a name that can change hands. head_checked_at: the last
+  // check with Mojang (at most one a day per shop).
+  addColumnIfMissing('shops', 'owner_uuid', 'TEXT');
+  addColumnIfMissing('shops', 'head_checked_at', 'TEXT');
+  // Dec 2026 (7.31): the shop's MOTD, a line its owner or maintainers post
+  // without review. Only the latest is kept (each post is also a 'motd'
+  // revision, for History and the Mod log). It shows for 7 days from
+  // motd_posted_at; taking it down clears the time but keeps the text, for
+  // "Post again".
+  addColumnIfMissing('shops', 'motd', 'TEXT');
+  addColumnIfMissing('shops', 'motd_posted_at', 'TEXT');
+  // Set when someone removes the shop's icon: no head is added back on its own.
+  addColumnIfMissing('shops', 'no_head', 'INTEGER NOT NULL DEFAULT 0');
+  // An icon's source: 'upload', 'head' (the owner's skin) or 'default-head'
+  // (Steve: the owner has no skin of their own). source_ref: for heads, the
+  // skin's address, so a check can tell whether the skin changed.
+  addColumnIfMissing('images', 'source', "TEXT NOT NULL DEFAULT 'upload'");
+  addColumnIfMissing('images', 'source_ref', 'TEXT');
+
   // Nov 2026: players upload images (3.11). Older images were added by staff,
   // so they count as approved gallery images. `storage_key` is the file name
   // in storage without its ending (lib/images.js); old images have none.

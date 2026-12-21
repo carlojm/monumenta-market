@@ -226,7 +226,7 @@ export function discardImages(proposed, keep = []) {
 // What the browser needs to show an image in an edit (null if it's gone).
 export function imageInfo(id) {
   const image = id && getImageRow.get(id);
-  return image ? { id: image.id, kind: image.kind, url: image.url, card_url: image.card_url ?? image.url } : null;
+  return image ? { id: image.id, kind: image.kind, url: image.url, card_url: image.card_url ?? image.url, source: image.source } : null;
 }
 
 // Merges an edit onto the live shop. Returns { values, conflicts }: `values`
@@ -430,12 +430,17 @@ function applyImages(shopId, old, values, author, credit) {
   if ((values.icon_id ?? null) !== old.icon_id) {
     if (old.icon_id) removeImage.run(old.icon_id);
     if (values.icon_id) approveImage.run(0, values.icon_id);
+    setNoHead.run(values.icon_id ? 0 : 1, shopId);
     addLogEntry(shopId, author, `icon ${values.icon_id ? (old.icon_id ? 'replaced' : 'added') : 'removed'}${credit}`);
     changed.push('icon');
   }
   return changed;
 }
 
+// A different owner: start over (7.35). The next save looks them up.
+const clearOwnerUuid = db.prepare('UPDATE shops SET owner_uuid = NULL, head_checked_at = NULL WHERE id = ?');
+// Removing the icon means "no icon": no head comes back on its own (7.35).
+const setNoHead = db.prepare('UPDATE shops SET no_head = ? WHERE id = ?');
 const updateShop = (shopId, values, fields) => db.prepare(
   `UPDATE shops SET ${[...fields.map((f) => `${f} = @${f}`), 'updated_at = CURRENT_TIMESTAMP'].join(', ')} WHERE id = @id`,
 ).run({ ...Object.fromEntries(fields.map((f) => [f, values[f]])), id: shopId });
@@ -485,6 +490,7 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
   const imagesChanged = 'image_ids' in values ? applyImages(shop.id, old, values, author, credit) : [];
   // Tag- and image-only edits still count as an update to the page.
   if (fields.length || added.length || removed.length || imagesChanged.length) updateShop(shop.id, values, fields);
+  if (fields.includes('owner')) clearOwnerUuid.run(shop.id);
   const changed = [...fields, ...(added.length || removed.length ? ['tags'] : []), ...imagesChanged];
   return { old_values: old, new_values: snapshotOf({ ...values, id: shop.id }), changed };
 }
@@ -496,7 +502,8 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
 // revisions row: the undo is saved as the change it makes.
 // --- Undoing an applied revision (an owner's Undo, a moderator's Revert) ---
 
-const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' ORDER BY id DESC");
+// (A MOTD isn't a change to the page: it never stands in the way of an undo.)
+const appliedOn = db.prepare("SELECT id, part_of, reverts FROM revisions WHERE plot_id = ? AND status = 'approved' AND action != 'motd' ORDER BY id DESC");
 const revisionRow = db.prepare('SELECT * FROM revisions WHERE id = ?');
 const moveOf = db.prepare("SELECT * FROM revisions WHERE part_of = ? AND action = 'vacate'");
 

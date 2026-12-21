@@ -9,6 +9,7 @@ import PendingEdits from './PendingEdits';
 import ShopEditForm from './ShopEditForm';
 import ShopHistory from './ShopHistory';
 import StatusLabel from './StatusLabel';
+import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
@@ -743,6 +744,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <>
 
           <dl className="plot-detail__meta">
+            {shop && detail && <ShopMotd plotId={plot.id} shop={shop} account={account} onChanged={reload} />}
             {shop && (
               <>
                 <dt>{shop.guild_name ? 'Guild' : 'Owner'}</dt>

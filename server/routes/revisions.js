@@ -13,6 +13,9 @@
 //                                           shop, with can_review false where only a mod or the owner may approve)
 //   GET  /revisions/mine?offset=&withdrawn= your own edits, newest first, 20 at a time
 //   GET  /plots/:id/history?offset=         a plot's saved changes, public, newest first, 20 at a time
+//   GET  /feed?plots=&kinds=&at=&kind=&id=  What's new (7.33): saved changes and comments from the last 90
+//                                           days, public, newest first, 50 at a time (after the last entry of
+//                                           the page before: at, kind, id); only these plots and kinds if given
 //   POST /revisions/:id/approve {values?, note?}  `values` resolves conflicts or fixes typos
 //   POST /revisions/:id/reject  {note?}
 //   POST /revisions/:id/undo                the author of a Force edit puts the page back
@@ -32,6 +35,7 @@ import {
 } from '../lib/revisions.js';
 import { SHOP_FIELDS, getCurrentShop, getPlot, getShop } from '../lib/shops.js';
 import { tagsForShop } from '../lib/tags.js';
+import { headAfterSave } from '../lib/heads.js';
 
 const router = express.Router();
 
@@ -148,6 +152,7 @@ router.post('/plots/:id/revisions', revisionLimit, (req, res) => {
       logRevision(req, 'publish', { revisionId: id, plotId: plot.id, ...made(action, applied), summary: row.summary, resolved });
       return { id, changed: applied.changed };
     })();
+    headAfterSave(plot.id); // in the background (7.35b)
     return res.status(201).json({ status: 'approved', ...result });
   }
 
@@ -217,7 +222,7 @@ router.get('/revisions/pending', (req, res) => {
 const MINE_PAGE = 20;
 const myRevisions = db.prepare(`
   SELECT r.*, rv.name AS reviewer_name FROM revisions r LEFT JOIN accounts rv ON rv.id = r.reviewer_id
-  WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL
+  WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL AND r.action != 'motd'
   ORDER BY r.created_at DESC, r.id DESC LIMIT @limit OFFSET @offset
 `);
 const countWithdrawn = db.prepare("SELECT count(*) FROM revisions WHERE author_id = ? AND status = 'withdrawn'").pluck();
@@ -274,6 +279,17 @@ const earlierLines = db.prepare(`
   ORDER BY c.created_at DESC, c.id DESC LIMIT @limit
 `);
 
+// A saved change, as History and What's new show it.
+function savedChange(r) {
+  return {
+    id: r.id, action: r.action, direct: !!r.direct, author: r.author_name ?? null,
+    reviewer: r.direct ? null : r.reviewer_name ?? null, summary: r.summary, note: r.review_note,
+    saved_at: r.reviewed_at ?? r.created_at, part_of: r.part_of,
+    ...made(r.action, { old_values: parse(r.old_values), new_values: parse(r.new_values) }),
+    moved_from: movedBy.get(r.id)?.plot_id ?? null,
+  };
+}
+
 // Public, like a wiki's History tab: only saved changes (approved
 // suggestions, Force edits, undos, moves). Suggestions that were rejected or
 // withdrawn stay with their author (Your edits) and staff (the Mod log).
@@ -289,17 +305,128 @@ router.get('/plots/:id/history', (req, res) => {
   const rows = plotHistory.all(plot.id, HISTORY_PAGE + 1, offset);
   const current = getCurrentShop.get(plot.id);
   const changes = rows.slice(0, HISTORY_PAGE).map((r) => ({
-    id: r.id, action: r.action, direct: !!r.direct, author: r.author_name ?? null,
-    reviewer: r.direct ? null : r.reviewer_name ?? null, summary: r.summary, note: r.review_note,
-    saved_at: r.reviewed_at ?? r.created_at, part_of: r.part_of,
-    ...made(r.action, { old_values: parse(r.old_values), new_values: parse(r.new_values) }),
-    moved_from: movedBy.get(r.id)?.plot_id ?? null,
+    ...savedChange(r),
     ...(r.action === 'edit' && current && r.shop_id === current.id && { version: parse(r.new_values) }),
   }));
   const hasMore = rows.length > HISTORY_PAGE;
   const earlier = hasMore ? undefined : earlierLines.all({ plot: plot.id, before: firstRevisionAt.get(plot.id), limit: EARLIER_MAX })
     .map(({ id, body, author, created_at: at, ...shop }) => ({ id, body, author, created_at: at, shop: shopName(shop) }));
   res.json({ changes, hasMore, ...(earlier && { earlier }) });
+});
+
+// --- What's new (7.33) ---
+
+const FEED_PAGE = 50;
+const FEED_DAYS = 90;
+// One timeline of saved changes and people's comments (not the automatic
+// Update lines), newest first. Many imported comments share a time, so a
+// page starts after the last one's (at, kind, id), not just its time.
+const feedPage = db.prepare(`
+  SELECT * FROM (
+    SELECT 'change' AS kind, r.id, r.plot_id, COALESCE(r.reviewed_at, r.created_at) AS at,
+      CASE WHEN r.action = 'motd' THEN 'motds' WHEN r.action IN ('open', 'vacate') THEN 'shops' ELSE 'edits' END AS shows
+    FROM revisions r WHERE r.status = 'approved'
+    UNION ALL
+    SELECT 'comment', c.id, s.plot_id, c.created_at, 'comments' FROM comments c JOIN shops s ON s.id = c.shop_id
+    WHERE c.is_system = 0 AND c.status = 'approved' AND c.deleted_at IS NULL
+  )
+  WHERE at > datetime('now', '-${FEED_DAYS} days') AND (@at IS NULL OR (at, kind, id) < (@at, @kind, @id))
+    AND (@plots IS NULL OR plot_id IN (SELECT value FROM json_each(@plots)))
+    AND (@kinds IS NULL OR shows IN (SELECT value FROM json_each(@kinds)))
+  ORDER BY at DESC, kind DESC, id DESC LIMIT @limit
+`);
+const feedRevision = db.prepare(`
+  SELECT r.*, a.name AS author_name, rv.name AS reviewer_name FROM revisions r
+  LEFT JOIN accounts a ON a.id = r.author_id LEFT JOIN accounts rv ON rv.id = r.reviewer_id WHERE r.id = ?
+`);
+const feedComment = db.prepare(`
+  SELECT c.id, c.body, c.created_at, COALESCE(a.name, c.author) AS author, a.id IS NOT NULL AS verified
+  FROM comments c LEFT JOIN accounts a ON a.id = c.account_id WHERE c.id = ?
+`);
+
+const FEED_KINDS = ['edits', 'comments', 'motds', 'shops'];
+// "a,b,c" as a JSON list for json_each, or null when not given. Only plot-ID
+// shaped values (the search and filters can send every plot: 200 at most).
+function listParam(value, keep) {
+  if (typeof value !== 'string') return null;
+  return JSON.stringify(value.split(',').filter(keep).slice(0, 400));
+}
+
+// One person's same edit at many plots within an hour (the head check,
+// auto-tagging) is one item in What's new (the client's buildFeed draws it),
+// so a page counts it as one entry and never splits it: a run of at least
+// BULK_MIN plots counts once.
+const BULK_MS = 60 * 60 * 1000;
+const BULK_MIN = 5;
+const READ_ROWS = 200; // read this many at a time
+const MOST_ROWS = 2000; // a page never reads more than this
+const timeOf = (at) => Date.parse(`${at.replace(' ', 'T')}Z`);
+
+// Same person, same note, same fields changed; not an undo.
+function bulkKey(c) {
+  if (c.action !== 'edit' || !c.author || /^(Undo|Revert) of #\d+$/.test(c.summary ?? '')) return null;
+  const tags = c.tags && (c.tags.added.length || c.tags.removed.length);
+  return JSON.stringify([c.author, c.summary ?? '', (c.changes ?? []).map((f) => f.field), !!tags, !!c.icon, !!c.images]);
+}
+
+function feedEntry(r) {
+  return {
+    kind: r.kind, plot_id: r.plot_id, at: r.at,
+    ...(r.kind === 'change'
+      ? { change: savedChange(feedRevision.get(r.id)) }
+      : { comment: (({ verified, ...c }) => ({ ...c, verified: !!verified }))(feedComment.get(r.id)) }),
+  };
+}
+
+// Each entry: { kind, plot_id, at, change | comment }. `next` is where the
+// next page starts (null on the last one). `plots` and `kinds` (comma lists)
+// narrow it to what the search, filters and Show menu pick, so each page
+// is 50 of those (a bulk run counting as one).
+router.get('/feed', (req, res) => {
+  const { at = null, kind = null } = req.query;
+  const id = Number.parseInt(req.query.id, 10);
+  let from = typeof at === 'string' && ['change', 'comment'].includes(kind) && Number.isInteger(id) ? { at, kind, id } : { at: null, kind: null, id: null };
+  const plots = listParam(req.query.plots, (p) => /^[a-z0-9-]{1,40}$/.test(p));
+  const kinds = listParam(req.query.kinds, (k) => FEED_KINDS.includes(k));
+
+  const entries = [];
+  const runs = new Map(); // bulk key -> its latest run
+  const allRuns = [];
+  let single = 0; // entries that can't be part of a run
+  const count = () => single + allRuns.reduce((n, run) => n + (run.plots.size >= BULK_MIN ? 1 : run.size), 0);
+  let next = null;
+  read: for (;;) {
+    const rows = feedPage.all({ ...from, plots, kinds, limit: READ_ROWS });
+    for (const r of rows) {
+      const t = timeOf(r.at);
+      if (count() >= FEED_PAGE || entries.length >= MOST_ROWS) {
+        // Full: stop once no run could still go on (an hour past its newest).
+        const going = allRuns.some((run) => run.size > 1 && run.newest - t <= BULK_MS);
+        if (!going || entries.length >= MOST_ROWS) {
+          const last = entries.at(-1);
+          next = { at: last.at, kind: last.kind, id: last.kind === 'change' ? last.change.id : last.comment.id };
+          break read;
+        }
+      }
+      const entry = feedEntry(r);
+      entries.push(entry);
+      const key = entry.change && bulkKey(entry.change);
+      if (!key) { single += 1; continue; }
+      const run = runs.get(key);
+      if (run && run.newest - t <= BULK_MS) {
+        run.size += 1;
+        run.plots.add(r.plot_id);
+      } else {
+        const fresh = { newest: t, size: 1, plots: new Set([r.plot_id]) };
+        runs.set(key, fresh);
+        allRuns.push(fresh);
+      }
+    }
+    if (rows.length < READ_ROWS) break;
+    const last = rows.at(-1);
+    from = { at: last.at, kind: last.kind, id: last.id };
+  }
+  res.json({ entries, next });
 });
 
 // --- Approve and reject ---
@@ -382,6 +509,7 @@ router.post('/revisions/:id/approve', (req, res) => {
     });
     return { changed: applied.changed };
   })();
+  headAfterSave(revision.plot_id); // in the background (7.35b)
   res.json({ status: 'approved', ...result });
 });
 

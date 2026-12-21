@@ -1,0 +1,141 @@
+import { Star } from 'lucide-react';
+import { memo } from 'react';
+import { cardNames as names } from '../lib/plots';
+import { timeAgo } from '../lib/reports';
+import StatusLabel from './StatusLabel';
+import './PlotCards.css';
+import './TagChips.css';
+
+
+function Snippet({ snippet }) {
+  return (
+    <p className="plot-card__line">
+      <span className="plot-card__field">{snippet.field}: </span>
+      {snippet.before}
+      <mark>{snippet.highlight}</mark>
+      {snippet.after}
+    </p>
+  );
+}
+
+// The tags in the match box: the shop's categories (what kind of shop it
+// is), and the stock tags the search or a tag filter found, marked.
+function boxTags(shop, found) {
+  return (shop?.tags ?? []).filter((t) => t.kind === 'category' || found.has(t.id))
+    .map((t) => ({ ...t, found: found.has(t.id) }));
+}
+
+// One shop. The name is the button that opens it; its ::after covers the
+// whole card and the match box under it, so a click anywhere opens it while
+// the keyboard and screen readers get one stop per shop. A starred shop gets
+// a star in the corner; it's only a sign (unstar from the shop's page).
+// `searchTags` / `filterTags`: the shop's tag ids the search / a tag filter
+// found (Sets), or null when there's no search / filter. The box shows when
+// either is on.
+// memo: while searching, a card whose props didn't change isn't redrawn.
+// "1h", "2d": timeAgo without "ago", after the MOTD's closing quote.
+// MOTDs longer than this (of 40) get the smaller size.
+const MOTD_SMALL_AFTER = 24;
+
+const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
+
+const EMPTY = new Set(); // one shared empty set, so cards keep equal props
+
+const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, onSelectPlot }) {
+  const { shop, latest_report: report } = plot;
+  const { title, owner } = names(shop);
+  const listing = !dimmed && (searchTags || filterTags);
+  const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
+  const hasMatch = snippet || context || about || tags.length > 0;
+  return (
+    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}`}>
+      {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
+      <div className="plot-card__body">
+        <div className="plot-card__row">
+          {shop?.icon && (
+            // Beside the name, so screen readers skip it (alt="").
+            <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
+          )}
+          <div className="plot-card__names">
+            {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
+            <p className="plot-card__title">
+              <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
+                {title}
+                {shop && starred && <span className="visually-hidden">, starred</span>}
+              </button>
+              {owner && <span className="plot-card__owner">{owner}</span>}
+            </p>
+            {/* The MOTD (7.31) while it shows, under the name: in quotes (the
+                owner's voice), then how long ago. No label: the page has one. A
+                longer one is a step smaller, so more of them fit on one line. */}
+            {shop?.motd && (
+              <p className={`plot-card__motd${shop.motd.length > MOTD_SMALL_AFTER ? ' plot-card__motd--long' : ''}`}>
+                <q>{shop.motd}</q>
+                {shop.motd_at && <span className="plot-card__age">{shortAgo(shop.motd_at)}</span>}
+              </p>
+            )}
+          </div>
+          {shop && (report || shop.last_edit_at) && (
+            <div className="plot-card__status">
+              {report && (
+                <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
+              )}
+              {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+            </div>
+          )}
+        </div>
+      </div>
+      {hasMatch && (
+        <div className="plot-card__match">
+          {snippet && <Snippet snippet={snippet} />}
+          {context && <Snippet snippet={context} />}
+          {/* Cut to 3 lines by CSS only, so the whole text is still there for
+              Find in page and screen readers. */}
+          {about && <p className="plot-card__line plot-card__about">{about}</p>}
+          {tags.length > 0 && (
+            <ul className="tag-chips plot-card__tags" aria-label="Tags">
+              {tags.map((t) => (
+                <li key={t.id} className={`tag-chip${t.color ? '' : ' tag-chip--plain'}${t.found ? ' plot-card__tag--found' : ''}`}
+                  style={t.color ? { '--tag-color': t.color } : undefined}>
+                  {t.name}
+                  {t.found && <span className="visually-hidden"> (matches)</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </li>
+  );
+});
+
+// The list of shops as cards (7.30). `rows` arrive already sorted (see
+// lib/sort.js). Under each card, a match box says why it's in the list:
+// - searching: where the text matched (`searchResults.snippets`);
+// - a tag filter alone: where its tags appear in the shop's text
+//   (`tagMatches`), or the About when they don't (cut to 3 lines);
+// - either way, the shop's category tags and any tags found, marked;
+// - neither: no box.
+// `starred`: the starred plot ids (starred from the shop's page).
+function PlotCards({ rows, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
+  return (
+    <ul className="plot-cards" aria-label="Shops">
+      {rows.map((plot) => {
+        const snippet = searchResults?.snippets[plot.id];
+        const tagMatch = tagMatches?.[plot.id];
+        const context = snippet ? null : tagMatch?.context;
+        const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
+        return (
+          <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
+            dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
+            starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
+            searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
+            filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
+        );
+      })}
+    </ul>
+  );
+}
+
+// memo: skipped when its props haven't changed (App, while typing a search).
+export default memo(PlotCards);

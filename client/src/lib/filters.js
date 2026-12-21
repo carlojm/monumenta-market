@@ -116,10 +116,10 @@ function tagContext(shop, tags) {
   return null;
 }
 
-// For the table's Match column: plot id -> { names, context }, the shop's tags
-// that an "any" or "all" tag filter asked for, and where they show up in its
-// text (or null). null when no such filter is on ("none" filters have nothing
-// to show).
+// For the match box under each card: plot id -> { ids, context }, the ids of
+// the shop's tags that an "any" or "all" tag filter asked for (a Set), and
+// where they show up in its text (or null). null when no such filter is on
+// ("none" filters have nothing to show).
 export function filterMatches(plots, filters) {
   const wanted = new Set(filters
     .filter((f) => f.type === 'tags' && isActive(f) && f.mode !== 'none')
@@ -127,7 +127,7 @@ export function filterMatches(plots, filters) {
   if (wanted.size === 0) return null;
   return Object.fromEntries(plots.map((p) => {
     const tags = (p.shop?.tags ?? []).filter((t) => wanted.has(t.id));
-    return [p.id, { names: tags.map((t) => t.name), context: tags.length ? tagContext(p.shop, tags) : null }];
+    return [p.id, { ids: new Set(tags.map((t) => t.id)), context: tags.length ? tagContext(p.shop, tags) : null }];
   }));
 }
 

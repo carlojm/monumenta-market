@@ -341,7 +341,7 @@ dialog.plot-detail__dialog:focus {
 
 @media (pointer: coarse) {
   .plot-detail__header {
-    --action-size: 2.25rem;
+    --action-size: var(--tap-target);
   }
 }
 
@@ -655,8 +655,8 @@ dialog.plot-detail__dialog:focus {
   .plot-detail__sheet .tag-chip--add,
   .plot-detail__submit,
   .plot-detail__notice button {
-    min-block-size: 2.25rem;
-    min-inline-size: 2.25rem;
+    min-block-size: var(--tap-target);
+    min-inline-size: var(--tap-target);
   }
 
   .plot-detail__history summary,
@@ -678,7 +678,7 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__tabs [role='tab'] {
   position: relative;
   flex: none;
-  min-block-size: 2.25rem;
+  min-block-size: var(--tap-target);
   padding: 0.25rem 0;
   border: none;
   border-radius: 0;
@@ -735,7 +735,8 @@ dialog.plot-detail__dialog:focus {
 @media (pointer: coarse) {
   .plot-detail__past-comments summary,
   .plot-detail__outdated-comments summary {
-    padding-block: 0.5rem; /* 36px tall */
+    padding-block: calc((var(--tap-target) - 1lh) / 2); /* 36px tall */
+    min-block-size: var(--tap-target); /* (the padding alone can round to 35.98) */
   }
 }
 

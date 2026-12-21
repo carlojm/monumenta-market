@@ -1,5 +1,5 @@
 // The parts reworked without useEffect (4.11) that no other test covered:
-// the admin Tags, Auto-tag, Comments and Accounts pages, the plot editor's
+// the admin Tags, Tools (Auto-tag, heads), Comments and Accounts pages, the plot editor's
 // leave warning, the toolbar menus closing, and the phone/desktop switch.
 
 import { expect, test } from '@playwright/test';
@@ -37,7 +37,12 @@ test('admin Tags: Retire moves a tag to "Retired tags", and Bring back returns i
   await page.getByPlaceholder('Find a tag (names and aliases)…').fill('');
 });
 
-test('admin Auto-tag: confident matches start ticked; a click unticks; adding works', async () => {
+test('admin Tools (admins only): Auto-tag: confident matches start ticked; a click unticks; adding works', async ({ browser }) => {
+  await expect(adminTab('Tools'), 'not for moderators').toHaveCount(0);
+  const modPage = page;
+  page = await pageAs(browser, server, 'AdminTester', DESKTOP);
+  await page.goto('/admin');
+  await adminTab('Tools').click();
   await page.getByText('Auto-tag shops from their descriptions').click();
   const bar = page.locator('.admin-autotag__bar');
   await expect(bar).toContainText('tags ticked');
@@ -53,6 +58,20 @@ test('admin Auto-tag: confident matches start ticked; a click unticks; adding wo
   await expect(bar, 'what is left starts unticked').toContainText('0 tags ticked');
   expect(query("SELECT count(*) AS n FROM revisions WHERE summary = 'Auto-tagged from the description'").n).toBeGreaterThan(before);
   await expectNoProblems(page);
+  await page.context().close();
+  page = modPage;
+});
+
+test('admin Tools: Check heads runs on the server and reports back', async ({ browser }) => {
+  // The test server has no Mojang to ask (server/test/heads.test.js has a
+  // fake one), so every shop fails: this checks the page, not the heads.
+  const admin = await pageAs(browser, server, 'AdminTester', DESKTOP);
+  await admin.goto('/admin');
+  await admin.locator('.admin-page__tabs').getByRole('button', { name: 'Tools', exact: true }).click();
+  await admin.getByRole('button', { name: 'Check heads' }).click();
+  await expect(admin.getByRole('status')).toHaveText(/^Done: \d+ failed\.$/);
+  await expect(admin.getByRole('button', { name: 'Check heads' })).toBeEnabled();
+  await admin.context().close();
 });
 
 test('admin Comments: lists, searches as you type, deletes', async () => {

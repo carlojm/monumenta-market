@@ -133,6 +133,20 @@
   flex: 1;
 }
 
+/* The cards' own width decides one or two columns (PlotCards.css). The
+   padding, undone by the margin, makes room above and left of the cards for
+   a starred card's corner star, which sticks out: on desktop this is a
+   scroll area, which would cut it off. */
+.app-main__rows {
+  container-type: inline-size;
+  /* The anchor for anything positioned inside (like screen-reader-only
+     text), so it stays in this pane; on desktop it otherwise stretched the
+     whole page in What's new, whose groups aren't positioned like cards. */
+  position: relative;
+  padding: 0.5rem 0 0 0.5rem;
+  margin: -0.5rem 0 0 -0.5rem;
+}
+
 .app-main__empty {
   margin: 0;
   color: var(--text-muted);
@@ -151,14 +165,14 @@
   min-width: 0;
 }
 
-/* Search stacked above the table. */
+/* Search stacked above the list. */
 .app-main__list-body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-/* Desktop: map on the left (always in view), search + table on the right. */
+/* Desktop: map on the left (always in view), search + list on the right. */
 @media (min-width: 900px) {
   /* App proportions (unslop): fluid up to 1600 wide, with 32 of padding at
      the sides. Long text in the card keeps a readable line length on its own
@@ -219,10 +233,12 @@
     padding-bottom: 1.25rem;
   }
 
-  /* A little room between the card (or the table) and the scrollbar beside
-     it, so the card's border doesn't run into it. */
+  /* A little room between the card (or the list) and the scrollbar beside
+     it, so the card's border doesn't run into it. On the left, room for a
+     starred card's corner star (undone by the margin, so nothing moves). */
   .app-main > .app-main__list {
-    padding-inline-end: 0.5rem;
+    padding-inline: 0.5rem;
+    margin-inline-start: -0.5rem;
   }
 
   /* The map's column reserves the scrollbar's room on both sides, so the
@@ -233,8 +249,8 @@
     padding-inline: 0.5rem;
   }
 
-  /* No card: the search stays on top, and only the table scrolls under it,
-     so its scrollbar starts at the table. */
+  /* No card: the search stays on top, and only the list scrolls under it,
+     so its scrollbar starts at the list. */
   .app-main__list .app-main__list-body {
     height: 100%;
   }
@@ -247,14 +263,6 @@
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     padding-inline-end: 0.5rem;
-  }
-
-  /* The column headers stay visible while the rows scroll. */
-  .app-main__list .plot-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--bg);
   }
 
   /* Card open: the left column holds the map, then the search and the whole
@@ -274,6 +282,56 @@
     padding-block: 0.5rem 0.25rem;
   }
 }
+/* Phones: the list holds at least a screen's height, so switching Shops |
+   What's new (while the feed loads, or to a short list) never makes the page
+   shorter than where you are, which would snap it to the top. Desktop's
+   list is its own scroll pane, so it doesn't need this. */
+@media (max-width: 899.98px) {
+  .app-main__rows {
+    min-block-size: 100svh;
+  }
+}
+
+/* Shops | What's new (7.33), above the search: two links, the current one
+   on a raised step with a hairline, like a selected tab. */
+.view-switch {
+  display: flex;
+  gap: 0.25rem;
+  margin-block-end: 0.5rem;
+}
+
+.view-switch__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+/* :visited too, or the site's purple for visited links wins. */
+.view-switch__link:visited {
+  color: var(--text-muted);
+}
+
+.view-switch__link:hover {
+  color: var(--text);
+}
+
+.view-switch__link[aria-current='page'] {
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+@media (pointer: coarse) {
+  .view-switch__link {
+    min-block-size: var(--tap-target);
+  }
+}
+
 /* --- Admin (functional only; visual cleanup is a TODO) --- */
 .admin-page {
   padding: 1rem;
@@ -655,7 +713,7 @@
 
 @media (pointer: coarse) {
   .admin-modlog__filters button {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }
 
@@ -991,4 +1049,35 @@
 .app-main__card,
 .app-main__list-wrap {
   display: contents;
+}
+
+/* Admin → Tools (AdminTools.jsx). */
+.admin-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.admin-tools__section h3 {
+  margin: 0 0 0.25rem;
+}
+
+.admin-tools__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 0.5rem;
+}
+
+.admin-tools__status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.admin-tools__progress {
+  inline-size: min(100%, 24rem);
+  margin-block-start: 0.5rem;
+  accent-color: var(--accent);
 }

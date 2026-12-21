@@ -225,9 +225,9 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
 
   page = await pageAs(browser, server, 'ModTester', DESKTOP);
   await page.goto('/');
-  const row = page.getByRole('row').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
+  const row = page.locator('.plot-card').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
   await expect(row).toBeVisible();
-  await expect(page.locator('.plot-table__icon'), 'no shop has one yet: no icon space').toHaveCount(0);
+  await expect(page.locator('.plot-card__icon'), 'no shop has one yet: no icon space').toHaveCount(0);
   await page.goto(`/plot/${P}`);
   const item = await openPending();
   await expect(item.getByRole('img', { name: 'Icon, added' })).toBeVisible();
@@ -236,13 +236,20 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await expect(page.locator('.plot-detail__shop-icon')).toBeVisible();
 
   await page.goto('/');
-  const icon = row.locator('img.plot-table__icon');
+  const icon = row.locator('img.plot-card__icon');
   await expect(icon).toBeVisible();
   expect(await icon.evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([128, 128]);
+  // On the map too (7.34), in the middle of its square, only for this shop.
+  await expect(page.locator('.market-map__icon')).toHaveCount(1);
+  const [square, onMap] = await Promise.all([
+    page.getByRole('button', { name: new RegExp(`\\(${P}\\)$`) }).boundingBox(),
+    page.locator('.market-map__icon').boundingBox(),
+  ]);
+  expect(Math.abs((square.x + square.width / 2) - (onMap.x + onMap.width / 2))).toBeLessThan(1);
   // Shops without one take no room for it: their name starts further left.
   const [mine, other] = await Promise.all([
-    row.locator('.plot-table__open').boundingBox(),
-    page.getByRole('row').filter({ has: page.locator('[data-plot-id="corridors-1"]') }).locator('.plot-table__open').boundingBox(),
+    row.locator('.plot-card__open').boundingBox(),
+    page.locator('.plot-card').filter({ has: page.locator('[data-plot-id="corridors-1"]') }).locator('.plot-card__open').boundingBox(),
   ]);
   expect(mine.x - other.x).toBeGreaterThan(20);
   await expectNoProblems(page);
@@ -307,4 +314,25 @@ test('the plot editor has the images part, and a moderator adds a screenshot the
   expect((await server.as(null).get(`/api/plots/${P}`)).body.shop.images.length).toBe(before + 1);
   await expectNoProblems(page);
   await page.context().close();
+});
+
+test("the owner's head (7.35b): a button beside Add icon, not on guild shops; problems are explained", async ({ browser }) => {
+  // No Mojang in the browser tests (server/test/heads.test.js has a fake
+  // one): the button's request fails, and the form says so.
+  const p = await pageAs(browser, server, 'ModTester', DESKTOP);
+  await p.goto('/plot/corridors-3');
+  await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.locator('.shop-edit__choice').first().click();
+  const owner = (await server.as(null).get('/api/plots/corridors-3')).body.shop.owner;
+  const head = p.locator('.shop-edit').getByRole('button', { name: `Use ${owner}'s head` });
+  await head.click();
+  await expect(p.locator('.shop-edit').getByRole('alert')).toHaveText("Couldn't get the head from Mojang right now. Try again later.");
+  await expect(head, 'ready to try again').toBeEnabled();
+  await expectNoProblems(p, { statuses: [503] });
+
+  await p.goto('/plot/eastguild-1');
+  await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.locator('.shop-edit__choice').first().click();
+  await expect(p.locator('.shop-edit').getByRole('button', { name: /head$/ }), 'a guild has no one head').toHaveCount(0);
+  await p.context().close();
 });

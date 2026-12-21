@@ -8,14 +8,14 @@
 //   PUT  /tag-groups/:id {color}                           a group's fallback color
 //   POST /tags/:id/approve {add_to_shop?}                  approve a suggestion (to the end of its group)
 //   POST /tags/:id/reject                                  reject (delete) a suggestion
-//   POST /tags/auto-apply {shops: [{plot_id, tag_ids}]}    add tags to many shops (never removes)
+//   POST /tags/auto-apply {shops: [{plot_id, tag_ids}]}    add tags to many shops (never removes); admins only (Tools)
 //
 // Once tags are edited here, the site is the real list: rerunning tags:load
 // would overwrite these edits with tags.json.
 
 import express from 'express';
 import db from '../db/init.js';
-import { requireModerator } from '../middleware/adminAuth.js';
+import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
 import { KINDS, checkTagIds, cleanTag, endOfGroup, isHex, sameName, setShopTags } from '../lib/tags.js';
 import { addLogEntry } from '../lib/shopLog.js';
@@ -191,7 +191,7 @@ const MAX_AUTO_TAG_SHOPS = 500;
 const currentShop = db.prepare('SELECT * FROM shops WHERE plot_id = ? AND closed_at IS NULL');
 const shopTagIds = db.prepare('SELECT tag_id FROM shop_tags WHERE shop_id = ?');
 
-router.post('/tags/auto-apply', requireModerator, (req, res) => {
+router.post('/tags/auto-apply', requireAdmin, (req, res) => {
   const list = req.body.shops;
   if (!Array.isArray(list) || list.length > MAX_AUTO_TAG_SHOPS) {
     return res.status(400).json({ error: `shops must be a list of at most ${MAX_AUTO_TAG_SHOPS}` });

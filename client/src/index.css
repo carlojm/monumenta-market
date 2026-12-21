@@ -60,12 +60,21 @@ html {
   --radius-control: 8px; /* buttons, inputs */
   --radius-card: 12px;   /* cards and sheets */
 
+  /* The smallest tap target on touch screens. In px, not rem: the site's
+     90% text size (below) shouldn't shrink what a finger has to hit. */
+  --tap-target: 36px;
+
   --sans: 'OpenRunde', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Courier New', monospace;
 
   color-scheme: dark;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  font: 400 16px/1.5 var(--sans);
+  /* 90%: the whole site a step smaller (7.36: testers liked it at 90%
+     zoom). Sizes are in rem, so text, spacing and controls all follow; a
+     percentage (not 16px) keeps the reader's own browser text size setting.
+     Media queries in rem still use the browser's default size, so
+     breakpoints don't move. */
+  font: 400 90%/1.5 var(--sans);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;

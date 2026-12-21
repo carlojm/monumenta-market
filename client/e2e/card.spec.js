@@ -16,12 +16,13 @@ const path = () => new URL(page.url()).pathname;
 test('phone: the card is a modal dialog that keeps focus inside', async ({ browser }) => {
   page = await pageAs(browser, server, 'Tester', PHONE);
   await page.goto('/');
-  firstRow = page.locator('.plot-table__open').first();
+  firstRow = page.locator('.plot-card__open').first();
   firstId = await firstRow.getAttribute('data-plot-id');
   const firstName = (await firstRow.textContent()).trim();
   await firstRow.focus();
   await page.keyboard.press('Enter');
-  dialog = page.getByRole('dialog', { name: firstName });
+  // The card says "[TAG] Name" for a guild; the page's title is the name.
+  dialog = page.getByRole('dialog', { name: firstName.replace(/^\[[^\]]+\] /, '') });
   await expect(dialog).toBeVisible();
   expect(await page.evaluate(() => document.querySelector('dialog').matches(':modal')), 'modal').toBe(true);
   expect((await focusedInfo(page)).inDialog, 'focus moved inside').toBe(true);
@@ -112,7 +113,7 @@ test('phone: tap targets', async () => {
 test('a narrow desktop window: centered, and scrolling stays in the card', async ({ browser }) => {
   const m = await pageAs(browser, server, null, { viewport: { width: 800, height: 700 } });
   await m.goto('/');
-  await m.locator('.plot-table__open').first().click();
+  await m.locator('.plot-card__open').first().click();
   await expect(m.locator('dialog')).toBeVisible();
   const y0 = await m.evaluate(() => scrollY);
   await m.mouse.move(400, 400);
@@ -128,7 +129,7 @@ test('a narrow desktop window: centered, and scrolling stays in the card', async
 test('desktop: an inline card, with focus handled', async ({ browser }) => {
   const d = await pageAs(browser, server, null, DESKTOP);
   await d.goto('/');
-  const row = d.locator('.plot-table__open').nth(3);
+  const row = d.locator('.plot-card__open').nth(3);
   const rowId = await row.getAttribute('data-plot-id');
   await row.focus();
   await d.keyboard.press('Enter');
@@ -138,7 +139,7 @@ test('desktop: an inline card, with focus handled', async ({ browser }) => {
   await d.getByRole('button', { name: 'Close' }).focus();
   await d.keyboard.press('Enter');
   await expect.poll(async () => (await focusedInfo(d)).plotId, 'Close returns focus to the row').toBe(rowId);
-  await d.locator('.plot-table__open').nth(5).click();
+  await d.locator('.plot-card__open').nth(5).click();
   await expect(d.getByRole('heading', { level: 2 })).toBeVisible();
   expect(await d.evaluate(() => document.activeElement.matches(':focus-visible')), 'no focus ring after a mouse click').toBe(false);
   const small = await d.evaluate(() => [...document.querySelectorAll('.plot-detail__sheet button, .plot-detail__sheet summary')]

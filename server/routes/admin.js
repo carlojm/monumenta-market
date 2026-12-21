@@ -8,6 +8,8 @@
 //   GET /modlog?kind=&q=&offset= staff actions, comments and page revisions, newest first (moderators too)
 //                                kind: all | edits | comments | staff; q matches a plot, a name or any text
 //                                a comment.delete entry whose comment is still hidden has `restorable`
+//   GET /heads                   the player-head check's progress: {job} (null if none ran since the server started)
+//   POST /heads/check            check every player shop's head with Mojang, in the background (7.35); 409 if running
 
 import express from 'express';
 import db from '../db/init.js';
@@ -15,6 +17,7 @@ import { endAllSessions, roleOf } from '../lib/auth.js';
 import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
 import { undoCheck } from '../lib/revisions.js';
+import { headJob, startHeadJob } from '../lib/heads.js';
 
 // requireAdmin goes on each route, not router.use(): this router is mounted at
 // /api/admin, which also has moderator routes (comments, images) in index.js.
@@ -105,7 +108,7 @@ router.delete('/accounts/:id/ban', requireAdmin, (req, res) => {
 const LOG_KINDS = {
   edits: ['revision.%', 'shop.%', 'image.%'],
   comments: ['comment.%'],
-  staff: ['account.%', 'tag.%'],
+  staff: ['account.%', 'tag.%', 'heads.%'],
 };
 const modLogPage = db.prepare(`
   SELECT m.id, m.action, m.target, m.details, m.revision_id, m.data, m.created_at,
@@ -172,6 +175,7 @@ function tagUndo(entry, data) {
       question: `Set the color back to ${data.from ?? 'none'}?` } };
   }
   if (entry.action === 'tag.reject') return { problem: "A rejected tag suggestion is deleted, so it can't be brought back. Add the tag instead." };
+  if (entry.action === 'heads.check') return { problem: "Head checks can't be undone here. Check a shop's History to see changes." };
   if (entry.action === 'tag.auto') return { problem: "Auto-tagging can't be undone in one step. Each shop's History shows the tags it added." };
   const tag = getTagRow.get(id);
   if (!tag) return null;
@@ -217,12 +221,26 @@ function accountUndo(entry, data, viewer) {
   return null;
 }
 
+// A moderator's MOTD removal (7.31): Undo puts the same text back, while
+// the shop has no MOTD of its own since.
+const currentShopOn = db.prepare('SELECT * FROM shops WHERE plot_id = ? AND closed_at IS NULL');
+function motdUndo(entry, data) {
+  const plot = entry.target?.replace(/^plot:/, '');
+  const shop = plot && currentShopOn.get(plot);
+  if (!shop || shop.id !== data?.shop_id) return null;
+  if (shop.motd === data.text && shop.motd_posted_at === data.posted_at) return { done: 'Put back since' };
+  if (shop.motd) return null;
+  return { ready: { label: 'Undo', method: 'POST', url: `/api/plots/${plot}/motd/restore`, body: { revision_id: entry.revision_id },
+    question: 'Put this MOTD back?' } };
+}
+
 function undoFor(entry, data, viewer) {
   let undo = null;
   if (REVERTIBLE.includes(entry.action) && entry.revision_id) undo = pageUndo(entry);
   else if (entry.action === 'revision.reject' && entry.revision_id) undo = reopenUndo(entry);
   else if (entry.action.startsWith('tag.') && entry.action !== 'tag.suggest') undo = tagUndo(entry, data);
   else if (entry.action.startsWith('account.')) undo = accountUndo(entry, data, viewer);
+  else if (entry.action === 'shop.motd_remove' && entry.revision_id) undo = motdUndo(entry, data);
   else if (entry.action === 'comment.delete_own') undo = { problem: "Deleted by its author, so it's gone." };
   return undo ? { undo } : {};
 }
@@ -240,6 +258,16 @@ router.get('/modlog', requireModerator, (req, res) => {
     return { ...e, data, ...(restorable && { restorable }), ...undoFor(e, data, req.account) };
   });
   res.json({ entries, hasMore: rows.length > PAGE });
+});
+
+// --- Player heads (7.35, admin Tools) ---
+
+router.get('/heads', requireAdmin, (req, res) => res.json({ job: headJob() }));
+
+router.post('/heads/check', requireAdmin, (req, res) => {
+  const job = startHeadJob(req.account);
+  if (!job) return res.status(409).json({ error: 'A head check is already running.' });
+  res.status(202).json({ job });
 });
 
 export default router;

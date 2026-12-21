@@ -239,6 +239,7 @@ function AdminPlotEditor() {
                 <div className="admin-editor__images">
                   <ShopImages plotId={selectedId} images={images.imageIds.map(imageOf).filter(Boolean)}
                     icon={iconOf(images.iconId)} staff onAdd={addImages} onRemove={removeImage}
+                    headOwner={shop.guild_name || plot?.is_guild ? null : shop.owner}
                     iconLabel={(
                       <span id="shop-images-icon-label">
                         Icon{iconChanged && <span className="admin-editor__edited"> edited</span>}

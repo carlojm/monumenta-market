@@ -82,6 +82,6 @@
 
 @media (pointer: coarse) {
   .pending-edits button {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { adminFetch } from '../lib/adminAuth';
 import ColorInput from '../components/ColorInput';
-import AdminAutoTag from './AdminAutoTag';
 import { timeAgo } from '../lib/reports';
 import { createResource, tagsResource, useResource } from '../lib/resource';
 import '../components/TagChips.css';
@@ -308,7 +307,6 @@ function AdminTags() {
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(null); // the "Add a tag" draft, or null when closed
   const [addError, setAddError] = useState(null);
-  const [autoTagOpen, setAutoTagOpen] = useState(false); // only load it when opened
 
   // The public tag list too, so the filters and the edit form see the change.
   const reload = () => Promise.all([adminTagsResource.refresh(), tagsResource.refresh()]);
@@ -355,11 +353,6 @@ function AdminTags() {
         <ul>
           {data.groups.map((g) => <GroupColor key={g.id} group={g} onChanged={reload} />)}
         </ul>
-      </details>
-
-      <details className="admin-tags__groups" onToggle={(e) => setAutoTagOpen(e.currentTarget.open)}>
-        <summary>Auto-tag shops from their descriptions</summary>
-        {autoTagOpen && <AdminAutoTag />}
       </details>
 
       {adding ? (

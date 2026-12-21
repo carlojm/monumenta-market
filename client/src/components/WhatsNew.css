@@ -1,0 +1,182 @@
+/* What's new (WhatsNew.jsx, 7.33): a group per plot, like a card from the
+   list (same surface, border and gaps), with its changes inside in History's
+   rows. */
+.whats-new__groups {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new__group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  padding: 0.75rem 0.75rem 0;
+}
+
+/* One person's same edit at many shops: no plot head, so no top padding
+   above its row (the row has its own). */
+.whats-new__group--bulk {
+  padding-block-start: 0;
+}
+
+/* The plot: its icon, name (opens the card), owner and plot ID; on the
+   right, its status, like a card's. */
+.whats-new__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.whats-new__names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  min-width: 0;
+}
+
+.whats-new__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.whats-new__icon {
+  flex-shrink: 0;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 4px;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.whats-new__open {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new__open:hover {
+  text-decoration: underline;
+}
+
+.whats-new__owner {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* The plot ID, after the owner, in monospace like elsewhere. */
+.whats-new__plot {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* History's rows, with the last one's line dropped (the group's border
+   closes it). */
+.whats-new__entries .shop-history__item:last-child {
+  border-bottom: none;
+}
+
+/* A comment: the person's words, as a quote with a line down its side. */
+.whats-new__comment {
+  white-space: pre-wrap;
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+
+/* A posted MOTD: in the card's italic curly quotes. */
+.whats-new__motd {
+  font-style: italic;
+  quotes: '\201C' '\201D';
+}
+
+/* A bulk edit's shops, folded like "Show changes". */
+.whats-new__shops summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  padding-block: 0.125rem;
+}
+
+.whats-new__shops summary:hover,
+.whats-new__shops[open] summary {
+  color: var(--text);
+}
+
+.whats-new__shops ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new__shops li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.whats-new__shop {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whats-new__shop:hover {
+  text-decoration: underline;
+}
+
+.whats-new__comment:focus {
+  outline: none;
+}
+
+/* "more": quiet grey text at the end of a cut comment. */
+.whats-new__more {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.whats-new__more:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.whats-new__load {
+  margin-block: 0.75rem;
+}
+
+.whats-new > .app-main__empty {
+  margin-block: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .whats-new__open,
+  .whats-new__shop,
+  .whats-new__shops summary,
+  .whats-new__more {
+    min-block-size: var(--tap-target);
+  }
+}

@@ -57,6 +57,13 @@
 }
 
 /* A real file input, hidden inside a label that looks like a button. */
+/* "Add icon" and "Use <owner>'s head" side by side, wrapping on phones. */
+.shop-images__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .shop-images__file {
   position: relative; /* keeps the hidden input inside the button */
   display: inline-flex;
@@ -89,7 +96,7 @@
 @media (pointer: coarse) {
   .shop-images__actions button,
   .shop-images__file {
-    min-block-size: 2.25rem;
+    min-block-size: var(--tap-target);
   }
 }
 

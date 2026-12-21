@@ -32,10 +32,58 @@
   background: color-mix(in srgb, var(--plot-color) 80%, transparent);
   border-radius: 1px;
   cursor: pointer;
+  display: grid;
+  place-items: center;
+  container-type: size; /* for the guild tag's size, in cqi */
 }
 
+/* The shop's icon, inside a frame of the status color. Pixelated, like the
+   map and the Minecraft items and heads most icons are. */
+.market-map__icon {
+  inline-size: 70%;
+  block-size: 70%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Searching or filtering: the rest fade almost away (still clickable),
+   the matches get an outline. */
 .market-map__plot--dimmed {
-  opacity: 0.15;
+  opacity: 0.1;
+  filter: grayscale(1);
+}
+
+/* A guild shop with no icon: its tag, white with a black outline so it reads on
+   any status color. As big as fits: a monospace letter is about 0.6em wide,
+   so 1.4 squares / letters keeps it inside 85% of the square, and at most
+   45% of it for a two-letter tag. */
+.market-map__tag {
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: min(45cqi, 140cqi / var(--len));
+  line-height: 1;
+  color: #fff;
+  /* A real outline of the letters, drawn under the white (paint-order), so
+     only its outer half shows. Grows with the text, never under 2px. */
+  -webkit-text-stroke: max(2px, 0.2em) #000;
+  paint-order: stroke fill;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A match: a circle in a bright shade of its status color around the square, its corners on the circle (the
+   circle is the square's diagonal wide: inset by (1 - sqrt 2) / 2). */
+.market-map__plot--matched::after {
+  content: '';
+  position: absolute;
+  inset: calc(-20.71% - 2px); /* and out by the line, so the corners touch its inside */
+  border: 2px solid var(--ring-color);
+  /* A thin dark edge either side, so the bright line stands out on sand,
+     grass and the grey paths alike. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7), inset 0 0 0 1px rgb(0 0 0 / 0.7);
+  border-radius: 50%;
+  pointer-events: none;
 }
 
 .market-map__plot--selected {

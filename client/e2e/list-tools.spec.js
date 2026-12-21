@@ -1,13 +1,13 @@
 // The list's toolbar after the December tweaks: quick filters (7.6), zone
-// groups and "is none of" (7.6), the Last update sort (7.7), and the padlock
-// in the Status column (7.8).
+// groups and "is none of" (7.6), the Last update sort (7.7), the padlock
+// (7.8), and the shops as cards (7.30).
 
 import { expect, test } from '@playwright/test';
 import { DESKTOP, expectNoProblems, pageAs, serverForFile } from './helpers.js';
 
 const server = serverForFile();
 const report = (plot, activity, lock) => server.as(null).post(`/api/plots/${plot}/report`, { activity, lock });
-const ids = (page) => page.locator('.plot-table__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
+const ids = (page) => page.locator('.plot-card__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
 
 test('quick filters: only active, only unlocked; listed first in the menu', async ({ browser }) => {
   await report('lime-1', 'active', 'unlocked');
@@ -15,7 +15,7 @@ test('quick filters: only active, only unlocked; listed first in the menu', asyn
   await report('lime-4', 'inactive', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  const rows = page.locator('.plot-table__open');
+  const rows = page.locator('.plot-card__open');
   await expect(rows).toHaveCount(168);
 
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -43,11 +43,11 @@ test('zone filter: any guild zone, and "is none of"', async ({ browser }) => {
   await page.getByRole('menuitem', { name: 'Zone' }).click();
   const popup = page.locator('.filters__popup');
   await popup.getByRole('button', { name: 'Any guild zone' }).click();
-  await expect(page.locator('.plot-table__open')).toHaveCount(24);
+  await expect(page.locator('.plot-card__open')).toHaveCount(24);
   await expect(page.locator('.filters__chip-label')).toHaveText('Zone: Any guild zone');
 
   await popup.getByRole('button', { name: 'Is none of' }).click();
-  await expect(page.locator('.plot-table__open')).toHaveCount(144);
+  await expect(page.locator('.plot-card__open')).toHaveCount(144);
   await expect(page.locator('.filters__chip-label')).toHaveText('Zone: not Any guild zone');
   await expectNoProblems(page);
 });
@@ -56,7 +56,7 @@ test('the default sort is Last update: a page edit or a report, whichever is new
   await report('cyan-1', 'active', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  await expect(page.locator('.plot-table__open').first()).toHaveAttribute('data-plot-id', 'cyan-1');
+  await expect(page.locator('.plot-card__open').first()).toHaveAttribute('data-plot-id', 'cyan-1');
   await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
   const sorts = page.getByRole('menuitemradio');
   await expect(sorts.first()).toHaveText('Last update');
@@ -70,10 +70,31 @@ test('Status shows a padlock and the activity; screen readers hear both', async 
   await report('cyan-2', 'active', 'locked');
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  const row = page.locator('tr', { has: page.locator('[data-plot-id="cyan-2"]') });
+  const row = page.locator('.plot-card', { has: page.locator('[data-plot-id="cyan-2"]') });
   const label = row.locator('.status-label');
   await expect(label.locator('svg')).toHaveClass(/lucide-lock(?!-open)/);
   await expect(label).toHaveText('Active, locked');
   await expect(label.locator('.visually-hidden'), '"locked" only for screen readers').toHaveText(', locked');
+  await expectNoProblems(page);
+});
+
+test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner alone', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  const card = (id) => page.locator('.plot-card', { has: page.locator(`[data-plot-id="${id}"]`) });
+  await expect(card('eastguild-3').locator('.plot-card__open')).toHaveText('[TCL] Stonkco');
+  await expect(card('eastguild-1').locator('.plot-card__open'), 'no shop name: the guild\'s').toHaveText('[FISH] The Aquarium');
+  await expect(card('eastguild-1').locator('.plot-card__owner')).toHaveCount(0);
+  await expect(card('corridors-6').locator('.plot-card__open')).toHaveText('BB2 of 3');
+  await expect(card('corridors-6').locator('.plot-card__owner')).toHaveText('Llg286');
+  await expect(card('corridors-1').locator('.plot-card__open')).toHaveText('skelajon');
+  await expect(card('corridors-1').locator('.plot-card__owner')).toHaveCount(0);
+
+  // One stop per shop for the keyboard, but a click anywhere on the card opens it.
+  await expect(page.getByRole('list', { name: 'Shops' }).getByRole('button').first()).toHaveClass(/plot-card__open/);
+  await card('corridors-6').scrollIntoViewIfNeeded();
+  const status = await card('corridors-6').locator('.plot-card__status').boundingBox();
+  await page.mouse.click(status.x + status.width / 2, status.y + status.height / 2);
+  await expect(page).toHaveURL(/\/plot\/corridors-6$/);
   await expectNoProblems(page);
 });

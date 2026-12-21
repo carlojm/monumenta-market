@@ -1,8 +1,15 @@
 /* "Show changes" for a page revision (RevisionChanges.jsx). */
+/* Muted, not link blue (12/20): a quiet fold under each change, in
+   History, the Mod log and What's new alike. */
 .revision-changes summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--text-muted);
   padding-block: 0.125rem; /* 24px tall */
+}
+
+.revision-changes summary:hover,
+.revision-changes[open] summary {
+  color: var(--text);
 }
 
 .revision-changes__list {
@@ -12,6 +19,11 @@
   margin-top: 0.5rem;
   padding-left: 0.75rem;
   border-left: 1px solid var(--border);
+}
+
+/* Shown as is (What's new): no fold above it, so no gap for one. */
+.revision-changes__list--inline {
+  margin-top: 0;
 }
 
 .revision-changes__field {
@@ -39,6 +51,7 @@
 
 @media (pointer: coarse) {
   .revision-changes summary {
-    padding-block: 0.5rem; /* 36px tall, text centered */
+    padding-block: calc((var(--tap-target) - 1lh) / 2); /* 36px tall, text centered */
+    min-block-size: var(--tap-target); /* (the padding alone can round to 35.98) */
   }
 }

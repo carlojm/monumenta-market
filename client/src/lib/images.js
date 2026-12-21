@@ -31,5 +31,11 @@ export function uploadImage(plotId, file, kind = 'gallery') {
   return send(`/api/plots/${plotId}/images`, { method: 'POST', body: form });
 }
 
+// The owner's Minecraft head as your draft icon (7.35b), used like an upload.
+export const headIcon = (plotId) => send(`/api/plots/${plotId}/head-icon`, { method: 'POST' });
+
+// A head (the owner's skin, or Steve) rather than an uploaded image.
+export const isHead = (image) => ['head', 'default-head'].includes(image?.source);
+
 // Deletes a draft of yours, taken back out of the edit before sending.
 export const deleteDraft = (id) => send(`/api/images/${id}`, { method: 'DELETE' });
