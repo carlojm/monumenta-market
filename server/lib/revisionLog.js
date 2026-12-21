@@ -33,6 +33,7 @@ const tagName = db.prepare('SELECT name FROM tags WHERE id = ?').pluck();
 const LABELS = {
   owner: 'Owner', maintainers: 'Maintainers', shop_name: 'Shop name', guild_name: 'Guild name', description: 'About', stock: 'Keywords',
   palette: 'Appearance', guild_color: 'Guild color', primary_color: 'Banner color', secondary_color: 'Secondary color',
+  weekly_lock: 'Weekly update',
 };
 
 export const shopName = (s) => s?.shop_name || s?.guild_name || s?.owner || null;

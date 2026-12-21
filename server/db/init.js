@@ -255,6 +255,7 @@ export function createSchema() {
   // check with Mojang (at most one a day per shop).
   addColumnIfMissing('shops', 'owner_uuid', 'TEXT');
   addColumnIfMissing('shops', 'head_checked_at', 'TEXT');
+  addColumnIfMissing('shops', 'weekly_lock', 'TEXT'); // 'yes' | 'no' | NULL (unknown), 12/21
   // Dec 2026 (7.31): the shop's MOTD, a line its owner or maintainers post
   // without review. Only the latest is kept (each post is also a 'motd'
   // revision, for History and the Mod log). It shows for 7 days from

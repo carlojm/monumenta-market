@@ -6,7 +6,7 @@ import VersionChoice from './VersionChoice';
 import ColorInput from './ColorInput';
 import ShopImages from './ShopImages';
 import ImageChanges from './ImageChanges';
-import { FIELDS, OWNER, SHOP_FIELDS, maintainersOf, tagNamer } from '../lib/shopFields';
+import { FIELDS, OWNER, SHOP_FIELDS, fieldText, maintainersOf, tagNamer } from '../lib/shopFields';
 import { deleteDraft, managesImages } from '../lib/images';
 import { displayName } from '../lib/plots';
 import './ShopEditForm.css';
@@ -62,7 +62,7 @@ function ChangesView({ changes, addedTags, removedTags, imageChanges }) {
       {changes.map((f) => (
         <div className="shop-edit__field" key={f.key}>
           <span className="shop-edit__label-row">{f.label}</span>
-          <DiffText before={f.before} after={f.after} />
+          <DiffText before={fieldText(f.key, f.before)} after={fieldText(f.key, f.after)} />
         </div>
       ))}
       {(addedTags.length > 0 || removedTags.length > 0) && (
@@ -400,6 +400,19 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
             const Input = f.multiline ? 'textarea' : 'input';
             // A new shop starts empty, so "Edited" would be on everything.
             const marked = mode === 'edit' && edited(f.key);
+            if (f.choices) {
+              return (
+                <div className="shop-edit__field" key={f.key} role="radiogroup" aria-labelledby={`${id}-label`}>
+                  <FieldLabel labelId={`${id}-label`} label={f.label} edited={marked} onReset={reset(f.key)} />
+                  {f.choices.map((c) => (
+                    <label key={c.value} className="shop-edit__choice-option">
+                      <input type="radio" name={id} value={c.value} checked={values[f.key] === c.value} onChange={set(f.key)} />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              );
+            }
             return (
               <div className="shop-edit__field" key={f.key}>
                 <FieldLabel htmlFor={id} label={f.label} edited={marked} onReset={reset(f.key)} />

@@ -755,3 +755,20 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__comments p {
   max-inline-size: 70ch;
 }
+
+/* Weekly update (12/21): the quiet line under the status, and the note
+   before a locked or inactive report in the day after it. */
+.plot-detail__weekly {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.plot-detail__weekly-warning { /* like the edit form's warnings (.shop-edit__warning) */
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 2px solid #e0b87a;
+  border-radius: var(--radius-sm);
+  background: rgba(224, 184, 122, 0.1);
+  color: #e0b87a;
+  font-size: 0.875rem;
+}

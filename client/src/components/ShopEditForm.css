@@ -39,7 +39,7 @@
 /* Text fields only: the hidden file pickers behind "Add icon" and "Add
    screenshots" (ShopImages.css) stay 1px, or they'd stick out past the
    card's edge and let the page scroll sideways on phones. */
-.shop-edit__field input:not([type="file"]),
+.shop-edit__field input:not([type="file"], [type="radio"]),
 .shop-edit__field textarea {
   width: 100%;
   font: inherit;
@@ -206,3 +206,24 @@
   color: #e0b87a;
 }
 
+
+/* A field picked from a few choices (Weekly update): one radio per line,
+   in the site's accent rather than the browser's blue. */
+.shop-edit__choice-option input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.shop-edit__choice-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.75rem;
+  font-weight: 400;
+}
+
+@media (pointer: coarse) {
+  .shop-edit__choice-option {
+    min-block-size: var(--tap-target);
+  }
+}

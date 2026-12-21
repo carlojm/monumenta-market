@@ -15,6 +15,7 @@ import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
 import { canReport, clearReport, recordReport, cooldownRemainingMinutes, timeAgo, formatDate } from '../lib/reports';
+import { hoursSinceWeeklyUpdate } from '../lib/weeklyUpdate';
 import { ACTIVITIES, ACTIVITY_LABELS, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
 
 async function postJson(url, body, method = 'POST') {
@@ -285,7 +286,29 @@ function PastShop({ summary }) {
 }
 
 // `onUndone`: the report just sent was taken back.
-function ReportForm({ plotId, onReported, onUndone }) {
+// Whether the shop locks on weekly update (12/21), under its status: in the
+// day after the update, also how long ago it was ("6h"; hours, since a day
+// is too vague here).
+function WeeklyLine({ weeklyLock }) {
+  if (weeklyLock === 'no') return <p className="plot-detail__weekly plot-detail__muted">Doesn't lock on weekly update</p>;
+  const hours = hoursSinceWeeklyUpdate();
+  return (
+    <p className="plot-detail__weekly plot-detail__muted">
+      Locks on weekly update{hours && `, which was ${hours}h ago`}
+    </p>
+  );
+}
+
+// Before a locked or inactive report in the day after weekly update (12/21):
+// it may only be the weekly lock. Not for a shop known not to lock then.
+function weeklyWarning(weeklyLock, hours) {
+  if (!hours || weeklyLock === 'no') return null;
+  return weeklyLock === 'yes'
+    ? `This shop locks on weekly update, which was ${hours}h ago. We recommend coming back a bit later before marking it locked or inactive.`
+    : `Weekly update was ${hours}h ago, and many shops lock for a day after it. We recommend coming back a bit later before marking this shop locked or inactive.`;
+}
+
+function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   const [activity, setActivity] = useState(null);
   const [lock, setLock] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -349,6 +372,7 @@ function ReportForm({ plotId, onReported, onUndone }) {
   const toggle = (current, value, set) => set(current === value ? null : value);
   // A lock state is required, except for a vacant plot (nothing to lock).
   const canSubmit = !!lock || activity === 'vacant';
+  const warning = (lock === 'locked' || activity === 'inactive') ? weeklyWarning(weeklyLock, hoursSinceWeeklyUpdate()) : null;
 
   return (
     <div className="plot-detail__report-form">
@@ -368,9 +392,14 @@ function ReportForm({ plotId, onReported, onUndone }) {
           </button>
         ))}
       </div>
+      {/* Read out when it appears; the Report button points to it. */}
+      <div aria-live="polite">
+        {warning && <p id={`weekly-warning-${plotId}`} className="plot-detail__weekly-warning">{warning}</p>}
+      </div>
       {(activity || lock) && (
         canSubmit ? (
-          <button type="button" className="plot-detail__submit" onClick={submit} disabled={submitting}>
+          <button type="button" className="plot-detail__submit" onClick={submit} disabled={submitting}
+            aria-describedby={warning ? `weekly-warning-${plotId}` : undefined}>
             {submitting ? 'Sending…' : `Report ${reportLabel({ activity, lock })}`}
           </button>
         ) : (
@@ -798,7 +827,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                   </ul>
                 </details>
               )}
-              {shop && <ReportForm plotId={plot.id} onReported={handleReported} onUndone={handleReportUndone} />}
+              {shop?.weekly_lock && <WeeklyLine weeklyLock={shop.weekly_lock} />}
+              {shop && <ReportForm plotId={plot.id} weeklyLock={shop.weekly_lock} onReported={handleReported}
+                onUndone={handleReportUndone} />}
             </dd>
             {shop && <ShopText shop={shop} tags={stockTags} />}
             {shop?.last_edit_at && (

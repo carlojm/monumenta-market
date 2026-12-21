@@ -19,7 +19,7 @@ import { PASSWORD } from './fixtures.js';
 // The shop fields a revision snapshot holds. Must match SHOP_FIELDS in
 // lib/shops.js (setup.test.js checks).
 export const SHOP_FIELDS = ['owner', 'maintainers', 'shop_name', 'guild_name', 'description', 'stock', 'palette',
-  'guild_color', 'primary_color', 'secondary_color'];
+  'guild_color', 'primary_color', 'secondary_color', 'weekly_lock'];
 
 export function apiFor(server) {
   const cookies = new Map();

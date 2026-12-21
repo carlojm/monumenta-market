@@ -24,7 +24,7 @@ import db from '../db/init.js';
 import { roleOf } from './auth.js';
 import { isHeadCheck } from './headCopy.js';
 import { addLogEntry } from './shopLog.js';
-import { SHOP_FIELDS, closeShop, getCurrentShop, getPlot, getShop, openShop, reopenShop } from './shops.js';
+import { SHOP_FIELDS, WEEKLY_LOCK, closeShop, getCurrentShop, getPlot, getShop, openShop, reopenShop } from './shops.js';
 import { checkTagIds, setShopTags } from './tags.js';
 import { removeImageFiles } from './imageStore.js';
 
@@ -33,10 +33,10 @@ export const MAX_PENDING_PER_ACCOUNT = 40; // was 10 (7.12): too few for a contr
 export const NOTE_MAX = 300; // edit summaries and review notes
 const FIELD_LIMITS = {
   owner: 32, maintainers: 400, shop_name: 80, guild_name: 80, description: 4000, stock: 4000,
-  palette: 200, guild_color: 40, primary_color: 40, secondary_color: 40,
+  palette: 200, guild_color: 40, primary_color: 40, secondary_color: 40, weekly_lock: 3,
 };
 const LABELS = { maintainers: 'maintainers', shop_name: 'shop name', guild_name: 'guild name', guild_color: 'guild color',
-  primary_color: 'banner color', secondary_color: 'secondary color' };
+  primary_color: 'banner color', secondary_color: 'secondary color', weekly_lock: 'weekly update' };
 // The banner color (the card's top when it has no screenshots) is a real
 // color; older colors may still be words, and stay as they are until changed.
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -115,6 +115,9 @@ export function cleanSnapshot(input, fallback) {
     const v = input[f];
     if (v !== null && typeof v !== 'string') return { error: `${label(f)} must be text.` };
     const text = v?.trim() || null;
+    if (f === 'weekly_lock' && text && !WEEKLY_LOCK.includes(text)) {
+      return { error: 'Weekly update must be yes, no or unknown.' };
+    }
     if (text && text.length > FIELD_LIMITS[f]) {
       return { error: `The ${label(f)} can be at most ${FIELD_LIMITS[f]} characters.` };
     }
@@ -446,6 +449,10 @@ const updateShop = (shopId, values, fields) => db.prepare(
   `UPDATE shops SET ${[...fields.map((f) => `${f} = @${f}`), 'updated_at = CURRENT_TIMESTAMP'].join(', ')} WHERE id = @id`,
 ).run({ ...Object.fromEntries(fields.map((f) => [f, values[f]])), id: shopId });
 
+// A value as the shop log writes it.
+const WEEKLY_TEXT = { yes: 'locks', no: 'does not lock' };
+const logValue = (f, v) => (f === 'weekly_lock' ? WEEKLY_TEXT[v] ?? 'unknown' : v ?? '(empty)');
+
 // Writes a revision to the shop. Call inside a transaction. `values` is the
 // final snapshot for 'edit' and 'open' (unused for 'vacate'). `credit` is
 // appended to each shop log line, e.g. " (approved by Fulan)".
@@ -480,7 +487,7 @@ export function applyRevision({ action, plotId, shop, values, author, credit = '
   // 'edit'
   const fields = SHOP_FIELDS.filter((f) => values[f] !== old[f]);
   for (const f of fields) {
-    addLogEntry(shop.id, author, `${label(f)} updated from "${old[f] ?? '(empty)'}" to "${values[f] ?? '(empty)'}"${credit}`);
+    addLogEntry(shop.id, author, `${label(f)} updated from "${logValue(f, old[f])}" to "${logValue(f, values[f])}"${credit}`);
   }
   const { added, removed } = setShopTags(shop.id, values.tag_ids);
   if (added.length || removed.length) {
@@ -546,7 +553,7 @@ const fullSnapshot = (s) => ({
 const FORM_NAMES = {
   owner: 'owner', maintainers: 'maintainers', shop_name: 'shop name', guild_name: 'guild name', description: 'about',
   stock: 'keywords', palette: 'appearance', guild_color: 'guild color', primary_color: 'banner color',
-  secondary_color: 'secondary color', icon_id: 'icon',
+  secondary_color: 'secondary color', weekly_lock: 'weekly update', icon_id: 'icon',
 };
 function changedSince(fields) {
   const names = fields.map((f) => FORM_NAMES[f] ?? f);

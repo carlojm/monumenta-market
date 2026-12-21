@@ -206,6 +206,11 @@ function AdminPlotEditor() {
                 </span>
                 {f.color ? (
                   <ColorInput value={form[f.key]} onChange={(v) => setForm((s) => ({ ...s, [f.key]: v }))} />
+                ) : f.choices ? (
+                  // (A select here: the label wraps one control. The card's form uses radios.)
+                  <select value={form[f.key]} onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}>
+                    {f.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
                 ) : f.multiline ? (
                   <textarea rows={f.key === 'description' ? 6 : 3} value={form[f.key]}
                     onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))} />
