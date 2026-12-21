@@ -531,6 +531,8 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
         activity: myReport.activity ?? serverReport?.activity ?? null,
         lock: myReport.lock ?? serverReport?.lock ?? null,
         created_at: myReport.created_at,
+        // The list reloads after a report, so its score already counts this one.
+        score: plot.latest_report?.score ?? serverReport?.score,
       }
     : serverReport;
   const pastShops = detail?.past_shops || [];

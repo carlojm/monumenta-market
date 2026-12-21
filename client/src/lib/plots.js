@@ -50,12 +50,33 @@ export function mapCategory(plot) {
   return 'quiet';
 }
 
+// How reliably a shop has been open lately (12/21): its status's `score`,
+// 0 (closed) to 1 (open), from the server (lib/reliability.js), in 7 steps
+// from red to green. Each step is also lighter toward green, so they differ
+// by more than hue (red-green color blindness). `text` is readable on the
+// page, `fill` is the map square (muted, like the old colors), `ring` is the
+// bright circle around a search match.
+const STEP_HUES = [25, 42, 60, 78, 98, 122, 145];
+export const SCORE_STEPS = STEP_HUES.map((hue, i) => {
+  const l = 0.7 + i * 0.025;
+  return {
+    text: `oklch(${l} 0.15 ${hue})`,
+    fill: `oklch(${l - 0.1} 0.11 ${hue})`,
+    ring: `oklch(${Math.min(l + 0.1, 0.92)} 0.2 ${hue})`,
+  };
+});
+export const scoreStep = (score) => (score == null ? null : SCORE_STEPS[Math.round(score * (SCORE_STEPS.length - 1))]);
+
+// A plot's step: its shop's score (none for an empty plot or no reports
+// that say anything; those stay the quiet grey).
+const stepOf = (plot) => (plot.shop ? scoreStep(plot.latest_report?.score) : null);
+
 export function statusColor(plot) {
-  return MAP_COLORS[mapCategory(plot)];
+  return stepOf(plot)?.fill ?? MAP_COLORS[mapCategory(plot)];
 }
 
 export function ringColor(plot) {
-  return RING_COLORS[mapCategory(plot)];
+  return stepOf(plot)?.ring ?? RING_COLORS[mapCategory(plot)];
 }
 
 // What a card is called (7.30), in the list and What's new: a guild's tag and

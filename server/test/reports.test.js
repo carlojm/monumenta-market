@@ -68,3 +68,13 @@ test("a new shop doesn't inherit the old shop's reports", async () => {
   assert.equal(now.latest_report.activity, 'inactive');
   assert.equal(now.reports.length > 0, true);
 });
+
+// 12/21: the status carries a reliability score (lib/reliability.js) for colors.
+test('the status has a score from recent reports, in the list and on the card', async () => {
+  const plot = (await as(null).get('/api/plots')).body.find((p) => p.shop && p.id.startsWith('lime-') && p.id !== P).id;
+  assert.equal((await as(null).post(`/api/plots/${plot}/report`, { activity: 'active', lock: 'unlocked' })).status, 201);
+  const listed = (await as(null).get('/api/plots')).body.find((p) => p.id === plot).latest_report;
+  assert.equal(typeof listed.score, 'number');
+  assert.ok(listed.score > 0.5, `${listed.score}`);
+  assert.equal((await as(null).get(`/api/plots/${plot}`)).body.latest_report.score, listed.score);
+});

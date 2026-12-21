@@ -26,6 +26,10 @@ test('repeats in a row are one line, with their times', async ({ browser }) => {
 
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto(`/plot/${plot}`);
+  // The current status takes its score's step color; the padlock is green (active, unlocked).
+  const current = page.locator('.plot-detail__status > span .status-label').first();
+  await expect(current).toHaveAttribute('style', /oklch/);
+  await expect(current.locator('.status-label__lock')).toHaveAttribute('style', /oklch\(0\.85 0\.15 145\)/);
   const history = page.locator('.plot-detail__history');
   await expect(history.locator('summary')).toHaveText('History (14)');
   await history.locator('summary').click();
@@ -36,6 +40,10 @@ test('repeats in a row are one line, with their times', async ({ browser }) => {
   await expect(lines.nth(2)).toContainText('2mo ago ×2');
   await expect(lines.nth(3), 'a long run: its first four and its oldest').toHaveText(/ \d+mo, \d+mo, \d+mo, \d+mo … \d+(mo|y) ago$/);
   await page.locator('.plot-detail__status').screenshot({ path: 'test-results/report-history.png' });
+  // The padlock: yellow when locked, red for anything inactive (line 2 is
+  // active and locked; line 4 inactive and locked).
+  await expect(lines.nth(1).locator('.status-label__lock')).toHaveAttribute('style', /oklch\(0\.775 0\.15 78\)/);
+  await expect(lines.nth(3).locator('.status-label__lock')).toHaveAttribute('style', /oklch\(0\.7 0\.15 25\)/);
   await expectNoProblems(page);
   await page.context().close();
 });
