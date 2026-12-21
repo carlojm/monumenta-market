@@ -1,6 +1,7 @@
 import { Suspense, use, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Clock, Undo2, X } from 'lucide-react';
+import Clamp from './Clamp';
 import RevisionChanges from './RevisionChanges';
 import { loadMyEdits } from '../lib/myActivity';
 import { parseUtc, timeAgo } from '../lib/reports';
@@ -157,7 +158,12 @@ function EditItem({ edit: e, onWithdrawn }) {
       {e.summary && <Note by="You" text={e.summary} />}
       {e.review_note && <Note by={e.reviewer ?? 'Reviewer'} text={e.review_note} />}
       {error && <p className="account-form__error" role="alert">{error}</p>}
-      <RevisionChanges d={{ changes: e.changes, tags: e.tags, images: e.images, icon: e.icon, edited: e.adjusted }} fixedLabel="changed when approved" />
+      {/* The changes themselves, cut to a few lines with "more" (12/21: like
+          What's new, instead of folded under "Show changes"). */}
+      <Clamp>
+        <RevisionChanges d={{ changes: e.changes, tags: e.tags, images: e.images, icon: e.icon, edited: e.adjusted }}
+          fixedLabel="changed when approved" inline />
+      </Clamp>
       {e.status === 'pending' && (
         <div className="account-edit__actions">
           <button type="button" disabled={busy} onClick={withdraw}>{busy ? 'Withdrawing…' : 'Withdraw'}</button>

@@ -1,5 +1,6 @@
-// Your edits and Your comments on the account page (3.14): closed sections
-// that load when opened, the status line, Show changes, the withdrawn fold.
+// Your edits and comments on the account page (3.14; 12/21: Edits | Comments
+// tabs, each loading when shown; two columns on desktop): the status line,
+// the changes in place (cut with "more"), the withdrawn fold.
 
 import { expect, test } from '@playwright/test';
 import { DESKTOP, PHONE, edit, expectNoProblems, pageAs, serverForFile } from './helpers.js';
@@ -21,32 +22,18 @@ let page;
 const requests = [];
 const item = (n) => page.locator('.account-edits__list').first().locator(':scope > .account-edit').nth(n);
 
-test('both sections start closed, and nothing loads', async ({ browser }) => {
+const tabs = () => page.getByRole('navigation', { name: 'Your activity' });
+
+test('Edits shows first; comments load only when their tab is picked', async ({ browser }) => {
   page = await pageAs(browser, server, 'Tester', PHONE);
   page.on('request', (r) => { if (/revisions\/mine|me\/comments/.test(r.url())) requests.push(r.url()); });
   await page.goto('/account');
-  for (const name of ['Your edits', 'Your comments']) {
-    await expect(page.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByRole('heading', { name }), 'still a heading').toHaveCount(1);
-  }
-  expect(requests).toEqual([]);
-});
-
-test('opening with the keyboard loads it, once', async () => {
-  const button = page.getByRole('button', { name: 'Your edits' });
-  await button.focus();
-  await page.keyboard.press('Enter');
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)).toBeVisible();
+  await expect(page.getByText('Your Minecraft account is linked.', { exact: true })).toBeVisible();
+  await expect(tabs().getByRole('link', { name: 'Edits' })).toHaveAttribute('aria-current', 'page');
   await expect(item(0)).toBeVisible();
   // A production build: one request (in development, StrictMode makes two).
   expect(requests.filter((u) => u.includes('withdrawn=0'))).toHaveLength(1);
   expect(requests.some((u) => u.includes('me/comments')), 'comments not loaded').toBe(false);
-  await button.click();
-  await expect(item(0)).toBeHidden();
-  await button.click();
-  await expect(item(0)).toBeVisible();
-  expect(requests.filter((u) => u.includes('revisions/mine')), 'reopening loads nothing').toHaveLength(1);
 });
 
 test('the status leads each entry', async () => {
@@ -65,11 +52,10 @@ test('the status leads each entry', async () => {
   await expect(item(0).locator('a')).toHaveAttribute('href', `/plot/${P}`);
 });
 
-test('Show changes', async () => {
-  const details = item(1).locator('details');
-  await details.locator('summary').click();
-  await expect(details.locator('.revision-changes__label')).toHaveText('Appearance changed when approved');
-  await expect(details.locator('.revision-changes__suggested')).toHaveText('Suggested: Dark oak and grene');
+test('the changes show in place, not folded', async () => {
+  await expect(item(1).getByText('Show changes')).toHaveCount(0);
+  await expect(item(1).locator('.revision-changes__label')).toHaveText('Appearance changed when approved');
+  await expect(item(1).locator('.revision-changes__suggested')).toHaveText('Suggested: Dark oak and grene');
 });
 
 test('withdrawn edits fold away, and load when opened', async () => {
@@ -85,17 +71,22 @@ test('withdrawn edits fold away, and load when opened', async () => {
   await expect(fold.locator('.account-edit').first().locator('a')).toHaveAttribute('href', `/plot/${P}`);
 });
 
-test('Your comments opens and loads', async () => {
+test('the Comments tab loads them, and stays picked after a refresh', async () => {
   await server.as('Tester').post('/api/plots/corridors-3/comments', { body: 'Nice stall' });
-  const button = page.getByRole('button', { name: 'Your comments' });
-  await button.click();
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await tabs().getByRole('link', { name: 'Comments' }).click();
+  await expect(page).toHaveURL(/\/account\?tab=comments$/);
+  await expect(tabs().getByRole('link', { name: 'Comments' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.account-comments li')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.account-comments li')).toHaveCount(1);
+  await expect(item(0), 'the edits list is not shown').toHaveCount(0);
 });
 
 test('layout on a phone', async () => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling').toBe(true);
-  const small = await page.locator('.collapsible__toggle, .account-edit summary, .account-edits__withdrawn > summary')
+  await tabs().getByRole('link', { name: 'Edits' }).click();
+  await expect(item(0)).toBeVisible();
+  const small = await page.locator('.view-switch__link, .account-edit summary, .account-edits__withdrawn > summary')
     .evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 36).length);
   expect(small, 'toggles are 36px+ on touch').toBe(0);
   await expectNoProblems(page);
@@ -103,20 +94,24 @@ test('layout on a phone', async () => {
 });
 
 test('Load more', async ({ browser }) => {
-  for (let i = 0; i < 21; i++) await edit(server.as, 'ShopOwner', P, { palette: `page ${i}` });
+  for (let i = 0; i < 11; i++) await edit(server.as, 'ShopOwner', P, { palette: `page ${i}` });
   const owner = await pageAs(browser, server, 'ShopOwner', DESKTOP);
   await owner.goto('/account');
-  await owner.getByRole('button', { name: 'Your edits' }).click();
+  // Desktop: you on the left, your activity on the right.
+  const me = await owner.locator('.account-home__me').boundingBox();
+  const activity = await owner.locator('.account-home__activity').boundingBox();
+  expect(activity.x, 'side by side').toBeGreaterThan(me.x + me.width);
+  expect(Math.abs(activity.y - me.y), 'tops aligned').toBeLessThan(40);
   const list = owner.locator('.account-edits__list').first().locator(':scope > .account-edit');
-  await expect(list).toHaveCount(20);
+  await expect(list).toHaveCount(10);
+  await owner.screenshot({ path: 'test-results/account-desktop.png' });
   await owner.locator('.account-edits__more').first().click();
-  await expect(list).not.toHaveCount(20);
-  expect(await list.count()).toBeGreaterThan(20);
+  await expect(list).not.toHaveCount(10);
+  expect(await list.count()).toBeGreaterThan(10);
 });
 
 test('an account with no edits', async ({ browser }) => {
   const empty = await pageAs(browser, server, 'Player2', PHONE);
   await empty.goto('/account');
-  await empty.getByRole('button', { name: 'Your edits' }).click();
-  await expect(empty.locator('.collapsible__content .account-note').first()).toHaveText('No edits yet. Open a shop on the map and choose Edit.');
+  await expect(empty.locator('.account-home__activity .account-note').first()).toHaveText('No edits yet. Open a shop on the map and choose Edit.');
 });

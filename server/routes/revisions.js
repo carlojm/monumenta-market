@@ -219,7 +219,7 @@ router.get('/revisions/pending', (req, res) => {
 
 // --- Your edits ---
 
-const MINE_PAGE = 20;
+const MINE_PAGE = 10; // the account page's Edits (12/21: was 20; ten at a time reads easier)
 const myRevisions = db.prepare(`
   SELECT r.*, rv.name AS reviewer_name FROM revisions r LEFT JOIN accounts rv ON rv.id = r.reviewer_id
   WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL AND r.action != 'motd'

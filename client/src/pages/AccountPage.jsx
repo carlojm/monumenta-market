@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BadgeCheck } from 'lucide-react';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
-import Collapsible from '../components/Collapsible';
 import YourEdits from '../components/YourEdits';
 import { loadMyComments } from '../lib/myActivity';
 import { useAccount } from '../lib/account';
@@ -154,9 +153,15 @@ function LinkAccountForm({ resetting }) {
   );
 }
 
+// The logged-in account page (12/21): who you are on the left (on phones,
+// on top), and your activity on the right, as Edits | Comments tabs (the
+// same switch as Shops | What's new). The open tab is in the address
+// (?tab=comments), so it survives a refresh; each list loads when shown.
 function LoggedInView({ account }) {
   const { logout } = useAccount();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const tab = params.get('tab') === 'comments' ? 'comments' : 'edits';
   const [changingPassword, setChangingPassword] = useState(false);
 
   const logOut = async () => {
@@ -165,50 +170,57 @@ function LoggedInView({ account }) {
   };
 
   return (
-    <>
-      <h2>Account</h2>
-      <div className="account-identity">
-        <span className="account-identity__name">{account.name}</span>
-        <BadgeCheck size={18} className="account-identity__check" aria-label="Linked" />
-        {account.role !== 'player' && (
-          <span className="account-identity__role">{account.role === 'admin' ? 'Admin' : 'Moderator'}</span>
-        )}
-      </div>
-      <dl className="account-meta">
-        <dt>UUID</dt>
-        <dd><span className="coord">{account.uuid}</span></dd>
-        {account.created_at && (
-          <>
-            <dt>Linked since</dt>
-            <dd>{formatDate(account.created_at)}</dd>
-          </>
-        )}
-      </dl>
-      <p className="account-note">
-        Your Minecraft account is linked. Your comments show a ✓ next to your name and skip the approval queue.
-      </p>
-
-      <div className="account-actions">
-        <button type="button" onClick={() => setChangingPassword((v) => !v)} aria-expanded={changingPassword}>
-          {changingPassword ? 'Cancel' : 'Change password'}
-        </button>
-        <button type="button" onClick={logOut}>Log out</button>
-      </div>
-
-      {changingPassword && (
-        <div className="account-change-password">
-          <LinkAccountForm resetting />
+    <div className="account-home">
+      <section className="account-home__me" aria-labelledby="account-title">
+        <h2 id="account-title">Account</h2>
+        <div className="account-identity">
+          {/* Their Minecraft face (lib/heads.js), crisp: 8px per skin pixel. */}
+          {account.head_url && (
+            <img className="account-identity__face" src={account.head_url} alt="" width={64} height={64} />
+          )}
+          <span className="account-identity__name">{account.name}</span>
+          <BadgeCheck size={18} className="account-identity__check" aria-label="Linked" />
+          {account.role !== 'player' && (
+            <span className="account-identity__role">{account.role === 'admin' ? 'Admin' : 'Moderator'}</span>
+          )}
         </div>
-      )}
+        <dl className="account-meta">
+          <dt>UUID</dt>
+          <dd><span className="coord">{account.uuid}</span></dd>
+          {account.created_at && (
+            <>
+              <dt>Linked since</dt>
+              <dd>{formatDate(account.created_at)}</dd>
+            </>
+          )}
+        </dl>
+        <p className="account-note">Your Minecraft account is linked.</p>
 
-      <Collapsible title="Your edits" className="account-section">
-        <YourEdits />
-      </Collapsible>
-      <Collapsible title="Your comments" className="account-section">
-        <YourComments />
-      </Collapsible>
-      <DeleteAccount account={account} />
-    </>
+        <div className="account-actions">
+          <button type="button" onClick={() => setChangingPassword((v) => !v)} aria-expanded={changingPassword}>
+            {changingPassword ? 'Cancel' : 'Change password'}
+          </button>
+          <button type="button" onClick={logOut}>Log out</button>
+        </div>
+
+        {changingPassword && (
+          <div className="account-change-password">
+            <LinkAccountForm resetting />
+          </div>
+        )}
+
+        <DeleteAccount account={account} />
+      </section>
+      <section className="account-home__activity">
+        <nav className="view-switch" aria-label="Your activity">
+          <Link to="?tab=edits" className="view-switch__link" aria-current={tab === 'edits' ? 'page' : undefined}>Edits</Link>
+          <Link to="?tab=comments" className="view-switch__link" aria-current={tab === 'comments' ? 'page' : undefined}>
+            Comments
+          </Link>
+        </nav>
+        {tab === 'edits' ? <YourEdits /> : <YourComments />}
+      </section>
+    </div>
   );
 }
 
@@ -269,7 +281,7 @@ function DeleteAccount({ account }) {
   );
 }
 
-const COMMENTS_PAGE = 20;
+const COMMENTS_PAGE = 10; // 12/21: was 20; ten at a time reads easier
 
 // The logged-in account's comments. Each links to its plot's card; deleting
 // asks for confirmation inline. Mounted when its section first opens, so the
@@ -341,7 +353,7 @@ function CommentList({ first }) {
       )}
       {error && <p className="account-form__error" role="alert">{error}</p>}
       {comments.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + COMMENTS_PAGE)}>Show more</button>
+        <button type="button" onClick={() => setShown((n) => n + COMMENTS_PAGE)}>Load more</button>
       )}
     </div>
   );
@@ -370,7 +382,7 @@ function AccountPage() {
   return (
     <div className="page">
       <Navbar />
-      <main className="account-page">
+      <main className={`account-page${account ? ' account-page--wide' : ''}`}>
         {account === undefined ? null : account ? (
           <LoggedInView account={account} />
         ) : (

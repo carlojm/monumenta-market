@@ -34,3 +34,8 @@
     min-block-size: var(--tap-target);
   }
 }
+
+/* Nothing inside (a change with nothing to list): no empty box. */
+.clamp:empty {
+  display: none;
+}
