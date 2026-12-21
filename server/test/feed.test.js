@@ -76,3 +76,21 @@ test('pages of 50 follow on without gaps or repeats, even when many share a time
   assert.equal(all.filter((e) => e.comment?.body.startsWith('same time')).length, 70, 'none skipped');
   assert.ok(!all.some((e) => e.comment?.body === 'too old'));
 });
+
+test('only the plots and kinds asked for, 50 of those a page', async () => {
+  const other = 'corridors-1';
+  const c = await as('Tester').post(`/api/plots/${other}/comments`, { body: 'Elsewhere' });
+  assert.equal(c.status, 201, show(c));
+  const mine = await feed({ plots: other });
+  assert.ok(mine.entries.length > 0);
+  assert.ok(mine.entries.every((e) => e.plot_id === other));
+  const both = await feed({ plots: `${P},${other}`, kinds: 'motds' });
+  assert.ok(both.entries.length > 0);
+  assert.ok(both.entries.every((e) => e.change?.action === 'motd'), 'only MOTDs');
+  // Pages stay inside the subset (P has 70+ comments from the test above).
+  const page1 = await feed({ plots: P, kinds: 'comments' });
+  assert.equal(page1.entries.length, 50);
+  const page2 = await feed({ plots: P, kinds: 'comments', ...page1.next });
+  assert.ok(page2.entries.every((e) => e.plot_id === P && e.kind === 'comment'));
+  assert.equal((await feed({ plots: '' })).entries.length, 0, 'no plots: nothing');
+});

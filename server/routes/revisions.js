@@ -13,9 +13,9 @@
 //                                           shop, with can_review false where only a mod or the owner may approve)
 //   GET  /revisions/mine?offset=&withdrawn= your own edits, newest first, 20 at a time
 //   GET  /plots/:id/history?offset=         a plot's saved changes, public, newest first, 20 at a time
-//   GET  /feed?at=&kind=&id=                What's new (7.33): every plot's saved changes and comments from
-//                                           the last 90 days, public, newest first, 50 at a time (after the
-//                                           last entry of the page before: at, kind, id)
+//   GET  /feed?plots=&kinds=&at=&kind=&id=  What's new (7.33): saved changes and comments from the last 90
+//                                           days, public, newest first, 50 at a time (after the last entry of
+//                                           the page before: at, kind, id); only these plots and kinds if given
 //   POST /revisions/:id/approve {values?, note?}  `values` resolves conflicts or fixes typos
 //   POST /revisions/:id/reject  {note?}
 //   POST /revisions/:id/undo                the author of a Force edit puts the page back
@@ -323,13 +323,16 @@ const FEED_DAYS = 90;
 // page starts after the last one's (at, kind, id), not just its time.
 const feedPage = db.prepare(`
   SELECT * FROM (
-    SELECT 'change' AS kind, r.id, r.plot_id, COALESCE(r.reviewed_at, r.created_at) AS at FROM revisions r
-    WHERE r.status = 'approved'
+    SELECT 'change' AS kind, r.id, r.plot_id, COALESCE(r.reviewed_at, r.created_at) AS at,
+      CASE WHEN r.action = 'motd' THEN 'motds' WHEN r.action IN ('open', 'vacate') THEN 'shops' ELSE 'edits' END AS shows
+    FROM revisions r WHERE r.status = 'approved'
     UNION ALL
-    SELECT 'comment', c.id, s.plot_id, c.created_at FROM comments c JOIN shops s ON s.id = c.shop_id
+    SELECT 'comment', c.id, s.plot_id, c.created_at, 'comments' FROM comments c JOIN shops s ON s.id = c.shop_id
     WHERE c.is_system = 0 AND c.status = 'approved' AND c.deleted_at IS NULL
   )
   WHERE at > datetime('now', '-${FEED_DAYS} days') AND (@at IS NULL OR (at, kind, id) < (@at, @kind, @id))
+    AND (@plots IS NULL OR plot_id IN (SELECT value FROM json_each(@plots)))
+    AND (@kinds IS NULL OR shows IN (SELECT value FROM json_each(@kinds)))
   ORDER BY at DESC, kind DESC, id DESC LIMIT @limit
 `);
 const feedRevision = db.prepare(`
@@ -341,13 +344,25 @@ const feedComment = db.prepare(`
   FROM comments c LEFT JOIN accounts a ON a.id = c.account_id WHERE c.id = ?
 `);
 
+const FEED_KINDS = ['edits', 'comments', 'motds', 'shops'];
+// "a,b,c" as a JSON list for json_each, or null when not given. Only plot-ID
+// shaped values (the search and filters can send every plot: 200 at most).
+function listParam(value, keep) {
+  if (typeof value !== 'string') return null;
+  return JSON.stringify(value.split(',').filter(keep).slice(0, 400));
+}
+
 // Each entry: { kind, plot_id, at, change | comment }. `next` is where the
-// next page starts (null on the last one).
+// next page starts (null on the last one). `plots` and `kinds` (comma lists)
+// narrow it to what the search, filters and Show menu pick, so each page
+// is 50 of those.
 router.get('/feed', (req, res) => {
   const { at = null, kind = null } = req.query;
   const id = Number.parseInt(req.query.id, 10);
   const from = typeof at === 'string' && ['change', 'comment'].includes(kind) && Number.isInteger(id) ? { at, kind, id } : { at: null, kind: null, id: null };
-  const rows = feedPage.all({ ...from, limit: FEED_PAGE + 1 });
+  const plots = listParam(req.query.plots, (p) => /^[a-z0-9-]{1,40}$/.test(p));
+  const kinds = listParam(req.query.kinds, (k) => FEED_KINDS.includes(k));
+  const rows = feedPage.all({ ...from, plots, kinds, limit: FEED_PAGE + 1 });
   const entries = rows.slice(0, FEED_PAGE).map((r) => ({
     kind: r.kind, plot_id: r.plot_id, at: r.at,
     ...(r.kind === 'change'

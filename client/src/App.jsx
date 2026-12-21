@@ -51,10 +51,11 @@ function App() {
   // Back always closes the card instead of stepping through cards.
   const location = useLocation();
   const fromApp = !!location.state?.fromApp;
-  // What's new (7.33) is its own address, /new (and /new/plot/:id with a
-  // card open over it), so it can be shared and survives a refresh.
-  const feedView = location.pathname === '/new' || location.pathname.startsWith('/new/');
-  const base = feedView ? '/new' : '';
+  // What's new (7.33) is its own address, /new, so it can be shared and
+  // survives a refresh. A shop opened from it still has its one address,
+  // /plot/:id; the history entry remembers the feed was underneath
+  // (state.view), so it stays there and closing goes back to /new.
+  const feedView = location.pathname === '/new' || (!!plotId && location.state?.view === 'new');
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const listScroll = useRef(0);
   // The list's own scroll area, in the right column on desktop (App.css).
@@ -62,9 +63,12 @@ function App() {
   // Stable (useCallback), so the memoized map and list don't re-render for it.
   const openPlot = useCallback((plot) => {
     if (!plotId) listScroll.current = rowsScroller()?.scrollTop ?? 0;
-    navigate(`${base}/plot/${plot.id}`, { replace: !!plotId, state: { fromApp: plotId ? fromApp : true } });
-  }, [plotId, fromApp, navigate, base]);
-  const closePlot = () => (fromApp ? navigate(-1) : navigate(base || '/', { replace: true }));
+    navigate(`/plot/${plot.id}`, {
+      replace: !!plotId,
+      state: { fromApp: plotId ? fromApp : true, ...(feedView && { view: 'new' }) },
+    });
+  }, [plotId, fromApp, navigate, feedView]);
+  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/', { replace: true }));
 
   // Desktop: the card replaces the list, so start the card at the top of its
   // pane and put the list back where it was on "Back", with focus back on

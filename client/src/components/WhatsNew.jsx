@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { feedResource, groupFeed, entryKey, loadMoreFeed } from '../lib/feed';
+import { entryKey, feedFor, groupFeed, loadMoreFeed } from '../lib/feed';
 import { timeAgo } from '../lib/reports';
 import { useResource } from '../lib/resource';
 import { cardNames as names } from '../lib/plots';
@@ -48,11 +48,13 @@ function Comment({ comment: c, showTime }) {
 // filters show (null: all); `kinds`: the Show menu's picks. A group's name
 // opens the plot's card, like a card in the list.
 function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
-  const { data, error } = useResource(feedResource);
+  // The server sends only these plots and kinds (lib/feed.js).
+  const resource = useMemo(() => feedFor(plotIds, kinds), [plotIds, kinds]);
+  const { data, error } = useResource(resource);
   const [loading, setLoading] = useState(false);
   const [moreError, setMoreError] = useState(null);
   const byId = useMemo(() => new Map(plots.map((p) => [p.id, p])), [plots]);
-  const groups = useMemo(() => (data ? groupFeed(data.entries, kinds, plotIds) : []), [data, kinds, plotIds]);
+  const groups = useMemo(() => (data ? groupFeed(data.entries) : []), [data]);
 
   if (error && !data) return <p className="plot-detail__error" role="alert">{error}</p>;
   if (!data) return <p className="app-main__empty">Loading…</p>;
@@ -61,7 +63,7 @@ function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
     setLoading(true);
     setMoreError(null);
     try {
-      await loadMoreFeed();
+      await loadMoreFeed(resource);
     } catch (err) {
       setMoreError(err.message);
     } finally {
@@ -103,8 +105,7 @@ function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
         </ul>
       )}
       {moreError && <p className="plot-detail__error" role="alert">{moreError}</p>}
-      {/* No shops match the search and filters: no later page can help. */}
-      {data.next && plotIds?.size !== 0 ? (
+      {data.next ? (
         <button type="button" className="whats-new__load" disabled={loading} onClick={loadMore}>
           {loading ? 'Loading…' : 'Load more'}
         </button>

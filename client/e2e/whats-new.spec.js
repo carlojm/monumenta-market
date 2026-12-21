@@ -62,15 +62,29 @@ test('search, filters and the Show menu narrow the feed', async ({ browser }) =>
   await page.context().close();
 });
 
-test('a group\'s name opens the plot over the feed; closing goes back to it', async ({ browser }) => {
+test('a group\'s name opens the plot at its usual address, over the feed; closing goes back to it', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/new');
   await page.locator(`.whats-new__open[data-plot-id="${P}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`/new/plot/${P}$`));
+  await expect(page, "the shop's one address").toHaveURL(new RegExp(`/plot/${P}$`));
   await expect(page.locator('dialog')).toBeVisible();
   await expect(page.locator('.whats-new__group').first(), 'the feed stays under the card').toBeAttached();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/new$/);
+  await expectNoProblems(page);
+  await page.context().close();
+});
+
+test('"Only starred shops" loads just their updates, all at once', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.addInitScript((id) => localStorage.setItem('starred-plots', JSON.stringify([id])), P);
+  await page.goto('/new');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  await page.getByRole('menuitem', { name: /Only starred shops/ }).click();
+  const groups = page.locator('.whats-new__group');
+  await expect(groups.first().locator(`[data-plot-id="${P}"]`), 'no Load more needed').toBeVisible();
+  await expect(page.locator('.whats-new__group [data-plot-id]:not([data-plot-id="' + P + '"])')).toHaveCount(0);
+  await expect(page.getByText("That's everything from the last 90 days.")).toBeVisible();
   await expectNoProblems(page);
   await page.context().close();
 });

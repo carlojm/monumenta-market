@@ -1,8 +1,15 @@
 /* "Show changes" for a page revision (RevisionChanges.jsx). */
+/* Muted, not link blue (12/20): a quiet fold under each change, in
+   History, the Mod log and What's new alike. */
 .revision-changes summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--text-muted);
   padding-block: 0.125rem; /* 24px tall */
+}
+
+.revision-changes summary:hover,
+.revision-changes[open] summary {
+  color: var(--text);
 }
 
 .revision-changes__list {
