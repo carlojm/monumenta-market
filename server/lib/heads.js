@@ -224,24 +224,33 @@ export async function checkShopHead(shopId, actor, { add = true } = {}) {
 
 // --- After a page change is saved (7.35b) ---
 
-const shopOnPlot = db.prepare(`SELECT s.id, s.head_checked_at, s.head_checked_at < datetime('now', '-1 day') AS due
-  FROM shops s WHERE s.plot_id = ? AND s.closed_at IS NULL`);
+const shopOnPlot = db.prepare(`SELECT s.id, s.head_checked_at, s.owner_uuid,
+  s.head_checked_at < datetime('now', '-1 day') AS due FROM shops s WHERE s.plot_id = ? AND s.closed_at IS NULL`);
 const checking = new Set(); // shop ids being checked now, so quick saves don't double up
+// After a failed check (Mojang busy or down), tries again after these waits
+// (shorter in tests: HEAD_RETRY_MS, in milliseconds, comma-separated).
+const RETRY_MS = process.env.HEAD_RETRY_MS?.split(',').map(Number) ?? [60_000, 5 * 60_000];
 
 // Called after any saved change to a plot's page (a Force edit, an approved
 // suggestion, the plot editor). A shop never checked for its owner (a new
 // shop, a new owner) gets its head; otherwise it's refreshed at most once a
 // day (new skin, new name), without adding a head it doesn't have. Runs in
 // the background: the save never waits for Mojang.
-export function headAfterSave(plotId) {
+// 12/21 (a new owner got no head): a failed check tries again (RETRY_MS),
+// and while the owner was never found (no UUID yet), the daily check may
+// still add a head, so a name Mojang missed once isn't skipped for good.
+export function headAfterSave(plotId, attempt = 0) {
   if (!headsEnabled) return;
   const shop = shopOnPlot.get(plotId);
   if (!shop || checking.has(shop.id)) return;
   const fresh = !shop.head_checked_at;
   if (!fresh && !shop.due) return;
   checking.add(shop.id);
-  checkShopHead(shop.id, null, { add: fresh })
-    .catch((err) => console.error(`Head check after a save failed for shop ${shop.id}: ${err.message}`))
+  checkShopHead(shop.id, null, { add: fresh || !shop.owner_uuid })
+    .catch((err) => {
+      console.error(`Head check after a save failed for shop ${shop.id}: ${err.message}`);
+      if (attempt < RETRY_MS.length) setTimeout(() => headAfterSave(plotId, attempt + 1), RETRY_MS[attempt]).unref();
+    })
     .finally(() => checking.delete(shop.id));
 }
 
@@ -309,4 +318,41 @@ export function startHeadJob(actor) {
       `Checked player heads for ${run.done} of ${run.total} shops`, { data: { counts: run.counts, stopped: run.stopped } });
   })();
   return job;
+}
+
+// --- The navbar's head: the logged-in player's face (12/21) ---
+
+// Called on every page load (GET /api/auth/me): if the account's head is
+// missing or over a day old, it's fetched in the background (the page never
+// waits); the next page load shows it. After a failure, not again for 10
+// minutes. One profile request (by UUID); the skin only when it changed.
+// Files are named after the skin, so players sharing one (Steve) share a
+// file, and none is ever deleted: a few KB each.
+const accountHeadDue = db.prepare(`SELECT id, uuid, head_ref FROM accounts
+  WHERE id = ? AND (head_checked_at IS NULL OR head_checked_at < datetime('now', '-1 day'))`);
+const saveAccountHead = db.prepare(`UPDATE accounts SET head_url = COALESCE(@url, head_url), head_ref = @ref,
+  head_checked_at = CURRENT_TIMESTAMP WHERE id = @id`);
+const ACCOUNT_RETRY_MS = 10 * 60_000;
+const accountTries = new Map(); // account id -> when a check last started (failures wait ACCOUNT_RETRY_MS)
+
+export function accountHeadIfDue(accountId) {
+  if (!headsEnabled) return;
+  const account = accountHeadDue.get(accountId);
+  const tried = accountTries.get(accountId);
+  if (!account || (tried && Date.now() - tried < ACCOUNT_RETRY_MS)) return;
+  accountTries.set(accountId, Date.now());
+  accountHead(account)
+    .then(() => accountTries.delete(accountId))
+    .catch((err) => console.error(`Head for account ${accountId} failed: ${err.message}`));
+}
+
+async function accountHead(account) {
+  const player = await findPlayer({ uuid: account.uuid });
+  if (!player) return saveAccountHead.run({ id: account.id, url: null, ref: account.head_ref });
+  if (player.skin === account.head_ref) return saveAccountHead.run({ id: account.id, url: null, ref: player.skin });
+  const png = await get(player.skin);
+  if (!png) throw new MojangError('Skin missing');
+  const key = `head-${crypto.createHash('sha256').update(player.skin).digest('hex').slice(0, 32)}`;
+  await putFile(`${key}.webp`, await faceFromSkin(png), 'image/webp');
+  saveAccountHead.run({ id: account.id, url: urlFor(`${key}.webp`), ref: player.skin });
 }

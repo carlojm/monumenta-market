@@ -26,7 +26,7 @@ test('no card: the wheel over the list scrolls only the list', async ({ browser 
   const page = await pageAs(browser, server, null, LAPTOP);
   await page.goto('/');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
-  const search = page.getByPlaceholder('Search shops, owners, comments...');
+  const search = page.getByPlaceholder('Search shops');
   const searchTop = (await search.boundingBox()).y;
   await wheelOver(page, page.locator('.app-main__rows'));
   const after = await scrollTops(page);

@@ -54,9 +54,9 @@ test('search, filters and the Show menu narrow the feed', async ({ browser }) =>
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/new');
   await expect(page.locator(`.whats-new__group [data-plot-id="${P}"]`)).toHaveCount(1);
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('zzzz nothing matches');
+  await page.getByPlaceholder('Search shops').fill('zzzz nothing matches');
   await expect(page.getByText('Nothing new at these shops in the last 90 days.')).toBeVisible();
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('');
+  await page.getByPlaceholder('Search shops').fill('');
 
   await page.getByRole('button', { name: 'Show' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Comments' }).click();

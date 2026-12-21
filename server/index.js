@@ -107,23 +107,28 @@ const getComment = db.prepare(`
 `);
 const COMMENT_MAX = 2000;
 
-// A plot's current status. Reports can leave out a part, so activity and lock
+// A shop's current status, from reports about that shop only (12/21: a new
+// shop on the plot starts with none; an undo that brings a shop back brings
+// its reports back too). Reports can leave out a part, so activity and lock
 // each come from the most recent report that has them. created_at is the time
-// of the newest report of any kind.
+// of the newest report of any kind. Null for an empty plot.
 const latestActivity = db.prepare(
-  'SELECT activity FROM reports WHERE plot_id = ? AND activity IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1'
+  'SELECT activity FROM reports WHERE shop_id = ? AND activity IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1'
 );
 const latestLock = db.prepare(
-  'SELECT lock FROM reports WHERE plot_id = ? AND lock IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1'
+  'SELECT lock FROM reports WHERE shop_id = ? AND lock IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1'
 );
-const latestReportAt = db.prepare('SELECT MAX(created_at) AS at FROM reports WHERE plot_id = ?');
+const latestReportAt = db.prepare('SELECT MAX(created_at) AS at FROM reports WHERE shop_id = ?');
+const reportHistory = db.prepare(
+  'SELECT activity, lock, created_at FROM reports WHERE shop_id = ? ORDER BY created_at DESC, id DESC LIMIT ?'
+);
 
-function latestStatus(plotId) {
-  const created_at = latestReportAt.get(plotId).at;
+function latestStatus(shopId) {
+  const created_at = shopId ? latestReportAt.get(shopId).at : null;
   if (!created_at) return null;
   return {
-    activity: latestActivity.get(plotId)?.activity ?? null,
-    lock: latestLock.get(plotId)?.lock ?? null,
+    activity: latestActivity.get(shopId)?.activity ?? null,
+    lock: latestLock.get(shopId)?.lock ?? null,
     created_at,
   };
 }
@@ -192,17 +197,13 @@ app.get('/api/plots', (req, res) => {
       comment_text: r.comment_text,
       tags: shopTags.get(r.shop_id) ?? [],
     } : null,
-    latest_report: latestStatus(r.id),
+    latest_report: latestStatus(r.shop_id),
   })));
 });
 
 app.get('/api/plots/:id', (req, res) => {
   const plot = getPlot.get(req.params.id);
   if (!plot) return res.status(404).json({ error: 'Plot not found' });
-
-  const reports = db.prepare(
-    'SELECT activity, lock, created_at FROM reports WHERE plot_id = ? ORDER BY created_at DESC, id DESC LIMIT ?'
-  ).all(plot.id, REPORT_HISTORY);
 
   const pastShops = db.prepare(`
     SELECT id, owner, shop_name, guild_name, opened_at, closed_at FROM shops
@@ -215,8 +216,8 @@ app.get('/api/plots/:id', (req, res) => {
     is_guild: !!plot.is_guild,
     shop: shopWithDetails(shop, req.account),
     pending_edits: pendingForPlot(plot.id, shop ?? null, req.account),
-    latest_report: latestStatus(plot.id),
-    reports,
+    latest_report: latestStatus(shop?.id),
+    reports: shop ? reportHistory.all(shop.id, REPORT_HISTORY) : [],
     past_shops: pastShops,
   });
 });

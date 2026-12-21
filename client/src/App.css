@@ -109,6 +109,19 @@
   flex-shrink: 0;
 }
 
+/* The player's face: 16px, so each of its 8x8 skin pixels is exactly 2px. */
+.navbar__head {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  border-radius: 2px;
+}
+
+/* The name would be cut off: only the face (or icon) shows (Navbar.jsx). */
+.navbar__account--compact .navbar__account-name,
+.navbar__account--compact .navbar__account-check {
+  display: none;
+}
+
 .navbar__account:hover {
   border-color: var(--accent);
 }

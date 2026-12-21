@@ -458,7 +458,8 @@ function ShopEditForm({ plot, plots = [], shop, account, catalog, onDone, onCanc
 
       <div className="shop-edit__field">
         <label htmlFor="shop-edit-summary">
-          {mode === 'edit' ? 'What did you change?' : 'How do you know?'}{' '}
+          {/* The same line for every kind of change (12/21: was "How do you know?" for a new or closed shop). */}
+          What did you change?{' '}
           <span className="shop-edit__muted">(optional)</span>
         </label>
         <input id="shop-edit-summary" type="text" value={summary} maxLength={300}

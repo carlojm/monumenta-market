@@ -123,5 +123,6 @@ export function publicAccount(account) {
     uuid: account.uuid,
     role,
     created_at: account.created_at,
+    head_url: account.head_url ?? null, // the navbar's face (lib/heads.js accountHeadIfDue)
   };
 }

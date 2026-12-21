@@ -720,12 +720,21 @@ dialog.plot-detail__dialog:focus {
   margin-top: 0.5rem;
 }
 
+/* Muted like "Show changes", brighter on hover and while open (12/21: not
+   link blue). */
 .plot-detail__past-comments summary,
 .plot-detail__outdated-comments summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--text-muted);
   font-size: 0.875rem;
   padding-block: 0.125rem; /* 24px tall */
+}
+
+.plot-detail__past-comments summary:hover,
+.plot-detail__past-comments[open] summary,
+.plot-detail__outdated-comments summary:hover,
+.plot-detail__outdated-comments[open] summary {
+  color: var(--text);
 }
 
 .plot-detail__outdated-comments[open] summary {

@@ -70,6 +70,7 @@ export function createSchema() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS reports_plot ON reports(plot_id, created_at);
+    CREATE INDEX IF NOT EXISTS reports_shop ON reports(shop_id, created_at);
 
     -- Verified players. Proven by joining the verify Minecraft server, which
     -- gives us their Mojang UUID. Other tables link to the internal id.
@@ -292,6 +293,11 @@ export function createSchema() {
   // Undoing a status report (7.5): a hash of the one-time code the reporter's
   // browser was given. Reports stay anonymous; the code is the only link.
   addColumnIfMissing('reports', 'undo_hash', 'TEXT');
+  // The player's head for the navbar (12/21): its picture, the skin it came
+  // from, and when Mojang was last asked.
+  addColumnIfMissing('accounts', 'head_url', 'TEXT');
+  addColumnIfMissing('accounts', 'head_ref', 'TEXT');
+  addColumnIfMissing('accounts', 'head_checked_at', 'TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS images_account ON images(account_id)');
   // 11/24: images became part of edits. A pending image belongs to a pending
   // edit; one no pending edit mentions (from before, or orphaned) becomes a
