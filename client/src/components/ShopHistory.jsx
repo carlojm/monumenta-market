@@ -1,7 +1,7 @@
 import { Suspense, use, useState } from 'react';
 import RevisionChanges from './RevisionChanges';
-import { loadHistory } from '../lib/history';
-import { SHOP_FIELDS, changedFields, maintainersOf } from '../lib/shopFields';
+import { UNDO, loadHistory, what } from '../lib/history';
+import { SHOP_FIELDS, maintainersOf } from '../lib/shopFields';
 import { formatDate, parseUtc, timeAgo } from '../lib/reports';
 import './ShopHistory.css';
 
@@ -77,27 +77,19 @@ function HistoryPages({ plotId, first, restore }) {
   );
 }
 
-// An undo or a moderator's revert (7.20) is saved as the change it makes,
-// with this summary (server).
-const UNDO = /^(Undo|Revert) of #\d+$/;
-
-// "Tester edited Keywords" and the like, after the name.
-function what(c) {
-  if (c.summary && UNDO.test(c.summary)) return c.summary.startsWith('Revert') ? 'reverted a change' : 'undid a change';
-  if (c.action === 'open') return `opened a new shop for ${c.owner}${c.moved_from ? `, moved from ${c.moved_from}` : ''}`;
-  if (c.action === 'vacate') return `closed ${c.shop ?? 'the shop'}`;
-  const fields = changedFields(c);
-  return fields ? `edited ${fields}` : 'saved an edit';
-}
 
 // One saved change (also What's new's, 7.33). An edit's changes are folded
 // under "Show changes" (RevisionChanges). `showTime` false: What's new leaves
 // out a time that's the same as the entry above.
-export function Change({ change: c, restore, showTime = true }) {
+// `icon` (What's new): a small icon before the row, for the kind of change.
+export function Change({ change: c, restore, showTime = true, icon = null }) {
+  const itemClass = `shop-history__item${icon ? ' shop-history__item--icon' : ''}`;
+  const iconBox = icon && <span className="shop-history__icon" aria-hidden="true">{icon}</span>;
   // A MOTD (7.31): its line says what happened, then who.
   if (c.action === 'motd') {
     return (
-      <li className="shop-history__item">
+      <li className={itemClass}>
+        {iconBox}
         <div className="shop-history__head">
           <span>{c.summary}</span>
           {showTime && <When at={c.saved_at} />}
@@ -109,7 +101,8 @@ export function Change({ change: c, restore, showTime = true }) {
   const summary = c.summary && !UNDO.test(c.summary) ? c.summary : null;
   const current = restore && snapshotOf(restore.shop);
   return (
-    <li className="shop-history__item">
+    <li className={itemClass}>
+      {iconBox}
       <div className="shop-history__head">
         <span>
           <strong>{c.author ?? 'A deleted account'}</strong> {what(c)}

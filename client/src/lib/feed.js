@@ -4,6 +4,7 @@
 // page is 50 of those. One resource per choice (like each plot's details):
 // it loads when the feed first shows it; "Load more" adds the next page.
 
+import { UNDO, what } from './history';
 import { parseUtc } from './reports';
 import { createResource } from './resource';
 
@@ -49,22 +50,69 @@ export const ALL_KINDS = FEED_KINDS.map((k) => k.key);
 export const entryKey = (entry) => `${entry.kind}:${entry.change?.id ?? entry.comment.id}`;
 
 const GROUP_MS = 48 * 60 * 60 * 1000;
+const BULK_MS = 60 * 60 * 1000;
+const BULK_MIN = 5;
 
-// The feed as groups: one plot's entries within 48 hours of its newest one,
-// newest group first.
-export function groupFeed(entries) {
-  const groups = [];
+// Which category an entry counts under (the Show menu's kinds).
+export function kindOf(entry) {
+  if (entry.kind === 'comment') return 'comments';
+  const { action } = entry.change;
+  if (action === 'motd') return 'motds';
+  if (action === 'open' || action === 'vacate') return 'shops';
+  return 'edits';
+}
+
+// Edits that could be part of a bulk run: one person's, the same change
+// ("edited icon") and note, not an undo.
+function bulkKey(entry) {
+  const c = entry.change;
+  if (entry.kind !== 'change' || c.action !== 'edit' || !c.author || (c.summary && UNDO.test(c.summary))) return null;
+  return `${c.author}|${what(c)}|${c.summary ?? ''}`;
+}
+
+// The feed as items, newest first:
+//   { type: 'bulk', ... }   one person's same edit at BULK_MIN or more plots
+//                           within an hour (the head check, auto-tagging)
+//   { type: 'group', ... }  one plot's other entries within 48 hours of its
+//                           newest one
+export function buildFeed(entries) {
+  // Runs of the same edit, each within an hour of its newest.
+  const runs = new Map(); // bulk key -> its latest run
+  const allRuns = [];
+  for (const entry of entries) {
+    const key = bulkKey(entry);
+    if (!key) continue;
+    const at = parseUtc(entry.at).getTime();
+    const run = runs.get(key);
+    if (run && run.newest - at <= BULK_MS) run.entries.push(entry);
+    else {
+      const fresh = { newest: at, entries: [entry] };
+      runs.set(key, fresh);
+      allRuns.push(fresh);
+    }
+  }
+  const inBulk = new Set();
+  const items = [];
+  for (const run of allRuns) {
+    const plotIds = [...new Set(run.entries.map((e) => e.plot_id))];
+    if (plotIds.length < BULK_MIN) continue;
+    run.entries.forEach((e) => inBulk.add(e));
+    const first = run.entries[0];
+    items.push({ type: 'bulk', key: `bulk:${entryKey(first)}`, newest: run.newest, at: first.at, change: first.change, plotIds });
+  }
+
   const open = new Map(); // plot id -> its latest group
   for (const entry of entries) {
+    if (inBulk.has(entry)) continue;
     const at = parseUtc(entry.at).getTime();
     const group = open.get(entry.plot_id);
     if (group && group.newest - at <= GROUP_MS) {
       group.entries.push(entry);
     } else {
-      const fresh = { key: entryKey(entry), plotId: entry.plot_id, at: entry.at, newest: at, entries: [entry] };
-      groups.push(fresh);
+      const fresh = { type: 'group', key: entryKey(entry), plotId: entry.plot_id, at: entry.at, newest: at, entries: [entry] };
+      items.push(fresh);
       open.set(entry.plot_id, fresh);
     }
   }
-  return groups;
+  return items.sort((a, b) => b.newest - a.newest);
 }

@@ -19,6 +19,28 @@
   margin: 0;
 }
 
+/* With an icon (What's new): the icon in its own narrow column, centered on
+   the first line, and everything else beside it, so the text lines up. */
+.shop-history__item--icon {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+}
+
+.shop-history__item--icon > * {
+  grid-column: 2;
+}
+
+.shop-history__item--icon > .shop-history__icon {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  block-size: 1lh;
+  color: var(--text-muted);
+}
+
 .shop-history__head {
   display: flex;
   align-items: baseline;
