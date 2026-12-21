@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import MarketMap from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
 import PlotCards from './components/PlotCards';
@@ -175,6 +176,7 @@ function App() {
           <PlotCards rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
+        <Footer />
       </div>
     </div>
   );

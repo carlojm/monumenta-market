@@ -1,5 +1,6 @@
 import { Suspense, use, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import { useAccount } from '../lib/account';
 import AdminPlotEditor from './AdminPlotEditor';
@@ -85,6 +86,7 @@ function AdminPage() {
           <StaffArea account={account} />
         )}
       </div>
+      <Footer />
     </div>
   );
 }

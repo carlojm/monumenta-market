@@ -1,6 +1,7 @@
 import { Suspense, use, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BadgeCheck } from 'lucide-react';
+import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import Collapsible from '../components/Collapsible';
 import YourEdits from '../components/YourEdits';
@@ -386,6 +387,7 @@ function AccountPage() {
           </>
         )}
       </main>
+      <Footer />
     </div>
   );
 }
