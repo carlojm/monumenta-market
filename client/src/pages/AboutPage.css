@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 65ch;
   margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+  padding: 2rem 1rem 4rem;
   line-height: 1.6;
 }
 
@@ -17,4 +17,31 @@
 
 .about-page li + li {
   margin-top: 0.4rem;
+}
+
+/* Tips: an icon (muted, in its own column) in place of the bullet. */
+.about-page .about-page__tips {
+  padding: 0;
+  list-style: none;
+}
+
+.about-page__tips li {
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  gap: 0.75rem;
+}
+
+.about-page__tips li + li {
+  margin-top: 0.75rem;
+}
+
+/* On the first line of text (line-height 1.6, so its middle is 0.8lh down). */
+.about-page__icon {
+  margin-block-start: calc(0.8lh - 8px);
+  color: var(--text-muted);
+}
+
+.about-page strong {
+  font-weight: 600;
+  color: var(--text);
 }

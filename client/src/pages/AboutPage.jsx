@@ -1,13 +1,27 @@
 import { Link } from 'react-router-dom';
+import {
+  ArrowDownUp, BadgeCheck, Clock, Eye, History, ListFilter, Map as MapIcon, MessageSquare, Paintbrush, Pencil, Search, Star, Tag,
+} from 'lucide-react';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import './AboutPage.css';
+
+// A tip, with its icon in a muted column on the left (the same icons as the
+// buttons it talks about, where there is one).
+function Tip({ icon: Icon, children }) {
+  return (
+    <li>
+      <Icon size={16} aria-hidden="true" className="about-page__icon" />
+      <span>{children}</span>
+    </li>
+  );
+}
 
 // What the site is, how to find shops and help keep them current, what it
 // keeps about you, and how to support it.
 function AboutPage() {
   return (
-    <div>
+    <div className="page">
       <Navbar />
       <main className="about-page">
         <h2>About</h2>
@@ -19,39 +33,56 @@ function AboutPage() {
         </p>
 
         <h3>Tips for finding shops</h3>
-        <ul>
-          <li>The search bar will match shop descriptions, names, comments, and all other info found on a shop's page.</li>
-          <li>
-            Tags may show up as you type. Select them to search by a term's aliases. For example, the Ephemeral Corridors tag
-            will also search for Corridors, Roguelike, and other variations.
-          </li>
-          <li>Filter by status to only see active shops, unlocked shops, etc.</li>
-          <li>Sort by last update to see what's changed. Alternatively, see the What's new page for a better activity log.</li>
-          <li>Reverse the sort to see oldest updates, if you are looking for neglected plots to contribute info to.</li>
-          <li>Star the shops you visit often. You can filter by these shops to create a curated What's new feed!</li>
-          <li>On the map, the shops you searched for are circled. Click a square to open its shop.</li>
+        <ul className="about-page__tips">
+          <Tip icon={Search}>
+            The <strong>search bar</strong> will match shop descriptions, names, comments, and all other info found on a
+            shop's page.
+          </Tip>
+          <Tip icon={Tag}>
+            <strong>Tags</strong> may show up as you type. Select them to search by a term's aliases. For example, the
+            Ephemeral Corridors tag will also search for Corridors, Roguelike, and other variations.
+          </Tip>
+          <Tip icon={ListFilter}><strong>Filter</strong> by status to only see active shops, unlocked shops, etc.</Tip>
+          <Tip icon={ArrowDownUp}>
+            <strong>Sort by last update</strong> to see what's changed. Alternatively, see the <strong>What's new</strong> page
+            for a better activity log.
+          </Tip>
+          <Tip icon={Clock}>
+            <strong>Reverse the sort</strong> to see oldest updates, if you are looking for neglected plots to contribute info
+            to.
+          </Tip>
+          <Tip icon={Star}>
+            <strong>Star</strong> the shops you visit often. You can filter by these shops to create a curated What's new feed!
+          </Tip>
+          <Tip icon={MapIcon}>
+            On the <strong>map</strong>, the shops you searched for are circled. Click a square to open its shop.
+          </Tip>
         </ul>
 
         <h3>Tips for keeping it current</h3>
-        <ul>
-          <li>
-            Just visited a shop? Report what it looks like now (active, locked, vacant, etc.) from its card. More reports help
-            future visitors figure out how active a shop really is.
-          </li>
-          <li>
-            With a linked account, you can leave a note on a shop in the form of a comment. This is great for quick addendums
-            or guidance for other players using this shop.
-          </li>
-          <li>
-            For bigger changes, press Edit to suggest new information. These have to be reviewed by the shop owner or a
-            moderator before going live.
-          </li>
-          <li>Shop owners and maintainers can edit their own shop directly and review suggested edits.</li>
-          <li>
-            Shop pages can be customized through their icon, image gallery, and message of the day. More customization on the
-            way!
-          </li>
-          <li>Closed shops and past edits can be viewed in each plot's History tab.</li>
+        <ul className="about-page__tips">
+          <Tip icon={Eye}>
+            Just visited a shop? <strong>Report</strong> what it looks like now (active, locked, vacant, etc.) from its card.
+            More reports help future visitors figure out how active a shop really is.
+          </Tip>
+          <Tip icon={MessageSquare}>
+            With a linked account, you can leave a note on a shop in the form of a <strong>comment</strong>. This is great
+            for quick addendums or guidance for other players using this shop.
+          </Tip>
+          <Tip icon={Pencil}>
+            For bigger changes, press <strong>Edit</strong> to suggest new information. These have to be reviewed by the shop
+            owner or a moderator before going live.
+          </Tip>
+          <Tip icon={BadgeCheck}>
+            <strong>Shop owners and maintainers</strong> can edit their own shop directly and review suggested edits.
+          </Tip>
+          <Tip icon={Paintbrush}>
+            Shop pages can be <strong>customized</strong> through their icon, image gallery, and message of the day. More
+            customization on the way!
+          </Tip>
+          <Tip icon={History}>
+            Closed shops and past edits can be viewed in each plot's <strong>History</strong> tab.
+          </Tip>
         </ul>
 
         <h3>Accounts and privacy</h3>
@@ -60,8 +91,8 @@ function AboutPage() {
           a one-time code and verify your username (see <Link to="/account?tab=link">Link a new account</Link>).
         </p>
         <p>
-          The site keeps your Minecraft name and ID, an encrypted copy of your password, and a history of your comments and
-          edits. IP addresses and any other information are not stored. Deleting your account turns your comments and edit
+          The site keeps your Minecraft name and ID, a scrambled, one-way copy of your password, and a history of your comments and
+          edits. <strong>IP addresses and any other information are not stored.</strong> Deleting your account turns your comments and edit
           attributions anonymous. Votes on comments are not shown publicly.
         </p>
         <p>

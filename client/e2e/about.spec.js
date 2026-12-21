@@ -1,6 +1,6 @@
 // The About page (4.1), reached from the navbar on every page, and the
-// site footer: at the end of the list (inside its scroll area on desktop)
-// and at the bottom of the other pages.
+// site footer at the bottom of every page (on desktop's map view, just
+// below the panes).
 
 import { expect, test } from '@playwright/test';
 import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile } from './helpers.js';
@@ -22,18 +22,21 @@ for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   });
 }
 
-test('the footer ends the list on desktop, inside its scroll area, and ends the other pages', async ({ browser }) => {
+test('every page ends with the footer; on desktop\'s map view, just below the panes', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   for (const path of ['/', '/new']) {
     await page.goto(path);
-    const footer = page.locator('.app-main__rows > footer');
+    const footer = page.getByRole('contentinfo');
     await expect(footer, path).toContainText('This is a fan project not affiliated with Team Monumenta, Mojang or Minecraft.');
     await expect(footer.getByRole('link', { name: 'Ko-fi' })).toHaveAttribute('href', 'https://ko-fi.com/carlojm');
-    await expect(footer.getByRole('link', { name: 'tovle.net' })).toHaveAttribute('href', 'https://tovle.net');
-    const [pageHeight, windowHeight] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
-    expect(pageHeight, `${path}: still only the list scrolls`).toBe(windowHeight);
+    const also = footer.getByRole('list', { name: 'Also see:' });
+    await expect(also.getByRole('link')).toHaveText(['Spare the Sympathy', 'Oh the Misery (old)', 'Tovle']);
+    await expect(also.getByRole('link', { name: 'Tovle' })).toHaveAttribute('href', 'https://tovle.net');
+    const [pageHeight, windowHeight, height] = await page.evaluate(() => [
+      document.documentElement.scrollHeight, innerHeight, document.querySelector('.site-footer').offsetHeight]);
+    expect(pageHeight, `${path}: the panes, then the footer`).toBe(windowHeight + height);
   }
-  await page.locator('footer').getByRole('link', { name: 'About' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole('contentinfo'), 'a page-level footer').toBeVisible();
   await page.goto('/account');

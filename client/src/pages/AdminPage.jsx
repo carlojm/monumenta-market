@@ -73,7 +73,7 @@ function AdminPage() {
   const isStaff = account && (account.role === 'moderator' || account.role === 'admin');
 
   return (
-    <div>
+    <div className="page">
       <Navbar />
       <div className="admin-page">
         {account === undefined ? null : !account ? (

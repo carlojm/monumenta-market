@@ -368,7 +368,7 @@ function AccountPage() {
   };
 
   return (
-    <div>
+    <div className="page">
       <Navbar />
       <main className="account-page">
         {account === undefined ? null : account ? (

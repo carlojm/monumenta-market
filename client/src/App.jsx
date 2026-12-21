@@ -176,41 +176,43 @@ function App() {
           <PlotCards rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
-        <Footer />
       </div>
     </div>
   );
 
   return (
-    <div className="app">
-      <Navbar />
-      <main className="app-main">
-        {error && <p className="app-error">{error}</p>}
-        {/* On desktop these become two columns; on phones they stack.
-            With a card open on desktop, the card takes the right column and
-            the search + table move under the map so you can keep browsing. */}
-        <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
-          <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
-          {cardOpenOnDesktop && list}
-        </section>
-        <section className="app-main__list">
-          {cardOpenOnDesktop ? (
-            // A new wrapper per card (its key), so cardShown runs for each one.
-            <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
-              <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
-                openedInApp={fromApp} />
-            </div>
-          ) : (
-            // Its own wrapper, so listBack runs when the list comes back.
-            <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+    <>
+      <div className="app">
+        <Navbar />
+        <main className="app-main">
+          {error && <p className="app-error">{error}</p>}
+          {/* On desktop these become two columns; on phones they stack.
+              With a card open on desktop, the card takes the right column and
+              the search + table move under the map so you can keep browsing. */}
+          <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
+            <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
+            {cardOpenOnDesktop && list}
+          </section>
+          <section className="app-main__list">
+            {cardOpenOnDesktop ? (
+              // A new wrapper per card (its key), so cardShown runs for each one.
+              <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
+                <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
+                  openedInApp={fromApp} />
+              </div>
+            ) : (
+              // Its own wrapper, so listBack runs when the list comes back.
+              <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+            )}
+          </section>
+          {/* Phones: the card is a bottom sheet over the page. */}
+          {!isDesktop && (
+            <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />
           )}
-        </section>
-        {/* Phones: the card is a bottom sheet over the page. */}
-        {!isDesktop && (
-          <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />
-        )}
-      </main>
-    </div>
+        </main>
+      </div>
+      <Footer />
+    </>
   );
 }
 
