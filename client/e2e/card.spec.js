@@ -82,7 +82,12 @@ test('phone: comments, reports and announcements', async () => {
   await expect(page.locator('[role=status]').first()).toContainText('Comment deleted');
   expect((await focusedInfo(page)).text, 'focus on the Comments heading').toBe('Comments');
 
-  await dialog.locator('.plot-detail__chips button').first().click();
+  const activity = dialog.getByRole('group', { name: 'Activity' }).getByRole('button');
+  await expect(activity, 'no Vacant chip (12/22)').toHaveText(['Active', 'Inactive', 'WIP', 'Unclear']);
+  const tops = await activity.evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size);
+  expect(tops, 'one row of activity chips').toBe(1);
+  await expect(dialog.locator('.plot-detail__meta dd').filter({ hasText: / at -?\d+, -?\d+$/ }), 'Plot and coords in one row').toHaveCount(1);
+  await activity.first().click();
   await dialog.getByRole('button', { name: 'Locked', exact: true }).click();
   await dialog.locator('.plot-detail__submit').click();
   await expect(page.locator('[role=status]').first()).toContainText('Report sent');
@@ -104,8 +109,15 @@ test('phone: tap targets', async () => {
     .filter((t) => !t.inText && (t.h < 24 || t.w < 24)));
   expect(small, 'everything at least 24px').toEqual([]);
   const touch = await page.evaluate(() => [...document.querySelectorAll('dialog .plot-detail__chips button, dialog .plot-detail__comment-actions button, dialog .tag-chip--add, dialog summary')]
-    .filter((el) => el.offsetParent !== null).map((el) => Math.round(el.getBoundingClientRect().height)));
-  expect(touch.length > 0 && touch.every((h) => h >= 36), `chips, votes, + and toggles are 36px: ${touch}`).toBe(true);
+    .filter((el) => el.offsetParent !== null)
+    // The tap area: the button, or its invisible margin (a ::after) when it looks slimmer (12/21).
+    .map((el) => Math.round(Math.max(el.getBoundingClientRect().height, parseFloat(getComputedStyle(el, '::after').height) || 0))));
+  expect(touch.length > 0 && touch.every((h) => h >= 36), `chips, votes, + and toggles tap at 36px: ${touch}`).toBe(true);
+  // A tap just above a slim button's edge still lands on it (the report
+  // chips have the same margin; they're gone here, after the report above).
+  const chip = page.locator('dialog .plot-detail__comment-actions button').first();
+  const hit = await chip.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.top - 3) === el; });
+  expect(hit, 'the tap area reaches past its edge').toBe(true);
   await expectNoProblems(page, { statuses: [500] }); // the failed post above, on purpose
   await page.context().close();
 });

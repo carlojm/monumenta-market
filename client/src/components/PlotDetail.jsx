@@ -19,7 +19,7 @@ import {
   canReport, clearReport, recordReport, cooldownRemainingMinutes, reportRuns, runTimes, timeAgo, formatDate,
 } from '../lib/reports';
 import { hoursSinceWeeklyUpdate } from '../lib/weeklyUpdate';
-import { ACTIVITIES, ACTIVITY_LABELS, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
+import { ACTIVITY_LABELS, REPORT_ACTIVITIES, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
 
 async function postJson(url, body, method = 'POST') {
   const res = await fetch(url, {
@@ -376,15 +376,15 @@ function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   }
 
   const toggle = (current, value, set) => set(current === value ? null : value);
-  // A lock state is required, except for a vacant plot (nothing to lock).
-  const canSubmit = !!lock || activity === 'vacant';
+  // A lock state is required.
+  const canSubmit = !!lock;
   const warning = (lock === 'locked' || activity === 'inactive') ? weeklyWarning(weeklyLock, hoursSinceWeeklyUpdate()) : null;
 
   return (
     <div className="plot-detail__report-form">
       <span className="plot-detail__muted">Report what you see here</span>
       <div className="plot-detail__chips" role="group" aria-label="Activity">
-        {ACTIVITIES.map((a, i) => (
+        {REPORT_ACTIVITIES.map((a, i) => (
           <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(activity, a, setActivity)}
             ref={i === 0 ? firstChipMounted : undefined}>
             {ACTIVITY_LABELS[a]}
@@ -929,10 +929,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <dd><TagChips tags={categoryTags} /></dd>
               </>
             )}
+            {/* One row (12/22), worded like the mini-map popup. */}
             <dt>Plot</dt>
-            <dd><span className="coord">{plot.id}</span></dd>
-            <dt>Coords</dt>
-            <dd><span className="coord">{plot.x}, {plot.z}</span></dd>
+            <dd><span className="coord">{plot.id}</span> at <span className="coord">{plot.x}, {plot.z}</span></dd>
             {shop?.palette && (
               <>
                 <dt>Appearance</dt>
@@ -969,6 +968,10 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
               {shop && <ReportForm plotId={plot.id} weeklyLock={shop.weekly_lock} onReported={handleReported}
                 onUndone={handleReportUndone} />}
             </dd>
+          </dl>
+          {/* The shop's own words, under a line (12/21: the card lacked a
+              "middle" between the facts above and the page's content). */}
+          <dl className="plot-detail__meta plot-detail__meta--body">
             {shop && <ShopText shop={shop} tags={stockTags} />}
             {shop?.last_edit_at && (
               <>

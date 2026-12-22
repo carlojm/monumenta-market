@@ -1,4 +1,7 @@
 export const ACTIVITIES = ['active', 'inactive', 'wip', 'vacant', 'unclear'];
+// The report chips (12/22): no Vacant. The card already says when a plot
+// has no shop, and closing a shop is an edit. Old vacant reports still show.
+export const REPORT_ACTIVITIES = ACTIVITIES.filter((a) => a !== 'vacant');
 export const LOCKS = ['unlocked', 'locked'];
 
 export const ACTIVITY_LABELS = {

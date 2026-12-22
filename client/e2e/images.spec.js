@@ -43,8 +43,8 @@ async function openPending() {
 test('other players: a plain banner, and no images in the edit form', async ({ browser }) => {
   page = await pageAs(browser, server, 'Tester', PHONE);
   await page.goto(`/plot/${P}`);
-  await expect(page.locator('.plot-detail__meta')).toBeVisible();
-  await expect(page.locator('.plot-detail__meta'), 'never edited (only imported): no last edit').not.toContainText('Last edit');
+  await expect(page.locator('.plot-detail__meta').first()).toBeVisible();
+  await expect(page.locator('.plot-detail__meta--body'), 'never edited (only imported): no last edit').not.toContainText('Last edit');
   await expect(gallery(), 'no screenshots yet').toHaveCount(0);
   // A plain banner instead, with the card's buttons over it, like a card with screenshots.
   const [banner, close] = await Promise.all([page.locator('.plot-detail__banner').boundingBox(),
@@ -130,7 +130,7 @@ test('a moderator approves it on the card; players see it, and the whole picture
   await expect(viewer()).toBeHidden();
   // The card's buttons float over it, top right; it's above the details.
   const [frame, close, details] = await Promise.all([gallery().boundingBox(),
-    page.getByRole('button', { name: 'Close' }).boundingBox(), page.locator('.plot-detail__meta').boundingBox()]);
+    page.getByRole('button', { name: 'Close' }).boundingBox(), page.locator('.plot-detail__meta').first().boundingBox()]);
   expect(close.y).toBeLessThan(frame.y + frame.height / 3);
   expect(close.x).toBeGreaterThan(frame.x + frame.width / 2);
   expect(frame.y).toBeLessThan(details.y);
@@ -192,7 +192,7 @@ test("a moderator's screenshot is live at once; the banner keeps its size; Escap
   await expect(viewer().getByRole('img', { name: 'Screenshot 1 of 3' }), 'arrow keys move').toBeVisible();
   await page.keyboard.press('Escape');
   await expect(viewer()).toBeHidden();
-  await expect(page.locator('.plot-detail__meta'), 'the card stays open').toBeVisible();
+  await expect(page.locator('.plot-detail__meta').first(), 'the card stays open').toBeVisible();
   await expectNoProblems(page);
   await page.context().close();
 });
