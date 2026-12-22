@@ -34,19 +34,23 @@
   margin: 0 auto;
   max-width: 100%;
   --sheet-gap: 2.5rem;
-  /* The sheet's color for a screen's height below its bottom edge: when iOS
-     slides the view up for the keyboard, that's what shows under the
-     keyboard's see-through bar, not the page. (A shadow isn't clipped by the
-     sheet's own scrolling.) */
+  /* The sheet's color for a screen's height below its bottom edge, in case
+     iOS slides the view up for the keyboard. (A shadow isn't clipped by the
+     sheet's own scrolling.) The page behind is also held still while the
+     card is open (lockPage in PlotDetail.jsx). */
   box-shadow: 0 100vh 0 0 var(--sheet-bg);
-  /* Sliding up from the bottom as it opens, and snapping back after a short
-     drag; the backdrop fades in. (@starting-style: no library needed.) */
+  /* Rising as it opens, and snapping back after a short drag; the backdrop
+     fades in. (@starting-style: no library needed.) It starts 70% down (12/21: 40% rose too little), not
+     off the screen: Safari tints its toolbar from the color at the screen's
+     bottom edge, and a sheet coming from below put the banner there for a
+     moment (a yellow toolbar). Starting higher, the bottom edge is always
+     the card's own dark body. */
   transition: transform 0.25s ease-out;
 }
 
 @starting-style {
   .plot-detail__dialog[open] {
-    transform: translateY(100%);
+    transform: translateY(70%);
   }
 
   .plot-detail__dialog[open]::backdrop {
@@ -86,6 +90,8 @@
   justify-content: center;
   inline-size: 6rem;
   block-size: 1.75rem;
+  align-items: flex-start; /* the pill near the card's top edge, the grab area below it */
+  padding-block-start: 0.375rem;
   pointer-events: auto;
   touch-action: none; /* the drag is ours, not a scroll */
   cursor: grab;
@@ -114,6 +120,7 @@ dialog.plot-detail__dialog:focus {
 
 .plot-detail__dialog::backdrop {
   background: rgba(0, 0, 0, 0.6);
+  inset: -50vh 0; /* past the screen's edges, for when iOS slides the view for the keyboard */
   transition: opacity 0.25s ease-out;
   overflow: hidden;
   overscroll-behavior: contain;

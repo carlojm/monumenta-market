@@ -76,7 +76,7 @@ async function swipe(page, x, from, to) {
 }
 
 test('pulling down on the card at its top closes it; scrolling it is left alone', async ({ browser }) => {
-  const page = await pageAs(browser, server, null, PHONE);
+  const page = await pageAs(browser, server, 'Tester', PHONE); // logged in: a comment box
   await page.goto('/');
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const sheet = page.locator('dialog.plot-detail__dialog');
@@ -88,11 +88,43 @@ test('pulling down on the card at its top closes it; scrolling it is left alone'
   await sheet.evaluate((el) => { el.scrollTop = 200; });
   await swipe(page, x, box.y + 300, box.y + 600);
   await expect(sheet).toBeVisible();
+  // Typing (the keyboard would be up), or a comment not yet sent: no pull.
+  await sheet.evaluate((el) => { el.scrollTop = 0; });
+  const comment = page.locator('dialog .plot-detail__comment-form textarea');
+  await comment.focus();
+  await swipe(page, x, box.y + 300, box.y + 600);
+  await expect(sheet, 'typing: stays').toBeVisible();
+  await comment.fill('Half a comment');
+  await comment.blur();
+  await sheet.evaluate((el) => { el.scrollTop = 0; });
+  await swipe(page, x, box.y + 300, box.y + 600);
+  await expect(sheet, 'unsent text: stays').toBeVisible();
+  await comment.fill('');
+  await comment.blur();
   // At the top: the pull closes the card.
   await sheet.evaluate((el) => { el.scrollTop = 0; });
   await swipe(page, x, box.y + 300, box.y + 600);
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   await expectNoProblems(page);
+  await page.context().close();
+});
+
+test('the page behind is held still while the card is open, and back where it was after', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/');
+  const target = page.locator('.plot-card__open').nth(20);
+  await target.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => scrollY);
+  expect(y, 'scrolled down the list').toBeGreaterThan(500);
+  const before = (await target.boundingBox()).y;
+  await target.click();
+  await expect(page.locator('dialog.plot-detail__dialog')).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.body).position), 'held in place').toBe('fixed');
+  expect(Math.round((await target.boundingBox()).y), 'nothing moved behind the card').toBe(Math.round(before));
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('dialog.plot-detail__dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe('static');
+  expect(await page.evaluate(() => scrollY), 'back where it was').toBe(y);
   await page.context().close();
 });

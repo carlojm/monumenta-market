@@ -468,14 +468,38 @@ function SheetHandle() {
   );
 }
 
+// While the phone card is open, the page behind it can't move (12/21): iOS
+// otherwise scrolls the page when a text box in the card is focused, and the
+// page showed under the keyboard. The page is fixed in place where it was,
+// then put back where it was when the card closes. Returns the undo.
+function lockPage() {
+  const y = window.scrollY;
+  const { style } = document.body;
+  Object.assign(style, { position: 'fixed', top: `-${y}px`, insetInline: '0' });
+  return () => {
+    Object.assign(style, { position: '', top: '', insetInline: '' });
+    window.scrollTo(0, y);
+  };
+}
+
 // Pulling down on the card while it's at the top (touch). A gesture that
-// starts by scrolling, or sideways (the pictures), is left alone. Listeners
+// starts by scrolling, or sideways (the pictures), is left alone. So is any
+// pull while typing (12/21: with the keyboard up, the card's top is out of
+// sight, so "at the top" fired mid-scroll) or while a comment box holds
+// unsent text (a pull would throw it away); the handle and × still close. Listeners
 // added by hand: the move must be able to stop the page's own scrolling,
 // which React's touch handlers can't. Returns the cleanup.
 function pullToClose(sheet) {
   let touch = null; // { x, y, at, drag }
+  const busy = () => {
+    const focused = document.activeElement;
+    const typing = sheet.contains(focused) && (focused.matches('textarea, input:not([type="radio"], [type="checkbox"], [type="button"])')
+      || focused.isContentEditable);
+    return typing || [...sheet.querySelectorAll('textarea')].some((t) => t.value.trim());
+  };
   const start = (e) => {
-    touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, drag: null } : null;
+    touch = e.touches.length === 1 && !busy()
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, drag: null } : null;
   };
   const move = (e) => {
     if (!touch) return;
@@ -534,8 +558,10 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
     // the card's name, and Tab goes on to the first button.
     dialog.focus();
     const stopPulling = pullToClose(dialog);
+    const unlockPage = lockPage();
     return () => {
       stopPulling();
+      unlockPage();
       if (dialog.open) dialog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
