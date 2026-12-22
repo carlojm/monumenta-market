@@ -54,3 +54,45 @@ test('a short drag on the handle snaps back; a long one closes the card', async 
   await expectNoProblems(page);
   await page.context().close();
 });
+
+test('the banner starts at the sheet\'s top edge, under the handle', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/plot/corridors-1');
+  await expect(page.locator('dialog.plot-detail__dialog')).toBeVisible();
+  await page.waitForTimeout(400); // the opening slide
+  const sheet = await sheetBox(page);
+  const banner = await page.locator('dialog .plot-detail__gallery').boundingBox();
+  expect(Math.abs(banner.y - sheet.y), 'no gap').toBeLessThan(2);
+  await page.context().close();
+});
+
+// Touches through Chrome's DevTools protocol (Playwright's touchscreen only taps).
+async function swipe(page, x, from, to) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', from);
+  for (let i = 1; i <= 12; i++) await touch('touchMove', from + ((to - from) * i) / 12);
+  await touch('touchEnd');
+}
+
+test('pulling down on the card at its top closes it; scrolling it is left alone', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/');
+  await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
+  const sheet = page.locator('dialog.plot-detail__dialog');
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(400);
+  const box = await sheetBox(page);
+  const x = box.x + box.width / 2;
+  // Scrolled down a bit: a pull scrolls back up instead of closing.
+  await sheet.evaluate((el) => { el.scrollTop = 200; });
+  await swipe(page, x, box.y + 300, box.y + 600);
+  await expect(sheet).toBeVisible();
+  // At the top: the pull closes the card.
+  await sheet.evaluate((el) => { el.scrollTop = 0; });
+  await swipe(page, x, box.y + 300, box.y + 600);
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await expectNoProblems(page);
+  await page.context().close();
+});

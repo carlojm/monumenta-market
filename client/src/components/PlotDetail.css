@@ -34,11 +34,29 @@
   margin: 0 auto;
   max-width: 100%;
   --sheet-gap: 2.5rem;
-  transition: transform 0.2s ease-out; /* snapping back after a short drag */
+  /* The sheet's color for a screen's height below its bottom edge: when iOS
+     slides the view up for the keyboard, that's what shows under the
+     keyboard's see-through bar, not the page. (A shadow isn't clipped by the
+     sheet's own scrolling.) */
+  box-shadow: 0 100vh 0 0 var(--sheet-bg);
+  /* Sliding up from the bottom as it opens, and snapping back after a short
+     drag; the backdrop fades in. (@starting-style: no library needed.) */
+  transition: transform 0.25s ease-out;
+}
+
+@starting-style {
+  .plot-detail__dialog[open] {
+    transform: translateY(100%);
+  }
+
+  .plot-detail__dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plot-detail__dialog {
+  .plot-detail__dialog,
+  .plot-detail__dialog::backdrop {
     transition: none;
   }
 }
@@ -47,23 +65,27 @@
    (SheetHandle). It stays at the top while the card scrolls, over the
    banner. Only the pill's area takes the drag, so the banner's buttons
    beside it still work. Pointer only: the close button and Back do the same
-   for keyboards and screen readers. */
+   for keyboards and screen readers. It takes no room (height 0, the grip
+   hangs from it), so the banner still starts at the card's top edge. */
 .plot-detail__handle {
   position: sticky;
   top: 0;
   z-index: 3;
-  display: flex;
-  justify-content: center;
-  block-size: 1.75rem;
-  margin: -1rem -1.25rem -0.75rem; /* over the card's padding and the banner */
+  block-size: 0;
+  margin: -1rem -1.25rem 0; /* up over the card's padding */
   pointer-events: none;
 }
 
 .plot-detail__handle-grip {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  translate: -50% 0;
   display: flex;
   align-items: center;
   justify-content: center;
   inline-size: 6rem;
+  block-size: 1.75rem;
   pointer-events: auto;
   touch-action: none; /* the drag is ours, not a scroll */
   cursor: grab;
@@ -92,6 +114,7 @@ dialog.plot-detail__dialog:focus {
 
 .plot-detail__dialog::backdrop {
   background: rgba(0, 0, 0, 0.6);
+  transition: opacity 0.25s ease-out;
   overflow: hidden;
   overscroll-behavior: contain;
 }

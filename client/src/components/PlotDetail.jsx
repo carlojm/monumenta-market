@@ -416,33 +416,49 @@ function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   );
 }
 
-// The phone sheet's drag handle (12/21): the sheet follows a drag on it,
-// and far or fast enough down closes it (`onDragClose` says whether it did:
-// unsaved edits ask first, so it snaps back). Pointer only, and hidden from
-// screen readers: the close button and Back do the same.
+// Dragging the phone sheet down to close it (12/21), by its handle or by
+// pulling down on the card while it's scrolled to the top. The sheet follows
+// the finger; far or fast enough down closes it, else it snaps back. Closing
+// goes the way Esc does (a cancel event, then close), so unsaved edits ask
+// first and the sheet snaps back.
 const CLOSE_DRAG_PX = 120;
-function SheetHandle({ onDragClose }) {
+
+function closeSheet(sheet) {
+  const cancel = new Event('cancel', { cancelable: true });
+  sheet.dispatchEvent(cancel);
+  if (!cancel.defaultPrevented) sheet.close();
+  return !sheet.open;
+}
+
+function startDrag(sheet, y, at) {
+  sheet.style.transition = 'none'; // follow the finger exactly
+  return { sheet, y, at, dy: 0 };
+}
+
+function dragTo(d, y) {
+  d.dy = Math.max(0, y - d.y);
+  d.sheet.style.transform = `translateY(${d.dy}px)`;
+}
+
+function endDrag(d, at) {
+  d.sheet.style.transition = '';
+  const flick = d.dy > 30 && d.dy / Math.max(1, at - d.at) > 0.6; // px per ms
+  if ((d.dy > CLOSE_DRAG_PX || flick) && closeSheet(d.sheet)) return;
+  d.sheet.style.transform = '';
+}
+
+// The handle: a pill at the top middle. Pointer only, and hidden from screen
+// readers: the close button and Back do the same.
+function SheetHandle() {
   const drag = useRef(null);
   const down = (e) => {
-    const sheet = e.currentTarget.closest('dialog');
-    drag.current = { sheet, y: e.clientY, at: e.timeStamp, dy: 0 };
+    drag.current = startDrag(e.currentTarget.closest('dialog'), e.clientY, e.timeStamp);
     e.currentTarget.setPointerCapture(e.pointerId);
-    sheet.style.transition = 'none'; // follow the finger exactly
   };
-  const move = (e) => {
-    const d = drag.current;
-    if (!d) return;
-    d.dy = Math.max(0, e.clientY - d.y);
-    d.sheet.style.transform = `translateY(${d.dy}px)`;
-  };
+  const move = (e) => { if (drag.current) dragTo(drag.current, e.clientY); };
   const up = (e) => {
-    const d = drag.current;
+    if (drag.current) endDrag(drag.current, e.timeStamp);
     drag.current = null;
-    if (!d) return;
-    d.sheet.style.transition = '';
-    const flick = d.dy > 30 && d.dy / Math.max(1, e.timeStamp - d.at) > 0.6; // px per ms
-    if ((d.dy > CLOSE_DRAG_PX || flick) && onDragClose()) return;
-    d.sheet.style.transform = '';
   };
   return (
     <div className="plot-detail__handle" aria-hidden="true">
@@ -450,6 +466,47 @@ function SheetHandle({ onDragClose }) {
         onPointerCancel={up} />
     </div>
   );
+}
+
+// Pulling down on the card while it's at the top (touch). A gesture that
+// starts by scrolling, or sideways (the pictures), is left alone. Listeners
+// added by hand: the move must be able to stop the page's own scrolling,
+// which React's touch handlers can't. Returns the cleanup.
+function pullToClose(sheet) {
+  let touch = null; // { x, y, at, drag }
+  const start = (e) => {
+    touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, drag: null } : null;
+  };
+  const move = (e) => {
+    if (!touch) return;
+    const { clientX, clientY } = e.touches[0];
+    if (!touch.drag) {
+      const dx = clientX - touch.x;
+      const dy = clientY - touch.y;
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // not sure yet
+      if (dy <= 0 || Math.abs(dx) > dy || sheet.scrollTop > 0) {
+        touch = null; // a scroll or a sideways swipe
+        return;
+      }
+      touch.drag = startDrag(sheet, touch.y, touch.at);
+    }
+    e.preventDefault();
+    dragTo(touch.drag, clientY);
+  };
+  const end = (e) => {
+    if (touch?.drag) endDrag(touch.drag, e.timeStamp);
+    touch = null;
+  };
+  sheet.addEventListener('touchstart', start, { passive: true });
+  sheet.addEventListener('touchmove', move, { passive: false });
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+  return () => {
+    sheet.removeEventListener('touchstart', start);
+    sheet.removeEventListener('touchmove', move);
+    sheet.removeEventListener('touchend', end);
+    sheet.removeEventListener('touchcancel', end);
+  };
 }
 
 // Older browsers without `closedby` need tap-outside-to-close done by hand.
@@ -476,7 +533,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
     // would show a focus ring until the next tap. Screen readers still hear
     // the card's name, and Tab goes on to the first button.
     dialog.focus();
+    const stopPulling = pullToClose(dialog);
     return () => {
+      stopPulling();
       if (dialog.open) dialog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
@@ -576,15 +635,6 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   const stockTags = (shop?.tags ?? []).filter((t) => t.kind === 'stock');
   // Closing with unsaved edits asks first.
   const requestClose = () => (editing && editDirty ? setConfirmingClose('close') : onClose());
-  // The drag handle's close: false when it asked first instead.
-  const dragClose = () => {
-    if (editing && editDirty) {
-      setConfirmingClose('close');
-      return false;
-    }
-    onClose();
-    return true;
-  };
 
   // Logged-out visitors get a prompt to link their account instead.
   const startEditing = () => {
@@ -978,7 +1028,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   return (
     <dialog ref={dialogMounted} className="plot-detail__sheet plot-detail__dialog" tabIndex={-1} aria-labelledby="plot-detail-title"
       closedby="any" onClick={handleBackdropClick} onCancel={handleDialogCancel} onClose={handleDialogClose}>
-      <SheetHandle onDragClose={dragClose} />
+      <SheetHandle />
       {content}
     </dialog>
   );
