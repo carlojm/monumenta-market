@@ -11,6 +11,7 @@ import ShopHistory from './ShopHistory';
 import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
+import MiniMap from './MiniMap';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
@@ -18,7 +19,7 @@ import {
   canReport, clearReport, recordReport, cooldownRemainingMinutes, reportRuns, runTimes, timeAgo, formatDate,
 } from '../lib/reports';
 import { hoursSinceWeeklyUpdate } from '../lib/weeklyUpdate';
-import { ACTIVITIES, ACTIVITY_LABELS, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
+import { ACTIVITY_LABELS, REPORT_ACTIVITIES, LOCKS, displayName, ownerLabel, reportLabel } from '../lib/plots';
 
 async function postJson(url, body, method = 'POST') {
   const res = await fetch(url, {
@@ -375,15 +376,15 @@ function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   }
 
   const toggle = (current, value, set) => set(current === value ? null : value);
-  // A lock state is required, except for a vacant plot (nothing to lock).
-  const canSubmit = !!lock || activity === 'vacant';
+  // A lock state is required.
+  const canSubmit = !!lock;
   const warning = (lock === 'locked' || activity === 'inactive') ? weeklyWarning(weeklyLock, hoursSinceWeeklyUpdate()) : null;
 
   return (
     <div className="plot-detail__report-form">
       <span className="plot-detail__muted">Report what you see here</span>
       <div className="plot-detail__chips" role="group" aria-label="Activity">
-        {ACTIVITIES.map((a, i) => (
+        {REPORT_ACTIVITIES.map((a, i) => (
           <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(activity, a, setActivity)}
             ref={i === 0 ? firstChipMounted : undefined}>
             {ACTIVITY_LABELS[a]}
@@ -416,6 +417,124 @@ function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   );
 }
 
+// Dragging the phone sheet down to close it (12/21), by its handle or by
+// pulling down on the card while it's scrolled to the top. The sheet follows
+// the finger; far or fast enough down closes it, else it snaps back. Closing
+// goes the way Esc does (a cancel event, then close), so unsaved edits ask
+// first and the sheet snaps back.
+const CLOSE_DRAG_PX = 120;
+
+function closeSheet(sheet) {
+  const cancel = new Event('cancel', { cancelable: true });
+  sheet.dispatchEvent(cancel);
+  if (!cancel.defaultPrevented) sheet.close();
+  return !sheet.open;
+}
+
+function startDrag(sheet, y, at) {
+  sheet.style.transition = 'none'; // follow the finger exactly
+  return { sheet, y, at, dy: 0 };
+}
+
+function dragTo(d, y) {
+  d.dy = Math.max(0, y - d.y);
+  d.sheet.style.transform = `translateY(${d.dy}px)`;
+}
+
+function endDrag(d, at) {
+  d.sheet.style.transition = '';
+  const flick = d.dy > 30 && d.dy / Math.max(1, at - d.at) > 0.6; // px per ms
+  if ((d.dy > CLOSE_DRAG_PX || flick) && closeSheet(d.sheet)) return;
+  d.sheet.style.transform = '';
+}
+
+// The handle: a pill at the top middle. Pointer only, and hidden from screen
+// readers: the close button and Back do the same.
+function SheetHandle() {
+  const drag = useRef(null);
+  const down = (e) => {
+    drag.current = startDrag(e.currentTarget.closest('dialog'), e.clientY, e.timeStamp);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => { if (drag.current) dragTo(drag.current, e.clientY); };
+  const up = (e) => {
+    if (drag.current) endDrag(drag.current, e.timeStamp);
+    drag.current = null;
+  };
+  return (
+    <div className="plot-detail__handle" aria-hidden="true">
+      <div className="plot-detail__handle-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up}
+        onPointerCancel={up} />
+    </div>
+  );
+}
+
+// While the phone card is open, the page behind it can't move (12/21): iOS
+// otherwise scrolls the page when a text box in the card is focused, and the
+// page showed under the keyboard. The page is fixed in place where it was,
+// then put back where it was when the card closes. Returns the undo.
+function lockPage() {
+  const y = window.scrollY;
+  const { style } = document.body;
+  Object.assign(style, { position: 'fixed', top: `-${y}px`, insetInline: '0' });
+  return () => {
+    Object.assign(style, { position: '', top: '', insetInline: '' });
+    window.scrollTo(0, y);
+  };
+}
+
+// Pulling down on the card while it's at the top (touch). A gesture that
+// starts by scrolling, or sideways (the pictures), is left alone. So is any
+// pull while typing (12/21: with the keyboard up, the card's top is out of
+// sight, so "at the top" fired mid-scroll) or while a comment box holds
+// unsent text (a pull would throw it away); the handle and × still close. Listeners
+// added by hand: the move must be able to stop the page's own scrolling,
+// which React's touch handlers can't. Returns the cleanup.
+function pullToClose(sheet) {
+  let touch = null; // { x, y, at, drag }
+  const busy = () => {
+    const focused = document.activeElement;
+    const typing = sheet.contains(focused) && (focused.matches('textarea, input:not([type="radio"], [type="checkbox"], [type="button"])')
+      || focused.isContentEditable);
+    return typing || [...sheet.querySelectorAll('textarea')].some((t) => t.value.trim());
+  };
+  const start = (e) => {
+    // (Not in a popup over the card, like the mini-map's.)
+    touch = e.touches.length === 1 && !busy() && e.target.closest('dialog') === sheet
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, drag: null } : null;
+  };
+  const move = (e) => {
+    if (!touch) return;
+    const { clientX, clientY } = e.touches[0];
+    if (!touch.drag) {
+      const dx = clientX - touch.x;
+      const dy = clientY - touch.y;
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // not sure yet
+      if (dy <= 0 || Math.abs(dx) > dy || sheet.scrollTop > 0) {
+        touch = null; // a scroll or a sideways swipe
+        return;
+      }
+      touch.drag = startDrag(sheet, touch.y, touch.at);
+    }
+    e.preventDefault();
+    dragTo(touch.drag, clientY);
+  };
+  const end = (e) => {
+    if (touch?.drag) endDrag(touch.drag, e.timeStamp);
+    touch = null;
+  };
+  sheet.addEventListener('touchstart', start, { passive: true });
+  sheet.addEventListener('touchmove', move, { passive: false });
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+  return () => {
+    sheet.removeEventListener('touchstart', start);
+    sheet.removeEventListener('touchmove', move);
+    sheet.removeEventListener('touchend', end);
+    sheet.removeEventListener('touchcancel', end);
+  };
+}
+
 // Older browsers without `closedby` need tap-outside-to-close done by hand.
 const SUPPORTS_CLOSEDBY = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
 
@@ -440,7 +559,11 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
     // would show a focus ring until the next tap. Screen readers still hear
     // the card's name, and Tab goes on to the first button.
     dialog.focus();
+    const stopPulling = pullToClose(dialog);
+    const unlockPage = lockPage();
     return () => {
+      stopPulling();
+      unlockPage();
       if (dialog.open) dialog.close();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
@@ -685,8 +808,14 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <ShopGallery images={detail || !shop ? shop?.images ?? [] : null} expected={plot.shop?.image_count ?? 0}
             color={bannerColor} />
         )}
-        {!editing && shop?.icon && (
-          <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />
+        {/* Over the banner's bottom edge: the shop's icon and, on a phone,
+            the mini-map beside it (12/21: desktop's card sits beside the big
+            map). */}
+        {!editing && (shop?.icon || !inline) && (
+          <div className="plot-detail__badges">
+            {shop?.icon && <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />}
+            {!inline && <MiniMap plot={plot} plots={plots} />}
+          </div>
         )}
 
         {/* The name, then its buttons in one row of same-size icons: star,
@@ -800,10 +929,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <dd><TagChips tags={categoryTags} /></dd>
               </>
             )}
+            {/* One row (12/22), worded like the mini-map popup. */}
             <dt>Plot</dt>
-            <dd><span className="coord">{plot.id}</span></dd>
-            <dt>Coords</dt>
-            <dd><span className="coord">{plot.x}, {plot.z}</span></dd>
+            <dd><span className="coord">{plot.id}</span> at <span className="coord">{plot.x}, {plot.z}</span></dd>
             {shop?.palette && (
               <>
                 <dt>Appearance</dt>
@@ -840,6 +968,10 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
               {shop && <ReportForm plotId={plot.id} weeklyLock={shop.weekly_lock} onReported={handleReported}
                 onUndone={handleReportUndone} />}
             </dd>
+          </dl>
+          {/* The shop's own words, under a line (12/21: the card lacked a
+              "middle" between the facts above and the page's content). */}
+          <dl className="plot-detail__meta plot-detail__meta--body">
             {shop && <ShopText shop={shop} tags={stockTags} />}
             {shop?.last_edit_at && (
               <>
@@ -933,6 +1065,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   return (
     <dialog ref={dialogMounted} className="plot-detail__sheet plot-detail__dialog" tabIndex={-1} aria-labelledby="plot-detail-title"
       closedby="any" onClick={handleBackdropClick} onCancel={handleDialogCancel} onClose={handleDialogClose}>
+      <SheetHandle />
       {content}
     </dialog>
   );

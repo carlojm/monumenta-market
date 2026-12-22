@@ -34,7 +34,7 @@ test('the owner approves on the card', async ({ browser }) => {
   await expect(notice).toContainText('Edit approved.');
   await expect(notice.getByRole('button', { name: 'Undo' }), 'no Undo after approving').toHaveCount(0);
   await expect(page.locator('[role="status"].visually-hidden')).toHaveText('Edit approved.');
-  await expect(page.locator('.plot-detail__meta')).toContainText('Suggested palette');
+  await expect(page.locator('.plot-detail__meta').first()).toContainText('Suggested palette');
   await expect(page.locator('.pending-edits'), 'the waiting line is gone').toHaveCount(0);
   expect(await focused(page), 'focus on Edit').toBe('Edit');
   expect(shopOn('corridors-2').palette).toBe('Suggested palette');

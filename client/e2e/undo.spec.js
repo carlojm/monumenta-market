@@ -67,7 +67,7 @@ test("after someone else changes the same field, Undo explains it can't", async 
   await expect(notice().getByRole('button', { name: 'Undo' })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
   expect(current('corridors-2')).toMatchObject({ palette: 'Mod palette', stock: 'Mod stock' });
-  await expect(card.locator('.plot-detail__meta'), 'the card reloads').toContainText('Mod stock');
+  await expect(card.locator('.plot-detail__meta--body'), 'the card reloads').toContainText('Mod stock');
   await expectNoProblems(page, { statuses: [409] });
   await page.context().close();
 

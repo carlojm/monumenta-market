@@ -105,7 +105,7 @@ test('sending a suggestion', async () => {
   await form.getByLabel('What did you change?').fill('added sky stuff');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(dialog.locator('.plot-detail__notice')).toContainText('Sent for review');
-  await expect(dialog.locator('.plot-detail__meta')).toBeVisible();
+  await expect(dialog.locator('.plot-detail__meta').first()).toBeVisible();
   await expect(edit).toBeFocused();
   await expect(announced(page)).toHaveText('Edit sent for review.');
   const r = lastRevision();
@@ -161,7 +161,7 @@ test('leaving with unsaved changes asks first', async () => {
   await edit.click();
   await dialog.locator('.shop-edit__choice').first().click(); // "Edit <shop>" (7.9)
   await form.getByRole('button', { name: 'Cancel' }).click();
-  await expect(dialog.locator('.plot-detail__meta'), 'no changes: Cancel just closes').toBeVisible();
+  await expect(dialog.locator('.plot-detail__meta').first(), 'no changes: Cancel just closes').toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
 });

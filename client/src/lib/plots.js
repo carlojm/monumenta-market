@@ -1,4 +1,7 @@
 export const ACTIVITIES = ['active', 'inactive', 'wip', 'vacant', 'unclear'];
+// The report chips (12/22): no Vacant. The card already says when a plot
+// has no shop, and closing a shop is an edit. Old vacant reports still show.
+export const REPORT_ACTIVITIES = ACTIVITIES.filter((a) => a !== 'vacant');
 export const LOCKS = ['unlocked', 'locked'];
 
 export const ACTIVITY_LABELS = {
@@ -27,7 +30,8 @@ export const SCORE_STEPS = STEP_HUES.map((hue, i) => {
     ring: `oklch(${Math.min(l + 0.1, 0.92)} 0.2 ${hue})`,
   };
 });
-export const scoreStep = (score) => (score == null ? null : SCORE_STEPS[Math.round(score * (SCORE_STEPS.length - 1))]);
+export const scoreStepIndex = (score) => (score == null ? null : Math.round(score * (SCORE_STEPS.length - 1)));
+export const scoreStep = (score) => (score == null ? null : SCORE_STEPS[scoreStepIndex(score)]);
 
 // The legend's and the status filter's categories, in the steps' green,
 // middle yellow and red (12/21), so they match the map.

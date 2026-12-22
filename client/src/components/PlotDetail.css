@@ -19,12 +19,91 @@
 
 /* Phones: the card is a native modal dialog (PlotDetail.jsx), shown as a
    bottom sheet. Set position here: .plot-detail__sheet's `relative` would
-   otherwise override the dialog's own `fixed`. */
+   otherwise override the dialog's own `fixed`.
+   A rigid sheet (12/21): always the full height but a strip at the top (the
+   list shows there; a tap on it closes), whatever the shop's content, which
+   scrolls inside. Its top edge never moves with the content or Safari's
+   toolbars, and with the keyboard up the page never shows through, since the
+   sheet covers everything below the strip. (dialog's own height is
+   fit-content: auto lets the top and bottom edges set it.) */
 .plot-detail__dialog {
   position: fixed;
-  inset: auto 0 0; /* pinned to the bottom edge */
+  inset: var(--sheet-gap) 0 0;
+  block-size: auto;
+  max-block-size: none;
   margin: 0 auto;
   max-width: 100%;
+  --sheet-gap: 2.5rem;
+  /* The sheet's color for a screen's height below its bottom edge, in case
+     iOS slides the view up for the keyboard. (A shadow isn't clipped by the
+     sheet's own scrolling.) The page behind is also held still while the
+     card is open (lockPage in PlotDetail.jsx). */
+  box-shadow: 0 100vh 0 0 var(--sheet-bg);
+  /* Rising as it opens, and snapping back after a short drag; the backdrop
+     fades in. (@starting-style: no library needed.) It starts 70% down (12/21: 40% rose too little), not
+     off the screen: Safari tints its toolbar from the color at the screen's
+     bottom edge, and a sheet coming from below put the banner there for a
+     moment (a yellow toolbar). Starting higher, the bottom edge is always
+     the card's own dark body. */
+  transition: transform 0.25s ease-out;
+}
+
+@starting-style {
+  .plot-detail__dialog[open] {
+    transform: translateY(70%);
+  }
+
+  .plot-detail__dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plot-detail__dialog,
+  .plot-detail__dialog::backdrop {
+    transition: none;
+  }
+}
+
+/* The drag handle (a pill at the top middle): drag it down to close
+   (SheetHandle). It stays at the top while the card scrolls, over the
+   banner. Only the pill's area takes the drag, so the banner's buttons
+   beside it still work. Pointer only: the close button and Back do the same
+   for keyboards and screen readers. It takes no room (height 0, the grip
+   hangs from it), so the banner still starts at the card's top edge. */
+.plot-detail__handle {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  block-size: 0;
+  margin: -1rem -1.25rem 0; /* up over the card's padding */
+  pointer-events: none;
+}
+
+.plot-detail__handle-grip {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 6rem;
+  block-size: 1.75rem;
+  align-items: flex-start; /* the pill near the card's top edge, the grab area below it */
+  padding-block-start: 0.375rem;
+  pointer-events: auto;
+  touch-action: none; /* the drag is ours, not a scroll */
+  cursor: grab;
+}
+
+.plot-detail__handle-grip::before {
+  content: '';
+  inline-size: 2.25rem;
+  block-size: 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 
 /* Scrolling inside the sheet, or over the dimmed page, never scrolls the page
@@ -41,6 +120,8 @@ dialog.plot-detail__dialog:focus {
 
 .plot-detail__dialog::backdrop {
   background: rgba(0, 0, 0, 0.6);
+  inset: -50vh 0; /* past the screen's edges, for when iOS slides the view for the keyboard */
+  transition: opacity 0.25s ease-out;
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -205,30 +286,56 @@ dialog.plot-detail__dialog:focus {
   }
 }
 
-/* The shop's icon, over the screenshots' bottom edge, with a ring of the
-   card's color to set it apart. Without screenshots, it sits above the name. */
+/* Over the banner's bottom edge: the shop's icon, and the phone's mini-map
+   beside it (MiniMap.css), each with a ring of the card's color to set it
+   apart. */
+.plot-detail__badges {
+  position: relative; /* over the banner */
+  display: flex;
+  gap: 0.5rem; /* the mini-map right beside the icon (12/21: tried instead of the far side) */
+  align-items: flex-end;
+  margin: -3rem -3px 0.5rem; /* the pictures, not their rings, line up with the text */
+}
+
 .plot-detail__shop-icon {
-  position: relative; /* over the screenshots */
   display: block;
   inline-size: 4rem;
   block-size: 4rem;
-  margin: 0 0 0.5rem -3px; /* the picture, not its ring, lines up with the name */
   border: 3px solid var(--sheet-bg);
   border-radius: var(--radius-control);
   background: var(--sheet-bg);
 }
 
-.plot-detail__gallery + .plot-detail__shop-icon {
-  margin-top: -3rem;
-}
-
 .plot-detail__meta {
   display: grid;
-  grid-template-columns: auto 1fr;
+  /* A set label column (12/21), so the two lists (facts, then the shop's
+     words under a line) line up with each other. Wide enough for
+     "Maintainers" and "Appearance". */
+  grid-template-columns: 6.25rem minmax(0, 1fr);
   gap: 0.5rem 0.75rem;
   align-items: baseline;
   font-size: 0.875rem;
   margin: 0.75rem 0;
+}
+
+/* The shop's words (About, Keywords, Last edit), under a line. */
+.plot-detail__meta--body {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+/* Every row one line tall (12/21: plot ID, coords and tag chips each made
+   their rows 1-2px taller, so the rows sat unevenly). IDs are monospace
+   without the code box here: the face is enough. */
+.plot-detail__meta .coord {
+  padding: 0;
+  background: none;
+  line-height: 1;
+}
+
+.plot-detail__meta .tag-chip {
+  padding-block: 0;
+  line-height: 1.5;
 }
 
 .plot-detail__meta dt {
@@ -476,6 +583,12 @@ dialog.plot-detail__dialog:focus {
   .plot-detail__dialog {
     inset: 0;
     margin: auto;
+    block-size: fit-content;
+  }
+
+  /* A centered card on a tablet: no handle. */
+  .plot-detail__handle {
+    display: none;
   }
 
   .plot-detail__sheet {
@@ -548,12 +661,17 @@ dialog.plot-detail__dialog:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem 0.25rem;
 }
 
+/* Slim (12/21): 1.75rem tall, narrow padding so the activity chips fit one
+   row on a 360px phone (12/22). On touch screens an invisible margin makes
+   each 36px to tap (below), filling half the gap to the next row. */
 .plot-detail__chips button {
+  position: relative;
+  min-block-size: 1.75rem;
   font-size: 0.875rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0 0.375rem;
   background: var(--code-bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -608,8 +726,10 @@ dialog.plot-detail__dialog:focus {
 }
 
 .plot-detail__comment-actions button {
+  position: relative;
+  min-block-size: 1.75rem; /* 25px: over the 24px minimum */
   font-size: 0.75rem;
-  padding: 0.125rem 0.5rem;
+  padding: 0 0.5rem;
   border-radius: var(--radius-chip);
   background: var(--code-bg);
   color: var(--text-muted);
@@ -634,9 +754,8 @@ dialog.plot-detail__dialog:focus {
 }
 
 /* Tap targets: at least 24px everywhere, roomier on touch screens. Padding and
-   min sizes keep the look; text sizes don't change. */
-.plot-detail__chips button,
-.plot-detail__comment-actions button,
+   min sizes keep the look; text sizes don't change. (The report chips and
+   comment buttons have their own sizes, above.) */
 .plot-detail__sheet .tag-chip--add,
 .plot-detail__notice button {
   min-block-size: 1.5rem;
@@ -648,10 +767,19 @@ dialog.plot-detail__dialog:focus {
   line-height: 1.5rem;
 }
 
+/* Touch: the report chips and comment buttons look slim, but tap at 36px
+   (an invisible margin around each, a ::after over its edges). */
+@media (pointer: coarse) {
+  .plot-detail__chips button::after,
+  .plot-detail__comment-actions button::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--tap-target)) / 2) 0;
+  }
+}
+
 @media (pointer: coarse) {
   .plot-detail__report-sent button,
-  .plot-detail__chips button,
-  .plot-detail__comment-actions button,
   .plot-detail__sheet .tag-chip--add,
   .plot-detail__submit,
   .plot-detail__notice button {

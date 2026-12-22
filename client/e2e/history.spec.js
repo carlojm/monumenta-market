@@ -178,7 +178,7 @@ test('Restore this version: owners publish it, players suggest it', async ({ bro
   const card = page.locator('dialog');
   await expect(card.locator('.plot-detail__notice')).toContainText('Edit saved.');
   await expect(card.locator('.plot-detail__notice').getByRole('button', { name: 'Undo' }), 'undo works for a restore too').toBeVisible();
-  await expect(card.locator('.plot-detail__meta')).toContainText('First version');
+  await expect(card.locator('.plot-detail__meta').first()).toContainText('First version');
   await expect(entries().first().locator('.shop-history__note')).toContainText('Restored the version from');
   await expectNoProblems(page);
   await page.context().close();

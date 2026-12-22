@@ -12,7 +12,7 @@ async function open(browser, name) {
   const page = await pageAs(browser, server, name, PHONE);
   await page.goto(`/plot/${P}`);
   const dialog = page.locator('dialog');
-  await expect(dialog.locator('.plot-detail__meta')).toBeVisible();
+  await expect(dialog.locator('.plot-detail__meta').first()).toBeVisible();
   return { page, dialog, motd: dialog.locator('.shop-motd') };
 }
 

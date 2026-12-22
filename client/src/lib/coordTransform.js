@@ -24,3 +24,12 @@ export function plotRect(x, z, isGuild) {
     height: `${(size / IMG_HEIGHT) * 100}%`,
   };
 }
+
+// The map image's size in blocks (1 pixel each), and a plot's center on it
+// in blocks from the image's top-left (the mini-map centers on it, 12/21).
+export const MAP_SIZE = { width: IMG_WIDTH, height: IMG_HEIGHT };
+export function plotCenter(x, z, isGuild) {
+  const size = isGuild ? GUILD_PLOT_SIZE : PLOT_SIZE;
+  const offset = isGuild ? GUILD_DRAW_OFFSET : 0;
+  return { x: x + offset - ORIGIN.x + size / 2, z: z + offset - ORIGIN.z + size / 2 };
+}

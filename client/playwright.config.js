@@ -14,5 +14,8 @@ export default defineConfig({
     actionTimeout: 10_000, // a step that can't happen fails in seconds, not after the full minute
     channel: 'chrome', // the installed Chrome; CI installs it with `npx playwright install chrome`
     trace: 'retain-on-failure', // a step-by-step replay of any failure: npx playwright show-trace <file>
+    // No slide-ins (12/22): tests measure where things end up. On CI's slower
+    // machines the phone sheet was caught mid-rise. The app honours this setting.
+    reducedMotion: 'reduce',
   },
 });
