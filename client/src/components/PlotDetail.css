@@ -286,13 +286,13 @@ dialog.plot-detail__dialog:focus {
   }
 }
 
-/* Over the banner's bottom edge: the shop's icon on the left, the phone's
-   mini-map on the right (MiniMap.css), each with a ring of the card's color
-   to set it apart. */
+/* Over the banner's bottom edge: the shop's icon, and the phone's mini-map
+   beside it (MiniMap.css), each with a ring of the card's color to set it
+   apart. */
 .plot-detail__badges {
   position: relative; /* over the banner */
   display: flex;
-  justify-content: space-between;
+  gap: 0.5rem; /* the mini-map right beside the icon (12/21: tried instead of the far side) */
   align-items: flex-end;
   margin: -3rem -3px 0.5rem; /* the pictures, not their rings, line up with the text */
 }

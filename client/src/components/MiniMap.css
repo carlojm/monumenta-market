@@ -1,5 +1,5 @@
 /* The phone card's mini-map (12/21): a square the icon's size, with the
-   same ring of the card's color, opposite the icon on the banner's edge. */
+   same ring of the card's color, beside the icon on the banner's edge. */
 .mini-map {
   position: relative;
   flex-shrink: 0;
@@ -68,7 +68,8 @@
 .mini-map__popup {
   inline-size: min(100vw - 2rem, 32rem);
   max-block-size: calc(100svh - 2rem);
-  padding: 0.75rem;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--sheet-bg);
@@ -83,16 +84,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-block-end: 0.5rem;
-  font-size: 0.875rem;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-block-end: 1px solid var(--border);
 }
 
-/* The island keeps its shape (224 x 256 blocks) and fits the screen. */
+/* The name leads; the plot and coords beside it, quieter. */
+.mini-map__popup-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.mini-map__popup-where {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* The island keeps its shape (224 x 256 blocks) and fits the screen, edge
+   to edge under the header, so its bottom corners are the window's own. */
 .mini-map__whole {
   aspect-ratio: 224 / 256;
-  max-block-size: calc(100svh - 7rem);
+  max-block-size: calc(100svh - 6rem);
   margin-inline: auto;
+  overflow: hidden;
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
 }
 
 .mini-map__whole .mini-map__map {

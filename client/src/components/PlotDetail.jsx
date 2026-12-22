@@ -808,12 +808,12 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <ShopGallery images={detail || !shop ? shop?.images ?? [] : null} expected={plot.shop?.image_count ?? 0}
             color={bannerColor} />
         )}
-        {/* Over the banner's bottom edge: the shop's icon on the left and, on
-            a phone, the mini-map on the right (12/21: desktop's card sits
-            beside the big map). */}
+        {/* Over the banner's bottom edge: the shop's icon and, on a phone,
+            the mini-map beside it (12/21: desktop's card sits beside the big
+            map). */}
         {!editing && (shop?.icon || !inline) && (
           <div className="plot-detail__badges">
-            {shop?.icon ? <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} /> : <span />}
+            {shop?.icon && <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />}
             {!inline && <MiniMap plot={plot} plots={plots} />}
           </div>
         )}

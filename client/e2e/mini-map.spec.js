@@ -1,5 +1,5 @@
-// The phone card's mini-map (12/21): the plot and its surroundings opposite
-// the icon, centered and circled; tapping opens the whole island in a popup
+// The phone card's mini-map (12/21): the plot and its surroundings beside
+// the icon (12/21: beside it), centered and circled; tapping opens the whole island in a popup
 // over the card. Desktop's card has none (the big map is beside it).
 
 import { expect, test } from '@playwright/test';
@@ -22,9 +22,15 @@ test('the mini-map is centered on the plot; tapping it opens the whole island, a
   await mini.click();
   const popup = page.getByRole('dialog', { name: 'skelajon on the map' });
   await expect(popup).toBeVisible();
-  await expect(popup).toContainText(P);
+  await expect(popup).toContainText(`${P} at `);
   await expect(popup.locator('.mini-map__plot')).toHaveCount(168);
   await expect(popup.locator('.mini-map__plot--here')).toHaveCount(1);
+  // A tap outside closes it, and the card stays.
+  await page.mouse.click(5, 800);
+  await expect(popup).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await mini.click();
+  await expect(popup).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(card, 'the card stays open').toBeVisible();

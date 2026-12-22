@@ -5,8 +5,10 @@ import { MAP_SIZE, plotCenter, plotRect } from '../lib/coordTransform';
 import { displayName, ringColor, statusColor } from '../lib/plots';
 import './MiniMap.css';
 
+const SUPPORTS_CLOSEDBY = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+
 // How many blocks across the mini-map shows: the plot and its neighbors.
-const VIEW_BLOCKS = 40;
+const VIEW_BLOCKS = 45;
 
 // The island map with every plot's square in its status color, and a circle
 // around `here` (the plot being looked at). `crop`: only the blocks around
@@ -35,7 +37,7 @@ function MapView({ plots, here, crop = false }) {
   );
 }
 
-// The phone card's mini-map (12/21): the plot and its surroundings, opposite
+// The phone card's mini-map (12/21): the plot and its surroundings, beside
 // the shop's icon. Tapping it opens the whole island in a popup, with the
 // same circle (later: where you are, from Dynmap).
 function MiniMap({ plot, plots }) {
@@ -43,6 +45,14 @@ function MiniMap({ plot, plots }) {
   const name = displayName(plot.shop);
   // A ref callback: shows the popup as a modal when it appears.
   const popupMounted = useCallback((dialog) => { dialog?.showModal(); }, []);
+  // A tap outside closes it. closedby="any" does that where it's supported;
+  // elsewhere (Safari) a click on the dialog itself but outside its box
+  // landed on the backdrop.
+  const closeOnBackdrop = (e) => {
+    if (SUPPORTS_CLOSEDBY || e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+  };
   return (
     <>
       <button type="button" className="mini-map" onClick={() => setOpen(true)} aria-label={`Locate ${name} on the map`}
@@ -52,11 +62,11 @@ function MiniMap({ plot, plots }) {
       </button>
       {open && (
         <dialog ref={popupMounted} className="mini-map__popup" aria-label={`${name} on the map`} closedby="any"
-          onClose={() => setOpen(false)}>
+          onClose={() => setOpen(false)} onClick={closeOnBackdrop}>
           <div className="mini-map__popup-head">
-            <span>
-              <strong>{name}</strong>{' '}
-              <span className="coord">{plot.id}</span> <span className="coord">{plot.x}, {plot.z}</span>
+            <span className="mini-map__popup-title">
+              <strong>{name}</strong>
+              <span className="mini-map__popup-where">{plot.id} at {plot.x}, {plot.z}</span>
             </span>
             <button type="button" className="plot-detail__icon-button" aria-label="Close" title="Close"
               onClick={(e) => e.currentTarget.closest('dialog').close()}>
