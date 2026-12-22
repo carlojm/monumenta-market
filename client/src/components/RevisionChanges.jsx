@@ -1,6 +1,6 @@
 import DiffText from './DiffText';
 import ImageChanges from './ImageChanges';
-import { SHOP_FIELDS, hasImageChanges, labelOf } from '../lib/shopFields';
+import { SHOP_FIELDS, fieldText, hasImageChanges, labelOf } from '../lib/shopFields';
 import './RevisionChanges.css';
 
 // How a clash in a field was settled. 'mine' is the edit's own version.
@@ -35,7 +35,7 @@ function RevisionChanges({ kind, d, fixedLabel = 'fixed while approving', inline
               <span className="revision-changes__label">
                 {labelOf(f)}{note && <span className="revision-changes__muted"> {note}</span>}
               </span>
-              {change && <DiffText before={change.from} after={change.to} />}
+              {change && <DiffText before={fieldText(f, change.from)} after={fieldText(f, change.to)} />}
               {edited && (
                 <p className="revision-changes__suggested">
                   <span className="revision-changes__muted">Suggested:</span> {edited.suggested ?? '(empty)'}

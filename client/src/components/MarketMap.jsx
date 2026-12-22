@@ -81,9 +81,12 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
           </li>
         ))}
         <li>
-          <button type="button" className="market-map__toggle" onClick={toggleSquares} aria-pressed={!showSquares}>
+          {/* "Hide" / "Show" (12/21: short, so it stays on the legend's row);
+              screen readers hear "Hide squares" / "Show squares". The label
+              says the state, so no aria-pressed as well. */}
+          <button type="button" className="market-map__toggle" onClick={toggleSquares}>
             {showSquares ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-            {showSquares ? 'Hide squares' : 'Show squares'}
+            {showSquares ? 'Hide' : 'Show'}<span className="visually-hidden"> squares</span>
           </button>
         </li>
       </ul>

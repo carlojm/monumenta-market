@@ -275,3 +275,22 @@ test("the plot editor's images are checked like a Force edit", async () => {
   assert.equal(r.status, 200, show(r));
   assert.equal(statusOf(mine), 'approved');
 });
+
+// 12/21: an edit is undone field by field, so pictures are too.
+test('reverting an older screenshot keeps a later icon; an icon changed since blocks it', async () => {
+  const shot = (await upload('ModTester')).body;
+  const added = (await addImages('ModTester', [shot.id])).body.id;
+  const icon = (await upload('ModTester', 'icon', await picture(128, 128, '#36c'))).body;
+  assert.equal((await addImages('ModTester', [], {}, icon.id)).body.status, 'approved');
+  const r = await as('ModTester').post(`/api/revisions/${added}/revert`);
+  assert.equal(r.status, 201, show(r));
+  const shop = await detail(null);
+  assert.ok(!shop.images.some((i) => i.id === shot.id), 'the screenshot came off');
+  assert.equal(shop.icon_id, icon.id, 'the later icon stayed');
+
+  const iconEdit = (await addImages('ModTester', [], {}, (await upload('ModTester', 'icon', await picture(128, 128, '#c63'))).body.id)).body.id;
+  await addImages('ModTester', [], {}, (await upload('ModTester', 'icon', await picture(128, 128, '#6c3'))).body.id);
+  const blocked = await as('ModTester').post(`/api/revisions/${iconEdit}/revert`);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error, 'Icon has changed since, so this can no longer be undone. Edit it instead.');
+});

@@ -74,11 +74,11 @@ test('a new shop, approved with a fixed owner', async () => {
   assert.deepEqual(e.adjusted, [{ field: 'owner', suggested: 'Ownr', saved: 'Owner' }]);
 });
 
-test('20 a page', async () => {
-  for (let i = 0; i < 21; i++) await edit(as, 'AdminTester', 'corridors-1', { palette: `page ${i}` });
+test('10 a page', async () => {
+  for (let i = 0; i < 11; i++) await edit(as, 'AdminTester', 'corridors-1', { palette: `page ${i}` });
   const p1 = await mine('AdminTester');
-  assert.ok(p1.edits.length === 20 && p1.hasMore, `${p1.edits.length} ${p1.hasMore}`);
-  const p2 = await mine('AdminTester', '?offset=20');
+  assert.ok(p1.edits.length === 10 && p1.hasMore, `${p1.edits.length} ${p1.hasMore}`);
+  const p2 = await mine('AdminTester', '?offset=10');
   assert.ok(p2.edits.length === 1 && !p2.hasMore && !p1.edits.some((e) => e.id === p2.edits[0].id), show({ status: 200, body: p2 }));
   assert.equal((await mine('AdminTester', '?offset=abc')).edits[0].id, p1.edits[0].id, 'a bad offset counts as 0');
 });

@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import MarketMap from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
 import PlotCards from './components/PlotCards';
@@ -31,9 +32,13 @@ function App() {
   // Emptying the box applies at once.
   const [query, setQuery] = useState('');
   const [searchText, setSearchText] = useState('');
+  const [pickedSort, setPickedSort] = useState(null); // the sort the player picked (see `sort`)
   const typingTimer = useRef(null);
+  // Typing a search goes back to Best match (12/21), even after a sort was
+  // picked; a sort picked while searching stays until the next letter.
   const changeQuery = (text) => {
     setQuery(text);
+    if (text.trim()) setPickedSort(null);
     clearTimeout(typingTimer.current);
     if (!text.trim()) setSearchText('');
     else typingTimer.current = setTimeout(() => setSearchText(text), SEARCH_PAUSE_MS);
@@ -102,10 +107,8 @@ function App() {
     if (hasChoices(type)) setOpenFilterId(filter.id); // nothing to choose for "hide vacant" or "only starred"
   };
   // A tag picked from the search bar's suggestions joins the first "has any of"
-  // tag filter (so picks are ORed), or starts one. The text that found it is
-  // cleared: the tag replaces it, rather than narrowing it further.
+  // tag filter (so picks are ORed), or starts one. The text stays (12/21).
   const addTagFilter = (tagId) => {
-    changeQuery('');
     setFilters((list) => {
       const anyFilter = list.find((f) => f.type === 'tags' && f.mode === 'any');
       if (!anyFilter) return [...list, { ...newFilter('tags'), tagIds: [tagId] }];
@@ -132,9 +135,8 @@ function App() {
   const highlightIds = useMemo(() => (searchResults ? searchResults.matchedIds
     : filtering ? new Set(filteredPlots.map((p) => p.id)) : null), [searchResults, filtering, filteredPlots]);
 
-  // A sort the player picked stays while they search; otherwise it's newest
-  // update first, or best match while searching.
-  const [pickedSort, setPickedSort] = useState(null);
+  // The sort the player picked; otherwise newest update first, or best match
+  // while searching (typing resets it: changeQuery).
   const searching = !!searchResults;
   const sort = pickedSort && (searching || pickedSort.key !== 'best') ? pickedSort : defaultSort(searching);
   const rows = useMemo(() => sortPlots(filteredPlots, searchResults, { key: sort.key, reversed: sort.reversed }, starred),
@@ -180,35 +182,38 @@ function App() {
   );
 
   return (
-    <div className="app">
-      <Navbar />
-      <main className="app-main">
-        {error && <p className="app-error">{error}</p>}
-        {/* On desktop these become two columns; on phones they stack.
-            With a card open on desktop, the card takes the right column and
-            the search + table move under the map so you can keep browsing. */}
-        <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
-          <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
-          {cardOpenOnDesktop && list}
-        </section>
-        <section className="app-main__list">
-          {cardOpenOnDesktop ? (
-            // A new wrapper per card (its key), so cardShown runs for each one.
-            <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
-              <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
-                openedInApp={fromApp} />
-            </div>
-          ) : (
-            // Its own wrapper, so listBack runs when the list comes back.
-            <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+    <>
+      <div className="app">
+        <Navbar />
+        <main className="app-main">
+          {error && <p className="app-error">{error}</p>}
+          {/* On desktop these become two columns; on phones they stack.
+              With a card open on desktop, the card takes the right column and
+              the search + table move under the map so you can keep browsing. */}
+          <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
+            <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
+            {cardOpenOnDesktop && list}
+          </section>
+          <section className="app-main__list">
+            {cardOpenOnDesktop ? (
+              // A new wrapper per card (its key), so cardShown runs for each one.
+              <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
+                <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
+                  openedInApp={fromApp} />
+              </div>
+            ) : (
+              // Its own wrapper, so listBack runs when the list comes back.
+              <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+            )}
+          </section>
+          {/* Phones: the card is a bottom sheet over the page. */}
+          {!isDesktop && (
+            <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />
           )}
-        </section>
-        {/* Phones: the card is a bottom sheet over the page. */}
-        {!isDesktop && (
-          <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />
-        )}
-      </main>
-    </div>
+        </main>
+      </div>
+      <Footer />
+    </>
   );
 }
 

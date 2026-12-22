@@ -1,7 +1,8 @@
-// Desktop scrolling (4.17): the header stays, and each column scrolls on its
-// own. Scrolling over the list moves only the list; over a long card, only
-// the card; with a card open, the left column (map, search, whole list)
-// scrolls as one.
+// Desktop scrolling (4.17): the panes fill the window, and each column
+// scrolls on its own. Scrolling over the list moves only the list; over a
+// long card, only the card; with a card open, the left column (map, search,
+// whole list) scrolls as one. Only the footer is below the panes: the end of
+// a pane goes on to scroll the page down to it (12/20).
 
 import { expect, test } from '@playwright/test';
 import { expectNoProblems, pageAs, serverForFile } from './helpers.js';
@@ -25,18 +26,23 @@ test('no card: the wheel over the list scrolls only the list', async ({ browser 
   const page = await pageAs(browser, server, null, LAPTOP);
   await page.goto('/');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
-  const search = page.getByPlaceholder('Search shops, owners, comments...');
+  const search = page.getByPlaceholder('Search shops');
   const searchTop = (await search.boundingBox()).y;
   await wheelOver(page, page.locator('.app-main__rows'));
   const after = await scrollTops(page);
-  expect(after.window, 'the page itself never scrolls').toBe(0);
+  expect(after.window, 'the page waits for the end of the list').toBe(0);
   expect(after.rows, 'the list did').toBeGreaterThan(300);
   expect((await search.boundingBox()).y, 'the search stays put').toBe(searchTop);
   await expect(page.locator('.navbar')).toBeInViewport();
 
-  // At the end of the list, more scrolling doesn't spill into the page.
+  // At the end of the list, more scrolling goes on down to the footer, and
+  // the page is only the panes and the footer.
   await wheelOver(page, page.locator('.app-main__rows'), 40000);
-  expect((await scrollTops(page)).window).toBe(0);
+  await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 });
+  const [scrolled, footer, extra] = await page.evaluate(() => [
+    scrollY, document.querySelector('.site-footer').offsetHeight, document.documentElement.scrollHeight - innerHeight]);
+  expect(scrolled, 'scrolled to the bottom').toBe(extra);
+  expect(extra, 'no more than the footer').toBe(footer);
   await expectNoProblems(page);
 });
 

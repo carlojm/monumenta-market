@@ -149,3 +149,19 @@ test('at most 40 suggestions waiting per account', async () => {
   for (const p of plots) codes.push((await edit(as, 'AdminTester', p.id, { palette: 'cap test' }, { request_review: true })).status);
   assert.deepEqual(codes, [...Array(40).fill(201), 429]);
 });
+
+// 12/21: whether a shop locks on weekly update: yes, no, or unknown (null).
+test('weekly update: yes, no or unknown, like any field', async () => {
+  const plot = (await as(null).get('/api/plots')).body.find((p) => p.shop && p.id.startsWith('lime-')).id;
+  const shop = async () => (await as(null).get(`/api/plots/${plot}`)).body.shop;
+  assert.equal((await shop()).weekly_lock, null, 'unknown at first');
+  let r = await edit(as, 'ModTester', plot, { weekly_lock: 'yes' });
+  assert.equal(r.status, 201, show(r));
+  assert.equal((await shop()).weekly_lock, 'yes');
+  r = await edit(as, 'ModTester', plot, { weekly_lock: 'maybe' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'Weekly update must be yes, no or unknown.');
+  r = await edit(as, 'ModTester', plot, { weekly_lock: '' });
+  assert.equal(r.status, 201, show(r));
+  assert.equal((await shop()).weekly_lock, null, 'back to unknown');
+});

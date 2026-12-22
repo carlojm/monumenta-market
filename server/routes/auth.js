@@ -14,6 +14,7 @@ import {
   PASSWORD_MAX, checkPassword, endAllSessions, endSession, hashPassword,
   passwordProblem, publicAccount, refreshSession, startSession,
 } from '../lib/auth.js';
+import { accountHeadIfDue } from '../lib/heads.js';
 import { claimByIp, loginByIp, loginByName } from '../lib/rateLimits.js';
 
 const router = express.Router();
@@ -108,6 +109,7 @@ router.post('/logout', (req, res) => {
 router.get('/me', (req, res) => {
   if (!req.account) return res.json({ account: null });
   refreshSession(req, res);
+  accountHeadIfDue(req.account.id); // in the background: the next page load shows it
   res.json({ account: publicAccount(req.account) });
 });
 

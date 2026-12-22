@@ -69,7 +69,6 @@ test('the mod log and Your edits', async ({ browser }) => {
   await expect(whats.filter({ hasText: `and their shop at ${B} reopened` })).toHaveCount(1);
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Your edits' }).click();
   const entry = page.locator('.account-edit').filter({ has: page.locator(`a[href="/plot/${C}"]`) }).filter({ hasText: 'Moved from' });
   await expect(entry.locator('.account-comment__muted').filter({ hasText: 'Moved from' })).toHaveText(`Moved from ${B}`);
   await expectNoProblems(page);

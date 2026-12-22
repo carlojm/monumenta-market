@@ -40,7 +40,7 @@ test('a player: the plot is now empty', async ({ browser }) => {
   await expect(form.getByText('skelajon will close. It will be moved to the History section of the plot.')).toBeVisible();
   await expect(form.locator('textarea')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Show changes' })).toHaveCount(0);
-  await expect(form.getByLabel('How do you know?')).toBeVisible();
+  await expect(form.getByLabel('What did you change?')).toBeVisible();
 
   await form.getByRole('button', { name: 'Edit shop' }).click();
   await expect(textbox(form, 'Appearance'), 'the draft survives switching').toHaveValue('Kept palette');
@@ -48,7 +48,7 @@ test('a player: the plot is now empty', async ({ browser }) => {
   await form.getByRole('button', { name: 'Undo changes to Appearance' }).click();
 
   await form.getByRole('button', { name: 'Empty plot' }).click();
-  await form.getByLabel('How do you know?').fill('Walked past, empty lot');
+  await form.getByLabel('What did you change?').fill('Walked past, empty lot');
   await form.getByRole('button', { name: 'Suggest edit' }).click();
   await expect(card.locator('.plot-detail__notice')).toContainText('Sent for review');
   expect(lastRevision()).toMatchObject({ action: 'vacate', status: 'pending', summary: 'Walked past, empty lot' });

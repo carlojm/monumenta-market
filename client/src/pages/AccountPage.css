@@ -123,8 +123,16 @@
 .account-identity {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin: 0.5rem 0 0.75rem;
+}
+
+.account-identity__face {
+  flex-shrink: 0;
+  margin-inline-end: 0.35rem;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
 }
 
 .account-identity__name {
@@ -174,20 +182,37 @@
   overflow-wrap: anywhere; /* long UUIDs wrap on phones instead of overflowing */
 }
 
-/* Your edits and Your comments: sections that open from their heading
-   (Collapsible.jsx). Closed ones stack as a short list of rows. */
-.account-section {
+/* Logged in (12/21): you, then your activity (Edits | Comments). On
+   desktop, two columns: you on the left, staying in view; your activity on
+   the right, at a readable width. The log-in forms stay narrow. */
+.account-home__activity {
   margin-top: 2rem;
-  padding-top: 0.5rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
 
-.account-section + .account-section {
-  margin-top: 0;
-}
+@media (min-width: 900px) {
+  .account-page--wide {
+    max-width: calc(300px + 3rem + 720px + 2rem);
+  }
 
-.account-section .collapsible__content {
-  padding-bottom: 1rem;
+  .account-home {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 720px);
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .account-home__me {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .account-home__activity {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 /* Your comments */
@@ -356,9 +381,14 @@
 /* Withdrawn edits, folded at the end. */
 .account-edits__withdrawn summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--text-muted);
   font-size: 0.9rem;
   padding-block: 0.125rem; /* 24px tall */
+}
+
+.account-edits__withdrawn summary:hover,
+.account-edits__withdrawn[open] summary {
+  color: var(--text);
 }
 
 .account-edits__withdrawn[open] summary {
@@ -398,4 +428,8 @@
 .account-delete__confirm:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.account-home__activity .view-switch {
+  margin-block-end: 1rem;
 }

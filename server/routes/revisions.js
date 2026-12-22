@@ -219,7 +219,7 @@ router.get('/revisions/pending', (req, res) => {
 
 // --- Your edits ---
 
-const MINE_PAGE = 20;
+const MINE_PAGE = 10; // the account page's Edits (12/21: was 20; ten at a time reads easier)
 const myRevisions = db.prepare(`
   SELECT r.*, rv.name AS reviewer_name FROM revisions r LEFT JOIN accounts rv ON rv.id = r.reviewer_id
   WHERE r.author_id = @author AND (r.status = 'withdrawn') = @withdrawn AND r.part_of IS NULL AND r.action != 'motd'
@@ -535,8 +535,8 @@ router.post('/revisions/:id/reject', (req, res) => {
 
 // --- Undo your own Force edit ---
 
-// Right after a Force edit, its author can put the page back. Only while
-// nothing has changed the page since: an undo never throws away someone
+// A Force edit's author can put back what it changed, while nobody has
+// changed those fields since (undoCheck): an undo never throws away someone
 // else's later work. After that, it's an ordinary edit.
 router.post('/revisions/:id/undo', revisionLimit, (req, res) => {
   const account = req.account;
@@ -545,31 +545,32 @@ router.post('/revisions/:id/undo', revisionLimit, (req, res) => {
   if (!revision || revision.author_id !== account.id || !revision.direct || revision.status !== 'approved') {
     return res.status(404).json({ error: 'Edit not found' });
   }
-  const { problem, shop, row, moved } = undoCheck(revision);
+  const { problem, shop, row, moved, values } = undoCheck(revision);
   if (problem) return res.status(409).json({ error: problem });
   // The same rule as making the change now: an owner can undo an edit to
   // their own shop; closing or replacing a shop needs a moderator.
-  if (!canPublishEdit(account, revision.action === 'edit' ? 'edit' : 'open', shop, row.new_values, row.old_values)) {
+  const [from, to] = values ? [snapshotOf(shop), values] : [row.new_values, row.old_values];
+  if (!canPublishEdit(account, revision.action === 'edit' ? 'edit' : 'open', shop, from, to)) {
     return res.status(403).json({ error: "You can't undo this edit." });
   }
-  const result = db.transaction(() => putBack(req, { revision, row, shop, moved, kind: 'undo' }))();
+  const result = db.transaction(() => putBack(req, { revision, row, shop, moved, values, kind: 'undo' }))();
   res.status(201).json({ status: 'undone', ...result });
 });
 
 // A moderator reverts any applied change from the Mod log (7.20): a Force
-// edit, an approved suggestion, a new shop, an empty plot. Newest first: a
-// change with later ones on its page waits until those are reverted. A
-// reverted suggestion goes back to Needs review.
+// edit, an approved suggestion, a new shop, an empty plot. An edit goes back
+// field by field; a new shop or empty plot only while it's the last change
+// (undoCheck). A reverted suggestion goes back to Needs review.
 router.post('/revisions/:id/revert', (req, res) => {
   if (!isStaff(req.account)) return res.status(403).json({ error: 'Only moderators can revert changes.' });
   const revision = getRevision.get(req.params.id);
   if (!revision) return res.status(404).json({ error: 'Change not found' });
-  const { problem, shop, row, moved } = undoCheck(revision);
+  const { problem, shop, row, moved, values } = undoCheck(revision);
   if (problem) return res.status(409).json({ error: problem });
   const result = db.transaction(() => {
     // The page first (it takes the suggestion's images off), then the
     // suggestion back to review (its images wait again).
-    const done = putBack(req, { revision, row, shop, moved, kind: 'revert', requeues: !revision.direct });
+    const done = putBack(req, { revision, row, shop, moved, values, kind: 'revert', requeues: !revision.direct });
     const requeued = revision.direct ? null : requeueSuggestion(revision).id;
     return { ...done, requeued };
   })();
@@ -599,9 +600,9 @@ router.post('/revisions/:id/reopen', (req, res) => {
 // Undo and Revert: put the page (and a move's other plot) back as it was
 // before `revision`, saved as a revision of its own, and logged. Call inside
 // a transaction.
-function putBack(req, { revision, row, shop, moved, kind, requeues = false }) {
+function putBack(req, { revision, row, shop, moved, values, kind, requeues = false }) {
   const account = req.account;
-  const applied = applyUndo({ revision: row, shop, account, moved });
+  const applied = applyUndo({ revision: row, shop, account, moved, values });
   const id = recordDirect({
     plotId: revision.plot_id, shopId: shop?.id ?? null, action: applied.action, base: applied.old_values,
     proposed: applied.new_values, summary: `${kind === 'undo' ? 'Undo' : 'Revert'} of #${revision.id}`, account, applied,

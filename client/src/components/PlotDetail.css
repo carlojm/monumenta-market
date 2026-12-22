@@ -720,12 +720,21 @@ dialog.plot-detail__dialog:focus {
   margin-top: 0.5rem;
 }
 
+/* Muted like "Show changes", brighter on hover and while open (12/21: not
+   link blue). */
 .plot-detail__past-comments summary,
 .plot-detail__outdated-comments summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--text-muted);
   font-size: 0.875rem;
   padding-block: 0.125rem; /* 24px tall */
+}
+
+.plot-detail__past-comments summary:hover,
+.plot-detail__past-comments[open] summary,
+.plot-detail__outdated-comments summary:hover,
+.plot-detail__outdated-comments[open] summary {
+  color: var(--text);
 }
 
 .plot-detail__outdated-comments[open] summary {
@@ -745,4 +754,21 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__text,
 .plot-detail__comments p {
   max-inline-size: 70ch;
+}
+
+/* Weekly update (12/21): the quiet line under the status, and the note
+   before a locked or inactive report in the day after it. */
+.plot-detail__weekly {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.plot-detail__weekly-warning { /* like the edit form's warnings (.shop-edit__warning) */
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 2px solid #e0b87a;
+  border-radius: var(--radius-sm);
+  background: rgba(224, 184, 122, 0.1);
+  color: #e0b87a;
+  font-size: 0.875rem;
 }

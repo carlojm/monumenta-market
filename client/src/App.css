@@ -109,6 +109,19 @@
   flex-shrink: 0;
 }
 
+/* The player's face: 16px, so each of its 8x8 skin pixels is exactly 2px. */
+.navbar__head {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  border-radius: 2px;
+}
+
+/* The name would be cut off: only the face (or icon) shows (Navbar.jsx). */
+.navbar__account--compact .navbar__account-name,
+.navbar__account--compact .navbar__account-check {
+  display: none;
+}
+
 .navbar__account:hover {
   border-color: var(--accent);
 }
@@ -205,10 +218,11 @@
     grid-column: 1 / -1;
   }
 
-  /* Panes (Modern Web Guidance: CSS layout). The page fills the window and
-     doesn't scroll; the header stays, and each column scrolls on its own.
-     overscroll-behavior: reaching the end of a pane doesn't scroll anything
-     else. scrollbar-gutter: room for the scrollbar is kept, so nothing shifts
+  /* Panes (Modern Web Guidance: CSS layout). The panes fill the window, and
+     each column scrolls on its own; only the footer is below them. Reaching
+     the end of a pane goes on to scroll the page down to the footer (no
+     overscroll-behavior: contain, 12/20: the user wanted a real page footer
+     here too). scrollbar-gutter: room for the scrollbar is kept, so nothing shifts
      sideways when one appears. */
   .app {
     height: 100svh;
@@ -227,7 +241,6 @@
   .app-main > section {
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     padding-bottom: 1.25rem;
@@ -259,7 +272,6 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     padding-inline-end: 0.5rem;

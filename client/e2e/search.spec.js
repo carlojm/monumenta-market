@@ -12,7 +12,7 @@ test('typing searches; clearing shows everything again', async ({ browser }) => 
   await page.goto('/');
   const rows = page.locator('.plot-card__open');
   await expect(rows).toHaveCount(168);
-  const box = page.getByPlaceholder('Search shops, owners, comments...');
+  const box = page.getByPlaceholder('Search shops');
   await box.pressSequentially('slime', { delay: 30 });
   await expect(box, 'every letter shows').toHaveValue('slime');
   await expect(rows.first(), 'the best match first').toHaveAttribute('data-plot-id', 'corridors-1');
@@ -31,14 +31,35 @@ test('typing searches; clearing shows everything again', async ({ browser }) => 
   await expectNoProblems(page);
 });
 
-test('a matching tag is offered, and picking it filters', async ({ browser }) => {
+test('a matching tag is offered, and picking it filters; the × clears only the text', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('giveaway');
+  const box = page.getByRole('textbox', { name: 'Search shops' });
+  await expect(page.getByRole('button', { name: 'Clear search' }), 'nothing to clear yet').toHaveCount(0);
+  await box.fill('giveaway');
   const chip = page.locator('.search-tags').getByRole('button', { name: /Giveaway/ });
   await chip.click();
   await expect(page.locator('.filters__chip')).toHaveCount(1);
-  await expect(page.getByPlaceholder('Search shops, owners, comments...'), 'the text is cleared').toHaveValue('');
+  await expect(box, 'the text stays').toHaveValue('giveaway');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(box).toHaveValue('');
+  await expect(box, 'back in the box').toBeFocused();
+  await expect(page.locator('.filters__chip'), 'the tag filter stays').toHaveCount(1);
+  await expectNoProblems(page);
+});
+
+test('typing a search goes back to Best match, even after picking a sort', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Search shops' });
+  const sortButton = page.locator('.toolbar__menu-wrap').filter({ has: page.locator('.toolbar__label--wide') }).locator('.toolbar__button');
+  await box.fill('potion');
+  await expect(sortButton).toContainText('Best match');
+  await sortButton.click();
+  await page.getByRole('menuitemradio', { name: 'Last update' }).click();
+  await expect(sortButton).toContainText('Last update');
+  await box.press('s');
+  await expect(sortButton).toContainText('Best match');
 });
 
 test('the match box under a card: none, the About with only a tag filter, where it matched while searching', async ({ browser }) => {
@@ -56,11 +77,11 @@ test('the match box under a card: none, the About with only a tag filter, where 
   await page.mouse.click(5, 5);
   await expect(card.locator('.plot-card__about')).toHaveText('Slime shop for slimey needs.');
   await expect(card.getByRole('list', { name: 'Tags' }).locator('.plot-card__tag--found')).toHaveText('Rental (matches)');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('slime');
+  await page.getByPlaceholder('Search shops').fill('slime');
   await expect(card.locator('.plot-card__about'), 'searching wins').toHaveCount(0);
   await expect(card.locator('.plot-card__match mark').first()).toHaveText(/^slime$/i);
   await expect(card.getByRole('list', { name: 'Tags' }).locator('.plot-card__tag--found'), 'the filter\'s tags stay').toHaveText('Rental (matches)');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('');
+  await page.getByPlaceholder('Search shops').fill('');
 
   // "Has none of" counts as a tag filter too.
   await page.locator('.filters__chip-label').click();
@@ -88,7 +109,7 @@ test('desktop: the columns and the map keep their size and place when a card ope
 test('whole words rank first: "lime" puts the Lime plots before the Slime shop', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('lime');
+  await page.getByPlaceholder('Search shops').fill('lime');
   const rows = page.locator('.plot-card__open');
   await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
   const ids = await rows.evaluateAll((els) => els.map((el) => el.dataset.plotId));
@@ -102,7 +123,7 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
 test('words found together rank first, and the snippet shows them from the About text', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('ephemeral enhancement');
+  await page.getByPlaceholder('Search shops').fill('ephemeral enhancement');
   await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
   const ids = await page.locator('.plot-card__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
   // Both say "Ephemeral Enhancement(s)"; other Ephemeral shops come after.
@@ -129,7 +150,7 @@ test('"Last page edit" sorts by the shop page\'s last change', async ({ browser 
 test('phones: the name and status share a row; the match box hangs under the card', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/');
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('slime');
+  await page.getByPlaceholder('Search shops').fill('slime');
   const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
   await expect(card.locator('.plot-card__match')).toBeVisible();
   const [body, name, status, match] = await Promise.all(['.plot-card__body', '.plot-card__open', '.plot-card__status', '.plot-card__match']
@@ -162,7 +183,7 @@ test('a search that finds a tag marks it among the shop\'s categories, not as a 
   await edit(server.as, 'ModTester', 'corridors-1', { tag_ids: [id('Rental'), id('Potions')] });
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  const box = page.getByPlaceholder('Search shops, owners, comments...');
+  const box = page.getByPlaceholder('Search shops');
   const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
   const chips = card.getByRole('list', { name: 'Tags' }).getByRole('listitem');
 

@@ -54,9 +54,9 @@ test('search, filters and the Show menu narrow the feed', async ({ browser }) =>
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/new');
   await expect(page.locator(`.whats-new__group [data-plot-id="${P}"]`)).toHaveCount(1);
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('zzzz nothing matches');
+  await page.getByPlaceholder('Search shops').fill('zzzz nothing matches');
   await expect(page.getByText('Nothing new at these shops in the last 90 days.')).toBeVisible();
-  await page.getByPlaceholder('Search shops, owners, comments...').fill('');
+  await page.getByPlaceholder('Search shops').fill('');
 
   await page.getByRole('button', { name: 'Show' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Comments' }).click();
@@ -133,11 +133,12 @@ test('a long change is cut to a few lines, and "more" shows the rest', async ({ 
   await page.context().close();
 });
 
-test('desktop: only the list pane scrolls in What\'s new, never the page', async ({ browser }) => {
+test('desktop: in What\'s new the page is only the panes and the footer', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/new');
   await expect(page.locator('.whats-new__group').first()).toBeVisible();
-  const [pageHeight, windowHeight] = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
-  expect(pageHeight).toBe(windowHeight);
+  const [pageHeight, windowHeight, footer] = await page.evaluate(() => [
+    document.documentElement.scrollHeight, innerHeight, document.querySelector('.site-footer').offsetHeight]);
+  expect(pageHeight).toBe(windowHeight + footer);
   await page.context().close();
 });

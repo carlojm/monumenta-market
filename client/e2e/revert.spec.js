@@ -21,7 +21,7 @@ test('revert an approved move from the Mod log; it goes back to Needs review', a
   await page.locator('.admin-page__tabs').getByRole('button', { name: 'Mod log', exact: true }).click();
   const entry = page.locator('.modlog-entry').filter({ hasText: `#${move}` }).filter({ hasText: 'approved' });
   await entry.getByRole('button', { name: 'Revert' }).click();
-  await expect(entry.getByText('Put the page back as it was before this?')).toBeVisible();
+  await expect(entry.getByText('Put back these changes? Later changes to unaffected fields will stay.')).toBeVisible();
   await expect(entry.getByRole('button', { name: 'Cancel' }), 'focus on the safe choice').toBeFocused();
   await entry.getByRole('button', { name: 'Cancel' }).click();
   await expect(entry.getByRole('button', { name: 'Revert' }), 'back on Revert').toBeFocused();
@@ -37,14 +37,14 @@ test('revert an approved move from the Mod log; it goes back to Needs review', a
   await expectNoProblems(page);
 });
 
-test('an older change says to revert the newer one first', async ({ browser }) => {
+test('an older edit whose field changed since says so; reverting the newer one frees it', async ({ browser }) => {
   const first = (await edit(server.as, 'ModTester', 'lime-1', { palette: 'First' })).body.id;
   await edit(server.as, 'ModTester', 'lime-1', { palette: 'Second' });
   const page = await pageAs(browser, server, 'ModTester', DESKTOP);
   await page.goto('/admin');
   await page.locator('.admin-page__tabs').getByRole('button', { name: 'Mod log', exact: true }).click();
   const [newer, older] = [page.locator('.modlog-entry').nth(0), page.locator('.modlog-entry').nth(1)];
-  await expect(older).toContainText('The page has changed since');
+  await expect(older).toContainText('Appearance has changed since, so this can no longer be undone. Edit it instead.');
   await expect(older.getByRole('button', { name: 'Revert' })).toHaveCount(0);
   await newer.getByRole('button', { name: 'Revert' }).click();
   await newer.getByRole('button', { name: 'Revert' }).click();

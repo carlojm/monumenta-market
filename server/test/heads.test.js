@@ -74,6 +74,7 @@ before(async () => {
   mojang.url = `http://127.0.0.1:${mojang.address().port}`;
   server = await startServer({ env: {
     MOJANG_NAMES_URL: `${mojang.url}/names`, MOJANG_PROFILES_URL: `${mojang.url}/profiles`, MOJANG_TEXTURES_URL: mojang.url,
+    HEAD_RETRY_MS: '300,300',
   } });
   as = apiFor(server);
 });
@@ -237,6 +238,27 @@ test('a new shop gets its owner\'s head once the save goes through', async () =>
   assert.equal(rev.author_id, null, 'by the site');
 });
 
+// 12/21: the head that follows a new shop doesn't stop it being undone; a
+// person's edit after it does.
+test('a new shop can still be reverted after its head was added', async () => {
+  const empty = () => query('SELECT id FROM plots WHERE is_guild = 0 AND id NOT IN (SELECT plot_id FROM shops WHERE closed_at IS NULL)').id;
+  const plot = empty();
+  assert.equal((await as('ModTester').put(`/api/plots/${plot}/shop`, { owner: 'Undo_Me' })).status, 201);
+  const opened = lastRevision(plot).id;
+  await waitFor('the head', () => iconOf(plot));
+  const r = await as('ModTester').post(`/api/revisions/${opened}/revert`);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(shopOn(plot), undefined, 'empty again');
+
+  const other = empty();
+  assert.equal((await as('ModTester').put(`/api/plots/${other}/shop`, { owner: 'Keep_Me' })).status, 201);
+  const open2 = lastRevision(other).id;
+  await waitFor('the head', () => iconOf(other));
+  assert.equal((await edit(as, 'ModTester', other, { palette: 'A person was here' })).status, 201);
+  const blocked = await as('ModTester').post(`/api/revisions/${open2}/revert`);
+  assert.equal(blocked.status, 409, 'a person\'s later edit still blocks it');
+});
+
 test('a save refreshes a head at most once a day', async () => {
   const P = 'corridors-3';
   const uuid = shopOn(P).owner_uuid;
@@ -262,4 +284,68 @@ test('a removed icon stays removed', async () => {
   assert.equal(iconOf(P), undefined, 'no head added back');
   await check();
   assert.equal(iconOf(P), undefined, 'not by the admin check either');
+});
+
+// 12/21 (the user's report): "this shop has changed" with a new owner,
+// suggested and then approved, should get the new owner's head.
+test('an approved "new shop here" over an old shop with a head gets the new owner\'s head', async () => {
+  const plot = query("SELECT s.plot_id AS id FROM shops s JOIN images i ON i.shop_id = s.id AND i.kind = 'icon' AND i.status = 'approved' AND i.source IN ('head', 'default-head') WHERE s.closed_at IS NULL AND s.guild_name IS NULL LIMIT 1").id;
+  const oldIcon = iconOf(plot).id;
+  const r = await as('Tester').post(`/api/plots/${plot}/revisions`, { action: 'open', proposed: { owner: 'Brand_New_Owner', tag_ids: [] } });
+  assert.equal(r.status, 201, show(r));
+  const ok = await as('ModTester').post(`/api/revisions/${r.body.id}/approve`, {});
+  assert.equal(ok.status, 200, show(ok));
+  assert.equal(shopOn(plot).owner, 'Brand_New_Owner');
+  await waitFor('the new owner\'s head', () => iconOf(plot) && iconOf(plot).id !== oldIcon);
+  assert.equal(lastRevision(plot).summary, 'Player head added');
+});
+
+// 12/21: a check that fails (Mojang busy) tries again, and a name Mojang
+// didn't find can still get its head on a later day.
+test('a new shop whose head check failed gets its head on a retry', async () => {
+  const plot = query('SELECT id FROM plots WHERE is_guild = 0 AND id NOT IN (SELECT plot_id FROM shops WHERE closed_at IS NULL)').id;
+  busy = true;
+  assert.equal((await as('ModTester').put(`/api/plots/${plot}/shop`, { owner: 'Retry_Owner' })).status, 201);
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  assert.equal(iconOf(plot), undefined, 'not yet');
+  busy = false;
+  await waitFor('the head on a retry', () => iconOf(plot));
+});
+
+test('an owner Mojang missed once can still get a head a day later', async () => {
+  const plot = query('SELECT id FROM plots WHERE is_guild = 0 AND id NOT IN (SELECT plot_id FROM shops WHERE closed_at IS NULL)').id;
+  unknown.add('late_owner');
+  assert.equal((await as('ModTester').put(`/api/plots/${plot}/shop`, { owner: 'Late_Owner' })).status, 201);
+  await waitFor('the check', () => shopOn(plot).head_checked_at);
+  assert.equal(iconOf(plot), undefined, 'not found: no head');
+  unknown.delete('late_owner');
+  setChecked(plot, '2000-01-01 00:00:00'); // long ago: due again
+  assert.equal((await edit(as, 'ModTester', plot, { palette: 'Any save' })).status, 201);
+  await waitFor('the head a day later', () => iconOf(plot));
+});
+
+// 12/21: the navbar's face. Page loads (GET /api/auth/me) fetch it in the
+// background, at most once a day, and not again for 10 minutes after a failure.
+test("the logged-in player's head comes with their account, fetched lazily", async () => {
+  const accountRow = (name) => query('SELECT head_url, head_ref, head_checked_at FROM accounts WHERE name = ?', name);
+  busy = true;
+  const first = await as('Tester').get('/api/auth/me');
+  assert.equal(first.status, 200, show(first));
+  assert.equal(first.body.account.head_url, null, 'not waited for');
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  busy = false;
+  await as('Tester').get('/api/auth/me');
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  assert.equal(accountRow('Tester').head_url, null, 'a failure waits 10 minutes');
+
+  await as('ShopOwner').get('/api/auth/me');
+  await waitFor('the head', () => accountRow('ShopOwner').head_url);
+  const { head_url: url, head_checked_at: at } = accountRow('ShopOwner');
+  assert.equal((await as('ShopOwner').get('/api/auth/me')).body.account.head_url, url, 'on the next page load');
+  const res = await fetch(`${server.url}${url}`);
+  assert.equal(res.status, 200);
+  assert.deepEqual([(await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width], [128]);
+  await as('ShopOwner').get('/api/auth/me');
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  assert.equal(accountRow('ShopOwner').head_checked_at, at, 'not again the same day');
 });

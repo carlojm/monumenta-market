@@ -1,0 +1,66 @@
+/* A darker band, muted text, links muted too (hover brightens). The band
+   reaches both edges of the window even inside a narrower column (#root): a border-image painted outward 100vw on
+   each side. That's paint only, so it never makes the page scroll sideways. */
+.site-footer {
+  margin-block-start: 3rem;
+  padding: 2rem 1rem 2.5rem;
+  border-image: linear-gradient(var(--footer-bg), var(--footer-bg)) fill 0 / / 0 100vw;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.site-footer p {
+  margin: 0 0 0.25rem;
+}
+
+.site-footer__name {
+  color: var(--text);
+}
+
+/* Spaced apart, no separators; wraps on narrow screens. */
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* :visited too, or the site's purple visited-link color wins. */
+.site-footer__links a,
+.site-footer__links a:visited {
+  display: inline-block;
+  padding-block: 0.25rem;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.site-footer__links a:hover {
+  color: var(--text);
+}
+
+/* The second row (other sites): its label just before the links, closer to
+   the first row. */
+.site-footer__also {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  margin-block-start: 0.25rem;
+}
+
+.site-footer__also .site-footer__links {
+  margin: 0;
+}
+
+/* Desktop's map view: right under the panes, which fill the window. */
+@media (min-width: 900px) {
+  .app + .site-footer {
+    margin-block-start: 0;
+  }
+}

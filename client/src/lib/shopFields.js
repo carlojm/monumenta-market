@@ -2,7 +2,15 @@
 
 // Every field of a shop, as the server's revisions expect (server/lib/shops.js).
 export const SHOP_FIELDS = ['owner', 'maintainers', 'shop_name', 'guild_name', 'description', 'stock', 'palette',
-  'guild_color', 'primary_color', 'secondary_color'];
+  'guild_color', 'primary_color', 'secondary_color', 'weekly_lock'];
+
+// Whether the shop locks itself on weekly update (12/21): radio buttons in
+// the forms; '' is unknown (saved as nothing).
+export const WEEKLY_LOCK_CHOICES = [
+  { value: 'yes', label: 'This shop locks on weekly update' },
+  { value: 'no', label: 'This shop does not lock on weekly update' },
+  { value: '', label: 'Unknown' },
+];
 
 // The fields players edit, in card order. Lengths match the server's limits.
 // The guild and secondary colors are left to the admin editor: the site
@@ -16,6 +24,7 @@ export const FIELDS = [
   { key: 'description', label: 'About', max: 4000, multiline: true, hint: 'Describe the shop.'},
   { key: 'stock', label: 'Keywords', max: 4000, multiline: true, hint: 'Add extra keywords to help when searching for this shop.' },
   { key: 'palette', label: 'Appearance', max: 200, hint: 'Describe the palette or build if it helps players find the shop.'},
+  { key: 'weekly_lock', label: 'Weekly update', choices: WEEKLY_LOCK_CHOICES },
   { key: 'primary_color', label: 'Banner color', max: 40, banner: true },
 ];
 
@@ -47,4 +56,11 @@ export function changedFields(d) {
   if (d.icon) parts.push('icon');
   if (parts.length < 2) return parts[0] ?? null;
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+// A field's value as people read it (changes, History): a choice's label.
+export function fieldText(key, value) {
+  const field = FIELDS.find((f) => f.key === key);
+  if (!field?.choices) return value;
+  return field.choices.find((c) => c.value === (value ?? ''))?.label ?? value;
 }

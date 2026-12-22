@@ -1,5 +1,6 @@
 // Revert from the Mod log (7.20): a moderator puts back any applied page
-// change, newest first, and a reverted suggestion goes back to Needs review.
+// change (an edit field by field; a new shop or empty plot while it's the
+// last change), and a reverted suggestion goes back to Needs review.
 // The case that asked for it: a move was approved before an edit to the same
 // shop, which left the edit for a shop that had moved away.
 
@@ -52,16 +53,100 @@ test('the approval can be reverted from the Mod log; the move goes back to Needs
   assert.equal(current(vacant).owner, 'skelajon');
 });
 
-test('newest first: an older change waits until the newer ones are reverted', async () => {
-  const first = (await edit(as, 'ModTester', 'lime-1', { palette: 'First' })).body.id;
-  const second = (await edit(as, 'ModTester', 'lime-1', { palette: 'Second' })).body.id;
-  assert.match((await logEntry(first, 'revision.publish')).undo.problem, /changed since/);
-  assert.equal((await as('ModTester').post(`/api/revisions/${first}/revert`)).status, 409);
-  assert.equal((await as('ModTester').post(`/api/revisions/${second}/revert`)).status, 201);
-  assert.ok((await logEntry(first, 'revision.publish')).undo.ready, 'now it can go');
-  assert.equal((await as('ModTester').post(`/api/revisions/${first}/revert`)).status, 201);
-  assert.equal(db.prepare("SELECT palette FROM shops WHERE plot_id = 'lime-1' AND closed_at IS NULL").pluck().get(),
-    (await as(null).get('/api/plots/lime-1')).body.shop.palette);
+// 12/21: an edit goes back field by field. Only the fields it changed, and
+// only while they still have the values it left; later changes to other
+// fields stay. (The head check had made every older edit unrevertable.)
+const shopPlots = async () => (await as(null).get('/api/plots')).body
+  .filter((p) => p.shop && !p.shop.guild_name && !['corridors-1', 'corridors-2'].includes(p.id) && !p.id.startsWith('lime-'))
+  .map((p) => p.id);
+let plots;
+const nextPlot = async () => { plots ??= await shopPlots(); return plots.shift(); };
+const revert = (id) => as('ModTester').post(`/api/revisions/${id}/revert`);
+
+test('an older edit goes back on its own; later changes to other fields stay', async () => {
+  const plot = await nextPlot();
+  const before = current(plot);
+  const first = (await edit(as, 'ModTester', plot, { palette: 'First palette' })).body.id;
+  await edit(as, 'ModTester', plot, { stock: 'Later stock' });
+  assert.ok((await logEntry(first, 'revision.publish')).undo.ready, 'not waiting for the newer edit');
+  assert.equal((await logEntry(first, 'revision.publish')).undo.ready.question,
+    'Put back these changes? Later changes to unaffected fields will stay.');
+  const r = await revert(first);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(current(plot).palette, before.palette, 'its change went back');
+  assert.equal(current(plot).stock, 'Later stock', 'the later one stayed');
+  assert.match((await logEntry(first, 'revision.publish')).undo.done, /^Reverted by #/);
+  assert.equal((await revert(first)).status, 409, 'once');
+});
+
+test('a field changed since blocks it, and the message names the fields', async () => {
+  const plot = await nextPlot();
+  const first = (await edit(as, 'ModTester', plot, { stock: 'Mine', palette: 'Mine too' })).body.id;
+  await edit(as, 'ModTester', plot, { stock: 'Theirs' });
+  const problem = 'Keywords have changed since, so this can no longer be undone. Edit it instead.';
+  assert.equal((await logEntry(first, 'revision.publish')).undo.problem, problem);
+  const r = await revert(first);
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, problem);
+  await edit(as, 'ModTester', plot, { palette: 'Theirs too' });
+  assert.equal((await logEntry(first, 'revision.publish')).undo.problem,
+    'Keywords and appearance have changed since, so this can no longer be undone. Edit it instead.');
+});
+
+test('nothing to put back: the fields already have their earlier values', async () => {
+  const plot = await nextPlot();
+  const before = current(plot);
+  const first = (await edit(as, 'ModTester', plot, { palette: 'Briefly' })).body.id;
+  await edit(as, 'ModTester', plot, { palette: before.palette });
+  assert.equal((await logEntry(first, 'revision.publish')).undo.problem, 'These fields already have their earlier values.');
+});
+
+test('tags: only the ones it added come off, and the ones it removed come back', async () => {
+  const plot = await nextPlot();
+  const tags = (await as('ModTester').get('/api/admin/tags')).body.tags
+    .filter((t) => t.kind === 'stock' && t.status === 'approved').slice(0, 3).map((t) => t.id);
+  const [a, b, c] = tags;
+  await edit(as, 'ModTester', plot, { tag_ids: [c] });
+  const first = (await edit(as, 'ModTester', plot, { tag_ids: [a] })).body.id; // adds a, removes c
+  await edit(as, 'ModTester', plot, { tag_ids: [a, b] });
+  assert.equal((await revert(first)).status, 201);
+  const now = (await as(null).get(`/api/plots/${plot}`)).body.shop.tags.map((t) => t.id).sort();
+  assert.deepEqual(now, [b, c].sort());
+});
+
+test('reverting a revert works with other edits in between', async () => {
+  const plot = await nextPlot();
+  const first = (await edit(as, 'ModTester', plot, { palette: 'Keep me' })).body.id;
+  const undo = (await revert(first)).body.id;
+  await edit(as, 'ModTester', plot, { stock: 'Something else' });
+  const r = await revert(undo);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(current(plot).palette, 'Keep me');
+  assert.equal(current(plot).stock, 'Something else');
+});
+
+test("an owner's Undo follows the same rule", async () => {
+  const P = 'corridors-2'; // ShopOwner's
+  const before = current(P);
+  const mine = (await edit(as, 'ShopOwner', P, { palette: 'Owner palette' })).body.id;
+  await edit(as, 'ModTester', P, { stock: 'A moderator was here' });
+  const r = await as('ShopOwner').post(`/api/revisions/${mine}/undo`);
+  assert.equal(r.status, 201, show(r));
+  assert.equal(current(P).palette, before.palette);
+  assert.equal(current(P).stock, 'A moderator was here');
+  const again = (await edit(as, 'ShopOwner', P, { stock: 'Owner stock' })).body.id;
+  await edit(as, 'ModTester', P, { stock: 'Changed again' });
+  const blocked = await as('ShopOwner').post(`/api/revisions/${again}/undo`);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error, 'Keywords have changed since, so this can no longer be undone. Edit it instead.');
+});
+
+test('a closed shop: its edits can no longer be undone', async () => {
+  const plot = await nextPlot();
+  const first = (await edit(as, 'ModTester', plot, { palette: 'Before closing' })).body.id;
+  assert.equal((await as('ModTester').post(`/api/plots/${plot}/vacate`)).status, 200);
+  assert.equal((await logEntry(first, 'revision.publish')).undo.problem,
+    'The page has changed since, so this can no longer be undone. Edit it instead.');
 });
 
 test("the plot editor's saves can be reverted too", async () => {
@@ -74,7 +159,7 @@ test("the plot editor's saves can be reverted too", async () => {
   assert.equal(current('lime-2').palette, before.palette);
 });
 
-test('a mistaken revert can be reverted while it is the last change', async () => {
+test('a mistaken revert can be reverted', async () => {
   const r = (await edit(as, 'ModTester', 'lime-3', { palette: 'Keep me' })).body.id;
   const undo = (await as('ModTester').post(`/api/revisions/${r}/revert`)).body.id;
   assert.notEqual(current('lime-3').palette, 'Keep me');

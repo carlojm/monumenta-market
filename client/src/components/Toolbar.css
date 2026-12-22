@@ -311,3 +311,33 @@
   font-size: 0.7rem;
   opacity: 0.75;
 }
+
+/* The search box and its clear button (×), inside the box at the end. */
+.search-bar {
+  position: relative;
+  display: flex;
+}
+
+.search-bar__input {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 2.25rem;
+}
+
+.search-bar__clear {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.search-bar__clear:hover {
+  color: var(--text);
+}
