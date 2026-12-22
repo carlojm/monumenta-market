@@ -11,6 +11,7 @@ import ShopHistory from './ShopHistory';
 import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
+import MiniMap from './MiniMap';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
@@ -498,7 +499,8 @@ function pullToClose(sheet) {
     return typing || [...sheet.querySelectorAll('textarea')].some((t) => t.value.trim());
   };
   const start = (e) => {
-    touch = e.touches.length === 1 && !busy()
+    // (Not in a popup over the card, like the mini-map's.)
+    touch = e.touches.length === 1 && !busy() && e.target.closest('dialog') === sheet
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, drag: null } : null;
   };
   const move = (e) => {
@@ -806,8 +808,14 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <ShopGallery images={detail || !shop ? shop?.images ?? [] : null} expected={plot.shop?.image_count ?? 0}
             color={bannerColor} />
         )}
-        {!editing && shop?.icon && (
-          <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />
+        {/* Over the banner's bottom edge: the shop's icon on the left and, on
+            a phone, the mini-map on the right (12/21: desktop's card sits
+            beside the big map). */}
+        {!editing && (shop?.icon || !inline) && (
+          <div className="plot-detail__badges">
+            {shop?.icon ? <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} /> : <span />}
+            {!inline && <MiniMap plot={plot} plots={plots} />}
+          </div>
         )}
 
         {/* The name, then its buttons in one row of same-size icons: star,

@@ -286,21 +286,24 @@ dialog.plot-detail__dialog:focus {
   }
 }
 
-/* The shop's icon, over the screenshots' bottom edge, with a ring of the
-   card's color to set it apart. Without screenshots, it sits above the name. */
+/* Over the banner's bottom edge: the shop's icon on the left, the phone's
+   mini-map on the right (MiniMap.css), each with a ring of the card's color
+   to set it apart. */
+.plot-detail__badges {
+  position: relative; /* over the banner */
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: -3rem -3px 0.5rem; /* the pictures, not their rings, line up with the text */
+}
+
 .plot-detail__shop-icon {
-  position: relative; /* over the screenshots */
   display: block;
   inline-size: 4rem;
   block-size: 4rem;
-  margin: 0 0 0.5rem -3px; /* the picture, not its ring, lines up with the name */
   border: 3px solid var(--sheet-bg);
   border-radius: var(--radius-control);
   background: var(--sheet-bg);
-}
-
-.plot-detail__gallery + .plot-detail__shop-icon {
-  margin-top: -3rem;
 }
 
 .plot-detail__meta {

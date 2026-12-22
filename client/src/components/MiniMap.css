@@ -1,0 +1,107 @@
+/* The phone card's mini-map (12/21): a square the icon's size, with the
+   same ring of the card's color, opposite the icon on the banner's edge. */
+.mini-map {
+  position: relative;
+  flex-shrink: 0;
+  inline-size: 4rem;
+  block-size: 4rem;
+  padding: 0;
+  border: 3px solid var(--sheet-bg);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--code-bg);
+  cursor: zoom-in;
+}
+
+.mini-map:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The expand icon, a small chip in the corner. */
+.mini-map__expand {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+}
+
+/* The map and its squares, at any size (a crop or the whole island). */
+.mini-map__map {
+  position: relative;
+}
+
+.mini-map__map--crop {
+  position: absolute;
+}
+
+.mini-map__image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  image-rendering: pixelated;
+}
+
+.mini-map__plot {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--plot-color);
+  background: color-mix(in srgb, var(--plot-color) 70%, transparent);
+}
+
+/* This plot: a circle its corners touch, like the map's search circles. */
+.mini-map__plot--here::after {
+  content: '';
+  position: absolute;
+  inset: calc(-20.71% - 2px);
+  border: 2px solid var(--ring-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+
+/* The popup: the whole island, as big as the screen allows. */
+.mini-map__popup {
+  inline-size: min(100vw - 2rem, 32rem);
+  max-block-size: calc(100svh - 2rem);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  color: var(--text);
+}
+
+.mini-map__popup::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.mini-map__popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* The island keeps its shape (224 x 256 blocks) and fits the screen. */
+.mini-map__whole {
+  aspect-ratio: 224 / 256;
+  max-block-size: calc(100svh - 7rem);
+  margin-inline: auto;
+}
+
+.mini-map__whole .mini-map__map {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* On the whole island the plot is tiny: a bigger, thicker circle. */
+.mini-map__whole .mini-map__plot--here::after {
+  inset: -150%;
+  border-width: 3px;
+}
