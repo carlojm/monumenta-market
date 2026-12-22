@@ -27,7 +27,8 @@ export const SCORE_STEPS = STEP_HUES.map((hue, i) => {
     ring: `oklch(${Math.min(l + 0.1, 0.92)} 0.2 ${hue})`,
   };
 });
-export const scoreStep = (score) => (score == null ? null : SCORE_STEPS[Math.round(score * (SCORE_STEPS.length - 1))]);
+export const scoreStepIndex = (score) => (score == null ? null : Math.round(score * (SCORE_STEPS.length - 1)));
+export const scoreStep = (score) => (score == null ? null : SCORE_STEPS[scoreStepIndex(score)]);
 
 // The legend's and the status filter's categories, in the steps' green,
 // middle yellow and red (12/21), so they match the map.
