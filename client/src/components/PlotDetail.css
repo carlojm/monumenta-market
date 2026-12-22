@@ -19,12 +19,63 @@
 
 /* Phones: the card is a native modal dialog (PlotDetail.jsx), shown as a
    bottom sheet. Set position here: .plot-detail__sheet's `relative` would
-   otherwise override the dialog's own `fixed`. */
+   otherwise override the dialog's own `fixed`.
+   A rigid sheet (12/21): always the full height but a strip at the top (the
+   list shows there; a tap on it closes), whatever the shop's content, which
+   scrolls inside. Its top edge never moves with the content or Safari's
+   toolbars, and with the keyboard up the page never shows through, since the
+   sheet covers everything below the strip. (dialog's own height is
+   fit-content: auto lets the top and bottom edges set it.) */
 .plot-detail__dialog {
   position: fixed;
-  inset: auto 0 0; /* pinned to the bottom edge */
+  inset: var(--sheet-gap) 0 0;
+  block-size: auto;
+  max-block-size: none;
   margin: 0 auto;
   max-width: 100%;
+  --sheet-gap: 2.5rem;
+  transition: transform 0.2s ease-out; /* snapping back after a short drag */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plot-detail__dialog {
+    transition: none;
+  }
+}
+
+/* The drag handle (a pill at the top middle): drag it down to close
+   (SheetHandle). It stays at the top while the card scrolls, over the
+   banner. Only the pill's area takes the drag, so the banner's buttons
+   beside it still work. Pointer only: the close button and Back do the same
+   for keyboards and screen readers. */
+.plot-detail__handle {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  block-size: 1.75rem;
+  margin: -1rem -1.25rem -0.75rem; /* over the card's padding and the banner */
+  pointer-events: none;
+}
+
+.plot-detail__handle-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 6rem;
+  pointer-events: auto;
+  touch-action: none; /* the drag is ours, not a scroll */
+  cursor: grab;
+}
+
+.plot-detail__handle-grip::before {
+  content: '';
+  inline-size: 2.25rem;
+  block-size: 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 
 /* Scrolling inside the sheet, or over the dimmed page, never scrolls the page
@@ -476,6 +527,12 @@ dialog.plot-detail__dialog:focus {
   .plot-detail__dialog {
     inset: 0;
     margin: auto;
+    block-size: fit-content;
+  }
+
+  /* A centered card on a tablet: no handle. */
+  .plot-detail__handle {
+    display: none;
   }
 
   .plot-detail__sheet {

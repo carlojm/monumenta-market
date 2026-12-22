@@ -416,6 +416,42 @@ function ReportForm({ plotId, weeklyLock, onReported, onUndone }) {
   );
 }
 
+// The phone sheet's drag handle (12/21): the sheet follows a drag on it,
+// and far or fast enough down closes it (`onDragClose` says whether it did:
+// unsaved edits ask first, so it snaps back). Pointer only, and hidden from
+// screen readers: the close button and Back do the same.
+const CLOSE_DRAG_PX = 120;
+function SheetHandle({ onDragClose }) {
+  const drag = useRef(null);
+  const down = (e) => {
+    const sheet = e.currentTarget.closest('dialog');
+    drag.current = { sheet, y: e.clientY, at: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    sheet.style.transition = 'none'; // follow the finger exactly
+  };
+  const move = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    d.sheet.style.transform = `translateY(${d.dy}px)`;
+  };
+  const up = (e) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    d.sheet.style.transition = '';
+    const flick = d.dy > 30 && d.dy / Math.max(1, e.timeStamp - d.at) > 0.6; // px per ms
+    if ((d.dy > CLOSE_DRAG_PX || flick) && onDragClose()) return;
+    d.sheet.style.transform = '';
+  };
+  return (
+    <div className="plot-detail__handle" aria-hidden="true">
+      <div className="plot-detail__handle-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up}
+        onPointerCancel={up} />
+    </div>
+  );
+}
+
 // Older browsers without `closedby` need tap-outside-to-close done by hand.
 const SUPPORTS_CLOSEDBY = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
 
@@ -540,6 +576,15 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   const stockTags = (shop?.tags ?? []).filter((t) => t.kind === 'stock');
   // Closing with unsaved edits asks first.
   const requestClose = () => (editing && editDirty ? setConfirmingClose('close') : onClose());
+  // The drag handle's close: false when it asked first instead.
+  const dragClose = () => {
+    if (editing && editDirty) {
+      setConfirmingClose('close');
+      return false;
+    }
+    onClose();
+    return true;
+  };
 
   // Logged-out visitors get a prompt to link their account instead.
   const startEditing = () => {
@@ -933,6 +978,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   return (
     <dialog ref={dialogMounted} className="plot-detail__sheet plot-detail__dialog" tabIndex={-1} aria-labelledby="plot-detail-title"
       closedby="any" onClick={handleBackdropClick} onCancel={handleDialogCancel} onClose={handleDialogClose}>
+      <SheetHandle onDragClose={dragClose} />
       {content}
     </dialog>
   );
