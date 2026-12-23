@@ -12,6 +12,7 @@ import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
 import MiniMap from './MiniMap';
+import { duration, todayLine } from '../lib/visits';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
@@ -970,6 +971,22 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
               {shop && <ReportForm plotId={plot.id} weeklyLock={shop.weekly_lock} onReported={handleReported}
                 onUndone={handleReportUndone} />}
             </dd>
+            {/* Foot traffic (12/23), from Dynmap: only once someone has
+                visited. Without the shop's own people. */}
+            {plot.visits && (
+              <>
+                <dt>Visitors</dt>
+                <dd className="plot-detail__visits">
+                  <span>{todayLine(plot.visits)}</span>
+                  <span className="plot-detail__muted">
+                    {plot.visits.recent} in the last 30 days, {plot.visits.total} all time
+                  </span>
+                  {plot.visits.recent_seconds > 0 && (
+                    <span className="plot-detail__muted">{duration(plot.visits.recent_seconds)} spent here in the last 30 days</span>
+                  )}
+                </dd>
+              </>
+            )}
           </dl>
           {/* The shop's own words, under a line (12/21: the card lacked a
               "middle" between the facts above and the page's content). */}

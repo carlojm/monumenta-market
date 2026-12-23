@@ -14,6 +14,8 @@ export const SORTS = [
   { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
   { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'] },
   { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'] },
+  // Visitors in the last 30 days (12/23), all time to break ties.
+  { key: 'visits', label: 'Most visited', directions: ['Most first', 'Fewest first'] },
 ];
 
 export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'latest', reversed: false });
@@ -33,6 +35,7 @@ const compareBy = {
   edited: (a, b) => parseUtc(b.shop.last_edit_at) - parseUtc(a.shop.last_edit_at),
   name: (a, b) => displayName(a.shop).localeCompare(displayName(b.shop), undefined, { sensitivity: 'base' }),
   plot: (a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id, undefined, { numeric: true }),
+  visits: (a, b) => b.visits.recent - a.visits.recent || b.visits.total - a.visits.total,
 };
 const hasValue = {
   latest: (p) => !!p.shop && lastUpdate(p) !== null,
@@ -40,6 +43,7 @@ const hasValue = {
   edited: (p) => !!p.shop?.last_edit_at,
   name: (p) => !!p.shop,
   plot: () => true,
+  visits: (p) => !!p.visits,
 };
 
 function sortGroup(list, sort) {

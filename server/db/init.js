@@ -120,6 +120,30 @@ export function createSchema() {
   `);
   allowNullVoter();
 
+  // Foot traffic per plot (12/23, lib/plotVisits.js): numbers only, never
+  // names. A row per plot per day (90 days) and lifetime totals; each with
+  // the shop's owner and maintainers (_all) and without. No REFERENCES, so
+  // the plots.json loader can rebuild plots.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS plot_visits (
+      plot_id TEXT NOT NULL,
+      day TEXT NOT NULL,                       -- YYYY-MM-DD, UTC
+      visitors INTEGER NOT NULL DEFAULT 0,
+      seconds INTEGER NOT NULL DEFAULT 0,
+      visitors_all INTEGER NOT NULL DEFAULT 0,
+      seconds_all INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (plot_id, day)
+    );
+    CREATE TABLE IF NOT EXISTS plot_visits_total (
+      plot_id TEXT PRIMARY KEY,
+      visitors INTEGER NOT NULL DEFAULT 0,
+      seconds INTEGER NOT NULL DEFAULT 0,
+      visitors_all INTEGER NOT NULL DEFAULT 0,
+      seconds_all INTEGER NOT NULL DEFAULT 0,
+      since TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
   // The Dynmap map image (12/23, lib/dynmapMap.js): each saved image, newest
   // last. checked_at moves on each daily run, even when nothing changed.
   db.exec(`

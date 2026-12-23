@@ -1,6 +1,7 @@
 import { TEST_MODE } from './lib/env.js'; // first: settings (.env, or test mode)
 import crypto from 'node:crypto';
 import express from 'express';
+import sharp from 'sharp';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -13,6 +14,7 @@ import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
 import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
 import { NAME, boostLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
+import { startPlotVisits, visitsByPlot } from './lib/plotVisits.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
@@ -184,16 +186,19 @@ app.get('/api/players', (req, res) => {
 });
 
 // A player's 16 x 16 face, through this server (visitors never contact
-// Dynmap). 404 when Dynmap has none.
+// Dynmap). When Dynmap has none (or doesn't answer), a plain grey face, so
+// the map never shows a broken image; it's cached for less time.
+const NO_FACE = await sharp({ create: { width: 16, height: 16, channels: 3, background: { r: 128, g: 128, b: 120 } } })
+  .png().toBuffer();
 app.get('/api/players/face/:name', async (req, res) => {
   if (!NAME.test(req.params.name)) return res.status(404).end();
+  let png = null;
   try {
-    const png = await faceOf(req.params.name);
-    if (!png) return res.status(404).end();
-    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' }).send(png);
+    png = await faceOf(req.params.name);
   } catch {
-    res.status(502).end();
+    // Dynmap didn't answer: the grey face for now
   }
+  res.set({ 'Content-Type': 'image/png', 'Cache-Control': `public, max-age=${png ? 3600 : 300}` }).send(png ?? NO_FACE);
 });
 
 app.get('/api/plots', (req, res) => {
@@ -212,6 +217,7 @@ app.get('/api/plots', (req, res) => {
     ORDER BY p.id
   `).all();
   const shopTags = tagsByShop(); // one query for every shop's tags
+  const visits = visitsByPlot(); // foot traffic (12/23)
 
   res.json(rows.map((r) => ({
     id: r.id,
@@ -219,6 +225,7 @@ app.get('/api/plots', (req, res) => {
     x: r.x,
     z: r.z,
     is_guild: !!r.is_guild,
+    visits: visits.get(r.id) ?? null, // {today, recent, total, recent_seconds, total_seconds}, without owners
     shop: r.shop_id ? {
       id: r.shop_id,
       ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, r[f]])),
@@ -579,6 +586,7 @@ if (process.env.VERIFY_PORT) startVerifyServer(Number(process.env.VERIFY_PORT));
 // Nightly database backup to R2, on the live site only.
 if (process.env.NODE_ENV === 'production') scheduleBackups(db);
 if (process.env.NODE_ENV === 'production') scheduleMapImage();
+startPlotVisits(); // counts on each poll, so it's set up first
 startLivePlayers(); // off in tests unless DYNMAP_URL points at a fake
 
 // Image uploads nobody reviewed in 30 days are deleted, daily.

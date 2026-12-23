@@ -180,7 +180,7 @@ function App() {
         ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} showVisits={sort.key === 'visits'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>

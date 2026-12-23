@@ -240,3 +240,11 @@
 .market-map__players-note {
   font-size: 0.75rem;
 }
+
+/* The heatmap's key (12/23): the colour scale between "Fewer" and "More". */
+.market-map__heat {
+  display: inline-block;
+  width: 3.5rem;
+  height: 0.7rem;
+  border-radius: 1px;
+}

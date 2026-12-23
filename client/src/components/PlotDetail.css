@@ -902,3 +902,9 @@ dialog.plot-detail__dialog:focus {
   color: #e0b87a;
   font-size: 0.875rem;
 }
+
+/* Visitors (12/23): today, then the quieter numbers, one per line. */
+.plot-detail__visits {
+  display: flex;
+  flex-direction: column;
+}

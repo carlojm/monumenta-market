@@ -58,12 +58,15 @@ test('?live=1 polls faster for a while', async () => {
   assert.ok(n >= 4 && n <= 9, `boosted, one chain: ${n} polls in 0.7s`);
 });
 
-test('faces come through this server; unknown and odd names are 404s', async () => {
+test('faces come through this server; a grey one when Dynmap has none; odd names are 404s', async () => {
   const res = await fetch(`${server.url}/api/players/face/Renko_Usami`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), face);
-  assert.equal((await fetch(`${server.url}/api/players/face/Nobody`)).status, 404);
+  const none = await fetch(`${server.url}/api/players/face/Nobody`);
+  assert.equal(none.status, 200, 'no face on Dynmap: a plain grey one, never a broken image');
+  assert.equal(none.headers.get('content-type'), 'image/png');
+  assert.match(none.headers.get('cache-control'), /max-age=300/);
   assert.equal((await fetch(`${server.url}/api/players/face/..%2Fsecret`)).status, 404);
 });
 

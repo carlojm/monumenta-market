@@ -17,6 +17,7 @@ import { TEST_MODE } from './env.js';
 
 const DYNMAP_URL = process.env.DYNMAP_URL ?? (TEST_MODE ? '' : 'https://map.playmonumenta.com');
 const enabled = /^https?:\/\//.test(DYNMAP_URL);
+export const playersEnabled = enabled;
 
 const POLL_MS = Number(process.env.PLAYERS_POLL_MS) || 30_000;
 const BOOST_POLL_MS = Number(process.env.PLAYERS_BOOST_MS) || 3_000;
@@ -36,6 +37,10 @@ const onIsland = (p) => p.world === 'Project_Epic-plots'
 export const NAME = /^[A-Za-z0-9_]{1,16}$/;
 
 let snapshot = { players: [], at: null };
+const pollListeners = []; // called with each new list (lib/plotVisits.js)
+
+// Runs `fn(players)` after every successful poll.
+export const onPlayersPolled = (fn) => { pollListeners.push(fn); };
 let boostUntil = 0;
 let timer = null;
 
@@ -57,6 +62,13 @@ async function poll() {
     .map((p) => ({ name: p.name, x: p.x, z: p.z }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
   snapshot = { players, at: new Date().toISOString() };
+  for (const fn of pollListeners) {
+    try {
+      fn(players);
+    } catch (err) {
+      console.error('Live players: a listener failed', err.message);
+    }
+  }
 }
 
 let failures = 0;
@@ -102,7 +114,8 @@ const faces = new Map(); // lower-case name -> { body, at }
 export async function faceOf(name) {
   const key = name.toLowerCase();
   const known = faces.get(key);
-  if (known && Date.now() - known.at < FACE_TTL_MS) return known.body;
+  // A face for a day; "none" for 10 minutes, in case Dynmap makes one soon.
+  if (known && Date.now() - known.at < (known.body ? FACE_TTL_MS : 10 * 60_000)) return known.body;
   if (!enabled) return null;
   const res = await fetch(`${DYNMAP_URL}/tiles/faces/16x16/${encodeURIComponent(name)}.png`, {
     headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error',

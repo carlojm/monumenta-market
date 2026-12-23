@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
+import { recentLine } from '../lib/visits';
 import './PlotCards.css';
 import './TagChips.css';
 
@@ -42,7 +43,7 @@ const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
 
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
-const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, onSelectPlot }) {
+const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, showVisits, onSelectPlot }) {
   const { shop, latest_report: report } = plot;
   const { title, owner } = names(shop);
   const listing = !dimmed && (searchTags || filterTags);
@@ -76,12 +77,15 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
               </p>
             )}
           </div>
-          {shop && (report || shop.last_edit_at) && (
+          {((shop && (report || shop.last_edit_at)) || showVisits) && (
             <div className="plot-card__status">
-              {report && (
+              {shop && report && (
                 <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
               )}
-              {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+              {/* Sorted by Most visited (12/23): the number it's sorted by, in
+                  place of the last edit. */}
+              {showVisits ? <p className="plot-card__age">{recentLine(plot.visits)}</p>
+                : shop?.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
             </div>
           )}
         </div>
@@ -123,7 +127,7 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
 // under the map (a new copy), and it must stay open there.
 const FIRST_CARDS = 40;
 
-function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
+function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, showVisits, onSelectPlot }) {
   const listRef = useRef(null);
   const shown = all ? rows : rows.slice(0, FIRST_CARDS);
   // Focus moves to the first card that wasn't there before, so keyboard and
@@ -142,7 +146,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
           const context = snippet ? null : tagMatch?.context;
           const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
           return (
-            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
+            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot} showVisits={showVisits}
               dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
               starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
               searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}

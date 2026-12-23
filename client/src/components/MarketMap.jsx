@@ -6,12 +6,22 @@ import PlayerHeads from './PlayerHeads';
 import { plotRect } from '../lib/coordTransform';
 import { setMapSource, useMapImage } from '../lib/mapImage';
 import { timeAgo } from '../lib/reports';
+import { HEAT_SCALE, NO_VISITS_COLOR, heatColor, maxRecent } from '../lib/visits';
 import { displayName, ringColor, statusColor, MAP_CATEGORIES } from '../lib/plots';
 import './MarketMap.css';
 
 // Remembered per browser, so someone who prefers the plain map keeps it.
 const OVERLAY_KEY = 'map_overlay';
 const PLAYERS_KEY = 'map_players'; // the players' heads (12/23), on by default
+const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status otherwise
+
+function readColors() {
+  try {
+    return localStorage.getItem(COLORS_KEY) === 'visits' ? 'visits' : 'status';
+  } catch {
+    return 'status';
+  }
+}
 
 function readSetting(key) {
   try {
@@ -41,6 +51,17 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
   const { src, showing, dynmap } = useMapImage();
   const live = usePlayers();
   const { account } = useAccount();
+  const [colorBy, setColorBy] = useState(readColors);
+  const heat = colorBy === 'visits';
+  const most = heat ? maxRecent(plots) : 0;
+  const pickColors = (next) => {
+    setColorBy(next);
+    try {
+      localStorage.setItem(COLORS_KEY, next);
+    } catch {
+      // storage blocked: the pick just won't be remembered
+    }
+  };
 
   const toggleSquares = () => {
     setShowSquares(!showSquares);
@@ -58,7 +79,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
         {showSquares && plots.map((plot) => {
           const dimmed = highlightIds && !highlightIds.has(plot.id);
           const matched = highlightIds && !dimmed;
-          const color = statusColor(plot);
+          const color = heat ? heatColor(plot, most) : statusColor(plot);
           return (
             <button
               key={plot.id}
@@ -91,7 +112,20 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
         {showPlayers && <PlayerHeads players={live.players} me={account?.name} />}
       </div>
       <ul className={`market-map__legend${showSquares ? '' : ' market-map__legend--off'}`}>
-        {MAP_CATEGORIES.map((c) => (
+        {heat ? (
+          // The heatmap's key: fewer to more visitors in the last 30 days.
+          <>
+            <li className="market-map__legend-item">
+              Fewer
+              <span className="market-map__heat" style={{ background: `linear-gradient(to right, ${HEAT_SCALE.join(', ')})` }} />
+              More
+            </li>
+            <li className="market-map__legend-item">
+              <span className="market-map__swatch" style={{ background: NO_VISITS_COLOR }} />
+              No visitors
+            </li>
+          </>
+        ) : MAP_CATEGORIES.map((c) => (
           <li key={c.key} className="market-map__legend-item">
             <span className="market-map__swatch" style={{ background: c.color }} />
             {c.label}
@@ -129,18 +163,25 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
           <p className="market-map__players-note">Updates live from Dynmap</p>
         </details>
       )}
-      {/* Xaero | Dynmap (12/23, while testing the Dynmap image): only once
-          there is one. Under Dynmap, how fresh it is. */}
-      {dynmap && (
-        <div className="market-map__source">
+      <div className="market-map__source">
+        {/* Square colours (12/23): status, or the heatmap of visitors in the
+            last 30 days. Here until it finds a better home. */}
+        <div className="market-map__switch" role="group" aria-label="Color squares by">
+          {[['status', 'Status'], ['visits', 'Visitors']].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={colorBy === key} onClick={() => pickColors(key)}>{label}</button>
+          ))}
+        </div>
+        {/* Xaero | Dynmap (12/23, while testing the Dynmap image): only once
+            there is one. Under Dynmap, how fresh it is. */}
+        {dynmap && (
           <div className="market-map__switch" role="group" aria-label="Map image">
             {[['xaero', 'Xaero'], ['dynmap', 'Dynmap']].map(([key, label]) => (
               <button key={key} type="button" aria-pressed={showing === key} onClick={() => setMapSource(key)}>{label}</button>
             ))}
           </div>
-          {showing === 'dynmap' && <span>Dynmap image, updated {timeAgo(dynmap.checked_at)}</span>}
-        </div>
-      )}
+        )}
+        {dynmap && showing === 'dynmap' && <span>Dynmap image, updated {timeAgo(dynmap.checked_at)}</span>}
+      </div>
     </div>
   );
 }

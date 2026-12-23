@@ -173,7 +173,7 @@ export function PrivacyPage() {
       <h4>Players on the map</h4>
       <p>
         The map can show players who are on the market island right now, from Monumenta's public Dynmap. We don't store
-        where players have been.
+        where players have been. We count how many players visit each plot per day, without recording who.
       </p>
 
       <h4>In your browser</h4>
