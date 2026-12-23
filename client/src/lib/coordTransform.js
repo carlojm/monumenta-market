@@ -33,3 +33,8 @@ export function plotCenter(x, z, isGuild) {
   const offset = isGuild ? GUILD_DRAW_OFFSET : 0;
   return { x: x + offset - ORIGIN.x + size / 2, z: z + offset - ORIGIN.z + size / 2 };
 }
+
+// A block position (a player's, 12/23) as CSS percentages of the map image.
+export function blockPercent(x, z) {
+  return { left: `${((x - ORIGIN.x) / IMG_WIDTH) * 100}%`, top: `${((z - ORIGIN.z) / IMG_HEIGHT) * 100}%` };
+}

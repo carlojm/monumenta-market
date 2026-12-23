@@ -1,7 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { MAP_SIZE, plotCenter, plotRect } from '../lib/coordTransform';
+import { useAccount } from '../lib/account';
 import { useMapImage } from '../lib/mapImage';
+import { boostPlayers, usePlayers } from '../lib/players';
+import PlayerHeads from './PlayerHeads';
 import { displayName, ringColor, statusColor } from '../lib/plots';
 import './MiniMap.css';
 
@@ -9,6 +12,14 @@ const SUPPORTS_CLOSEDBY = typeof HTMLDialogElement !== 'undefined' && 'closedBy'
 
 // How many blocks across the mini-map shows: the plot and its neighbors.
 const VIEW_BLOCKS = 45;
+
+// Players on the island, in the popup's whole-island view (12/23): always
+// shown there, since Locate is for finding your way.
+function LivePlayers() {
+  const live = usePlayers();
+  const { account } = useAccount();
+  return <PlayerHeads players={live.players} me={account?.name} />;
+}
 
 // The island map with every plot's square in its status color, and a circle
 // around `here` (the plot being looked at). `crop`: only the blocks around
@@ -34,6 +45,7 @@ function MapView({ plots, here, crop = false }) {
         <span key={p.id} className={`mini-map__plot${p.id === here.id ? ' mini-map__plot--here' : ''}`}
           style={{ ...plotRect(p.x, p.z, p.is_guild), '--plot-color': statusColor(p), '--ring-color': ringColor(p) }} />
       ))}
+      {!crop && <LivePlayers />}
     </div>
   );
 }
@@ -56,7 +68,8 @@ function MiniMap({ plot, plots }) {
   };
   return (
     <>
-      <button type="button" className="mini-map" onClick={() => setOpen(true)} aria-label={`Locate ${name} on the map`}
+      {/* Opening it reads players every 3 seconds for the next 30 (12/23). */}
+      <button type="button" className="mini-map" onClick={() => { setOpen(true); boostPlayers(); }} aria-label={`Locate ${name} on the map`}
         title="Locate on the map">
         <MapView plots={plots} here={plot} crop />
         <span className="mini-map__expand" aria-hidden="true"><Maximize2 size={12} /></span>

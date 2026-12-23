@@ -1,0 +1,33 @@
+/* Players' heads over a map (PlayerHeads.jsx). The layer covers the map
+   image; each head is centred on its player's block, about 5 blocks wide,
+   and glides to its next position. */
+.player-heads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.player-heads__head {
+  position: absolute;
+  width: calc(5 / 224 * 100%);
+  min-width: 12px;
+  height: auto;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  image-rendering: pixelated;
+  /* Round with a light outline: shop icons (often heads too) are square. */
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #f2f0e6, 0 0 0 3px rgb(0 0 0 / 0.6), 0 2px 4px rgb(0 0 0 / 0.6);
+  transition: left 1s linear, top 1s linear;
+}
+
+/* You: the accent colour, a little thicker. */
+.player-heads__head--me {
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgb(0 0 0 / 0.6), 0 2px 4px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-heads__head {
+    transition: none;
+  }
+}

@@ -12,6 +12,7 @@ import { requireModerator } from './middleware/adminAuth.js';
 import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
 import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
+import { NAME, boostLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
@@ -173,6 +174,27 @@ function shopWithDetails(shop, account) {
 // The Dynmap map image for the map's Xaero | Dynmap switch (12/23): {image}
 // (null until the first daily run).
 app.get('/api/map-image', (req, res) => res.json({ image: mapImage() }));
+
+// Players on the market island right now (12/23, lib/livePlayers.js):
+// {players: [{name, x, z}], at}. ?live=1 (the Locate popup) polls Dynmap
+// faster for the next 30 seconds.
+app.get('/api/players', (req, res) => {
+  if (req.query.live === '1') boostLivePlayers();
+  res.json(livePlayers());
+});
+
+// A player's 16 x 16 face, through this server (visitors never contact
+// Dynmap). 404 when Dynmap has none.
+app.get('/api/players/face/:name', async (req, res) => {
+  if (!NAME.test(req.params.name)) return res.status(404).end();
+  try {
+    const png = await faceOf(req.params.name);
+    if (!png) return res.status(404).end();
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' }).send(png);
+  } catch {
+    res.status(502).end();
+  }
+});
 
 app.get('/api/plots', (req, res) => {
   const rows = db.prepare(`
@@ -557,6 +579,7 @@ if (process.env.VERIFY_PORT) startVerifyServer(Number(process.env.VERIFY_PORT));
 // Nightly database backup to R2, on the live site only.
 if (process.env.NODE_ENV === 'production') scheduleBackups(db);
 if (process.env.NODE_ENV === 'production') scheduleMapImage();
+startLivePlayers(); // off in tests unless DYNMAP_URL points at a fake
 
 // Image uploads nobody reviewed in 30 days are deleted, daily.
 scheduleImageCleanup();

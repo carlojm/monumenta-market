@@ -20,11 +20,13 @@ export const DESKTOP = { viewport: { width: 1280, height: 900 } };
 
 // One server and database for the whole file, serving the site and the API.
 // The tests in the file run in order and share it.
-export function serverForFile() {
+// `env()`: more settings for the server, read when it starts (e.g. the
+// address of a fake service a spec starts in an earlier beforeAll).
+export function serverForFile({ env = () => ({}) } = {}) {
   const server = {};
   test.describe.configure({ mode: 'serial' });
   test.beforeAll(async () => {
-    const started = await startServer({ env: { CLIENT_DIST } });
+    const started = await startServer({ env: { CLIENT_DIST, ...env() } });
     Object.assign(server, started, { as: apiFor(started) });
   });
   test.afterAll(() => server.stop?.());

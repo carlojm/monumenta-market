@@ -1,5 +1,8 @@
 import { memo, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Users } from 'lucide-react';
+import { useAccount } from '../lib/account';
+import { usePlayers } from '../lib/players';
+import PlayerHeads from './PlayerHeads';
 import { plotRect } from '../lib/coordTransform';
 import { setMapSource, useMapImage } from '../lib/mapImage';
 import { timeAgo } from '../lib/reports';
@@ -8,12 +11,21 @@ import './MarketMap.css';
 
 // Remembered per browser, so someone who prefers the plain map keeps it.
 const OVERLAY_KEY = 'map_overlay';
+const PLAYERS_KEY = 'map_players'; // the players' heads (12/23), on by default
 
-function readOverlaySetting() {
+function readSetting(key) {
   try {
-    return localStorage.getItem(OVERLAY_KEY) !== 'off';
+    return localStorage.getItem(key) !== 'off';
   } catch {
     return true;
+  }
+}
+
+function saveSetting(key, on) {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    // storage blocked: the setting just won't be remembered
   }
 }
 
@@ -24,17 +36,19 @@ function readOverlaySetting() {
 // square, inside a frame of its status color; a guild shop without one
 // shows its tag.
 function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
-  const [showSquares, setShowSquares] = useState(readOverlaySetting);
+  const [showSquares, setShowSquares] = useState(() => readSetting(OVERLAY_KEY));
+  const [showPlayers, setShowPlayers] = useState(() => readSetting(PLAYERS_KEY));
   const { src, showing, dynmap } = useMapImage();
+  const live = usePlayers();
+  const { account } = useAccount();
 
   const toggleSquares = () => {
-    const next = !showSquares;
-    setShowSquares(next);
-    try {
-      localStorage.setItem(OVERLAY_KEY, next ? 'on' : 'off');
-    } catch {
-      // storage blocked: the setting just won't be remembered
-    }
+    setShowSquares(!showSquares);
+    saveSetting(OVERLAY_KEY, !showSquares);
+  };
+  const togglePlayers = () => {
+    setShowPlayers(!showPlayers);
+    saveSetting(PLAYERS_KEY, !showPlayers);
   };
 
   return (
@@ -74,6 +88,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
             </button>
           );
         })}
+        {showPlayers && <PlayerHeads players={live.players} me={account?.name} />}
       </div>
       <ul className={`market-map__legend${showSquares ? '' : ' market-map__legend--off'}`}>
         {MAP_CATEGORIES.map((c) => (
@@ -91,7 +106,29 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
             {showSquares ? 'Hide' : 'Show'}<span className="visually-hidden"> squares</span>
           </button>
         </li>
+        {live.at && (
+          <li>
+            {/* Players' heads (12/23): "Hide players" in full, since a bare
+                "Hide" beside the squares' one would be ambiguous. */}
+            <button type="button" className="market-map__toggle" onClick={togglePlayers}>
+              <Users size={14} aria-hidden="true" />
+              {showPlayers ? 'Hide players' : 'Show players'}
+            </button>
+          </li>
+        )}
       </ul>
+      {/* Who's on the island (12/23): the heads' names, for touch screens and
+          screen readers (the heads themselves are hidden from both). Only once
+          Dynmap has answered. */}
+      {live.at && (
+        <details className="market-map__players">
+          <summary>Players on the island ({live.players.length})</summary>
+          {live.players.length ? (
+            <ul>{live.players.map((p) => <li key={p.name}>{p.name}</li>)}</ul>
+          ) : <p>Nobody on the island right now.</p>}
+          <p className="market-map__players-note">Updates live from Dynmap</p>
+        </details>
+      )}
       {/* Xaero | Dynmap (12/23, while testing the Dynmap image): only once
           there is one. Under Dynmap, how fresh it is. */}
       {dynmap && (

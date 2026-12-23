@@ -170,6 +170,12 @@ export function PrivacyPage() {
         actions. It is never saved in our database or written to our logs.
       </p>
 
+      <h4>Players on the map</h4>
+      <p>
+        The map can show players who are on the market island right now, from Monumenta's public Dynmap. We don't store
+        where players have been.
+      </p>
+
       <h4>In your browser</h4>
       <p>
         Starred shops, a few settings, and when you last reported each shop are kept in your browser only. They're never
@@ -190,6 +196,10 @@ export function PrivacyPage() {
           images from it.
         </li>
         <li><strong>Mojang</strong> is asked for player names and skins by our server using your UUID.</li>
+        <li>
+          <strong>Monumenta's Dynmap</strong> is where our server gets the map image and the players on the island. Your
+          browser never contacts it.
+        </li>
       </ul>
       <p>
         These services may see your IP address when they deliver pages or images to you, under their own privacy policies.
