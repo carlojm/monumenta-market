@@ -10,6 +10,8 @@
 //                                a comment.delete entry whose comment is still hidden has `restorable`
 //   GET /heads                   the player-head check's progress: {job} (null if none ran since the server started)
 //   POST /heads/check            check every player shop's head with Mojang, in the background (7.35); 409 if running
+//   GET /map-image               the Dynmap image job's progress and the current image: {job, image}
+//   POST /map-image/refresh      fetch the Dynmap tiles now, in the background (12/23); 409 if running
 
 import express from 'express';
 import db from '../db/init.js';
@@ -18,6 +20,7 @@ import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
 import { undoCheck } from '../lib/revisions.js';
 import { headJob, startHeadJob } from '../lib/heads.js';
+import { mapImage, mapJob, startMapJob } from '../lib/dynmapMap.js';
 
 // requireAdmin goes on each route, not router.use(): this router is mounted at
 // /api/admin, which also has moderator routes (comments, images) in index.js.
@@ -267,6 +270,16 @@ router.get('/heads', requireAdmin, (req, res) => res.json({ job: headJob() }));
 router.post('/heads/check', requireAdmin, (req, res) => {
   const job = startHeadJob(req.account);
   if (!job) return res.status(409).json({ error: 'A head check is already running.' });
+  res.status(202).json({ job });
+});
+
+// --- The Dynmap map image (12/23, admin Tools) ---
+
+router.get('/map-image', requireAdmin, (req, res) => res.json({ job: mapJob(), image: mapImage() }));
+
+router.post('/map-image/refresh', requireAdmin, (req, res) => {
+  const job = startMapJob();
+  if (!job) return res.status(409).json({ error: 'The map image is already being made.' });
   res.status(202).json({ job });
 });
 

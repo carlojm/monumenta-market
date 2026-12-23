@@ -69,7 +69,7 @@ test('admin Tools: Check heads runs on the server and reports back', async ({ br
   await admin.goto('/admin');
   await admin.locator('.admin-page__tabs').getByRole('button', { name: 'Tools', exact: true }).click();
   await admin.getByRole('button', { name: 'Check heads' }).click();
-  await expect(admin.getByRole('status')).toHaveText(/^Done: \d+ failed\.$/);
+  await expect(admin.locator('section', { has: admin.getByRole('heading', { name: 'Player heads' }) }).getByRole('status')).toHaveText(/^Done: \d+ failed\.$/);
   await expect(admin.getByRole('button', { name: 'Check heads' })).toBeEnabled();
   await admin.context().close();
 });

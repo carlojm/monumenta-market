@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
-import mapImage from '../assets/market_map.png';
 import { MAP_SIZE, plotCenter, plotRect } from '../lib/coordTransform';
+import { useMapImage } from '../lib/mapImage';
 import { displayName, ringColor, statusColor } from '../lib/plots';
 import './MiniMap.css';
 
@@ -14,6 +14,7 @@ const VIEW_BLOCKS = 45;
 // around `here` (the plot being looked at). `crop`: only the blocks around
 // it, centered on it (the mini-map); otherwise the whole island.
 function MapView({ plots, here, crop = false }) {
+  const { src } = useMapImage();
   let style;
   if (crop) {
     // The whole map, scaled so VIEW_BLOCKS fill the box, moved so the plot
@@ -28,7 +29,7 @@ function MapView({ plots, here, crop = false }) {
   }
   return (
     <div className={`mini-map__map${crop ? ' mini-map__map--crop' : ''}`} style={style}>
-      <img src={mapImage} alt="" className="mini-map__image" />
+      <img src={src} alt="" className="mini-map__image" />
       {plots.map((p) => (
         <span key={p.id} className={`mini-map__plot${p.id === here.id ? ' mini-map__plot--here' : ''}`}
           style={{ ...plotRect(p.x, p.z, p.is_guild), '--plot-color': statusColor(p), '--ring-color': ringColor(p) }} />

@@ -1,7 +1,8 @@
 import { memo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import mapImage from '../assets/market_map.png';
 import { plotRect } from '../lib/coordTransform';
+import { setMapSource, useMapImage } from '../lib/mapImage';
+import { timeAgo } from '../lib/reports';
 import { displayName, ringColor, statusColor, MAP_CATEGORIES } from '../lib/plots';
 import './MarketMap.css';
 
@@ -24,6 +25,7 @@ function readOverlaySetting() {
 // shows its tag.
 function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
   const [showSquares, setShowSquares] = useState(readOverlaySetting);
+  const { src, showing, dynmap } = useMapImage();
 
   const toggleSquares = () => {
     const next = !showSquares;
@@ -38,7 +40,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
   return (
     <div>
       <div className="market-map">
-        <img src={mapImage} alt="Market island map" className="market-map__image" />
+        <img src={src} alt="Market island map" className="market-map__image" />
         {showSquares && plots.map((plot) => {
           const dimmed = highlightIds && !highlightIds.has(plot.id);
           const matched = highlightIds && !dimmed;
@@ -90,6 +92,18 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
           </button>
         </li>
       </ul>
+      {/* Xaero | Dynmap (12/23, while testing the Dynmap image): only once
+          there is one. Under Dynmap, how fresh it is. */}
+      {dynmap && (
+        <div className="market-map__source">
+          <div className="market-map__switch" role="group" aria-label="Map image">
+            {[['xaero', 'Xaero'], ['dynmap', 'Dynmap']].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={showing === key} onClick={() => setMapSource(key)}>{label}</button>
+            ))}
+          </div>
+          {showing === 'dynmap' && <span>Dynmap image, updated {timeAgo(dynmap.checked_at)}</span>}
+        </div>
+      )}
     </div>
   );
 }

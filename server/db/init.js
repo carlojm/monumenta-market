@@ -120,6 +120,17 @@ export function createSchema() {
   `);
   allowNullVoter();
 
+  // The Dynmap map image (12/23, lib/dynmapMap.js): each saved image, newest
+  // last. checked_at moves on each daily run, even when nothing changed.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS map_images (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      storage_key TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      checked_at TEXT
+    );
+  `);
+
   // Report a problem (12/23): anonymous, never tied to an account. plot_id has
   // no REFERENCES on purpose: the plots.json loader drops and rebuilds plots,
   // and these must outlive that. The email is optional, shown only to admins,

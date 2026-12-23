@@ -131,6 +131,7 @@
 }
 
 .market-map__toggle {
+  position: relative; /* for the touch margin */
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -142,4 +143,62 @@
 
 .market-map__toggle:hover {
   color: var(--text);
+}
+
+/* The Xaero | Dynmap switch (12/23) and, under Dynmap, its freshness. */
+.market-map__source {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-block-start: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.market-map__switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+}
+
+.market-map__switch button {
+  position: relative; /* for the touch margin below */
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.market-map__switch button + button {
+  border-inline-start: 1px solid var(--border);
+}
+
+.market-map__switch button[aria-pressed='true'] {
+  background: var(--code-bg);
+  color: var(--text);
+}
+
+.market-map__switch button:first-child {
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+}
+
+.market-map__switch button:last-child {
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+/* Touch: the switch and Hide look small, but tap at 36px tall (12/23), like
+   the card's report chips. */
+@media (pointer: coarse) {
+  .market-map__switch button::after,
+  .market-map__toggle::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--tap-target)) / 2) 0;
+  }
 }

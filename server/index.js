@@ -11,6 +11,7 @@ import { R2_PUBLIC_URL } from './lib/r2.js';
 import { requireModerator } from './middleware/adminAuth.js';
 import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
+import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
@@ -168,6 +169,10 @@ function shopWithDetails(shop, account) {
 }
 
 // --- Public API ---
+
+// The Dynmap map image for the map's Xaero | Dynmap switch (12/23): {image}
+// (null until the first daily run).
+app.get('/api/map-image', (req, res) => res.json({ image: mapImage() }));
 
 app.get('/api/plots', (req, res) => {
   const rows = db.prepare(`
@@ -551,6 +556,7 @@ if (process.env.VERIFY_PORT) startVerifyServer(Number(process.env.VERIFY_PORT));
 
 // Nightly database backup to R2, on the live site only.
 if (process.env.NODE_ENV === 'production') scheduleBackups(db);
+if (process.env.NODE_ENV === 'production') scheduleMapImage();
 
 // Image uploads nobody reviewed in 30 days are deleted, daily.
 scheduleImageCleanup();
