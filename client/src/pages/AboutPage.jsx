@@ -99,6 +99,9 @@ function AboutPage() {
           Your Minecraft username will be shown next to your comments and edits. If you are a shop owner, you will
           automatically receive permission to freely edit your own shop and review edits suggested by others.
         </p>
+        <p>
+          For the details, see the <Link to="/privacy">Privacy policy</Link> and <Link to="/terms">Terms of Service</Link>.
+        </p>
 
         <h3>Support</h3>
         <p>
