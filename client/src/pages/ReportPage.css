@@ -1,0 +1,43 @@
+/* Report a problem (ReportPage.jsx), in About's reading column. */
+.report-page__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin-block-start: 1.5rem;
+}
+
+.report-page__form label {
+  font-weight: 600;
+  margin-block-start: 0.75rem;
+}
+
+.report-page__form label:first-child {
+  margin-block-start: 0;
+}
+
+.report-page__form textarea {
+  resize: vertical;
+}
+
+.report-page__form button[type='submit'] {
+  margin-block-start: 1rem;
+}
+
+.report-page__hint {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.report-page__sent {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--code-bg);
+}
+
+.report-page__error {
+  margin: 0.5rem 0 0;
+  color: #e08a8a; /* like the other forms' errors */
+}

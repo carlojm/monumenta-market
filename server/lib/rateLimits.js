@@ -66,6 +66,7 @@ const write = (name, options) => limit(name, { message: tooOften, ...options });
 
 // Reports don't need an account, so they're the easiest to spam: counted by IP.
 export const reports = write('report', { minutes: 60, max: 20 });
+export const problems = write('problem', { minutes: 60, max: 5 }); // Report a problem: no account, by IP
 export const comments = write('comment', { minutes: 10, max: 10, keyGenerator: byAccount });
 export const votes = write('vote', { minutes: 10, max: 60, keyGenerator: byAccount });
 export const tagSuggestions = write('tag suggestion', { minutes: 60, max: 10, keyGenerator: byAccount });

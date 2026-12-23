@@ -119,6 +119,21 @@ export function createSchema() {
     );
   `);
   allowNullVoter();
+
+  // Report a problem (12/23): anonymous, never tied to an account. plot_id has
+  // no REFERENCES on purpose: the plots.json loader drops and rebuilds plots,
+  // and these must outlive that. The email is optional, shown only to admins,
+  // and cleared when the problem is resolved.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS problems (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message TEXT NOT NULL,
+      plot_id TEXT,
+      email TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      resolved_at TEXT
+    );
+  `);
   db.exec('CREATE INDEX IF NOT EXISTS comment_votes_comment ON comment_votes(comment_id, created_at)');
 
   // Private record of staff actions, comment activity and page revisions

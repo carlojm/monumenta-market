@@ -13,6 +13,7 @@ function Footer() {
         <li><Link to="/about">About</Link></li>
         <li><Link to="/terms">Terms</Link></li>
         <li><Link to="/privacy">Privacy</Link></li>
+        <li><Link to="/report">Report a problem</Link></li>
         <li><a href="https://ko-fi.com/carlojm">Ko-fi</a></li>
       </ul>
       {/* The other enemy-themed sites, together. */}

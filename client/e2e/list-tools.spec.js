@@ -116,7 +116,8 @@ test('Show all: the first 40, then the rest; focus carries on; a new search star
 
   // Opening a card moves the list under the map; it stays whole there.
   const id = await rows.nth(100).getAttribute('data-plot-id');
-  await rows.nth(100).click();
+  await rows.nth(100).focus(); // the keyboard: a click could land mid-scroll in the pane
+  await page.keyboard.press('Enter');
   await expect(page.locator('section.plot-detail__sheet--inline')).toBeVisible();
   await expect(page.locator('.app-main__map .plot-card__open')).toHaveCount(168);
   await page.getByRole('button', { name: 'Close' }).click();

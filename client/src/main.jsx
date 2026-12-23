@@ -6,6 +6,7 @@ import AdminPage from './pages/AdminPage.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.jsx';
+import ReportPage from './pages/ReportPage.jsx';
 import AccountProvider from './components/AccountProvider.jsx';
 import './index.css';
 import './App.css';
@@ -35,6 +36,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/about" element={<AboutPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/report" element={<ReportPage />} />
         </Routes>
       </AccountProvider>
     </BrowserRouter>
