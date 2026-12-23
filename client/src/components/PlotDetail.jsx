@@ -808,13 +808,12 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <ShopGallery images={detail || !shop ? shop?.images ?? [] : null} expected={plot.shop?.image_count ?? 0}
             color={bannerColor} />
         )}
-        {/* Over the banner's bottom edge: the shop's icon and, on a phone,
-            the mini-map beside it (12/21: desktop's card sits beside the big
-            map). */}
-        {!editing && (shop?.icon || !inline) && (
+        {/* Over the banner's bottom edge: the shop's icon and the mini-map
+            beside it (12/22: on desktop too). */}
+        {!editing && (
           <div className="plot-detail__badges">
             {shop?.icon && <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />}
-            {!inline && <MiniMap plot={plot} plots={plots} />}
+            <MiniMap plot={plot} plots={plots} />
           </div>
         )}
 
@@ -938,6 +937,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <dd>{shop.palette}</dd>
               </>
             )}
+          </dl>
+          {/* Status and the report form, between lines (12/22). */}
+          <dl className="plot-detail__meta plot-detail__meta--status">
             <dt>Status</dt>
             <dd className="plot-detail__status">
               {/* A vacant plot has no shop to report on: no history, no report form. */}

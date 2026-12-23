@@ -86,6 +86,7 @@ test('phone: comments, reports and announcements', async () => {
   await expect(activity, 'no Vacant chip (12/22)').toHaveText(['Active', 'Inactive', 'WIP', 'Unclear']);
   const tops = await activity.evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size);
   expect(tops, 'one row of activity chips').toBe(1);
+  await expect(dialog.locator('.plot-detail__meta--status dt'), 'Status sits between lines').toHaveText(['Status']);
   await expect(dialog.locator('.plot-detail__meta dd').filter({ hasText: / at -?\d+, -?\d+$/ }), 'Plot and coords in one row').toHaveCount(1);
   await activity.first().click();
   await dialog.getByRole('button', { name: 'Locked', exact: true }).click();

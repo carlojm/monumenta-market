@@ -39,10 +39,16 @@ test('the mini-map is centered on the plot; tapping it opens the whole island, a
   await page.context().close();
 });
 
-test('desktop: no mini-map in the card', async ({ browser }) => {
+test('desktop: the mini-map is in the card too (12/22), and opens the popup', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto(`/plot/${P}`);
-  await expect(page.locator('section.plot-detail__sheet--inline')).toBeVisible();
-  await expect(page.locator('.mini-map')).toHaveCount(0);
+  const card = page.locator('section.plot-detail__sheet--inline');
+  await expect(card.locator('.mini-map')).toHaveCount(1);
+  await card.locator('.mini-map').click();
+  const popup = page.getByRole('dialog', { name: /on the map/ });
+  await expect(popup).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await expectNoProblems(page);
   await page.context().close();
 });

@@ -318,7 +318,9 @@ dialog.plot-detail__dialog:focus {
   margin: 0.75rem 0;
 }
 
-/* The shop's words (About, Keywords, Last edit), under a line. */
+/* Status (12/22) and the shop's words (About, Keywords, Last edit), each
+   under a line. */
+.plot-detail__meta--status,
 .plot-detail__meta--body {
   padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--border);
