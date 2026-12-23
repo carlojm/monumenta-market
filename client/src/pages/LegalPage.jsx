@@ -205,9 +205,10 @@ export function PrivacyPage() {
       <ul>
         <li>Your account, password and sign-in are deleted.</li>
         <li>
-          Your comments and comment votes stay, with your name removed. To remove your comments from the site, delete them
-          before you delete your account.
+          Your comments stay, shown with your name removed. To remove them from the site, delete them before you delete your
+          account.
         </li>
+        <li>Your votes on comments stay, so comments keep their status.</li>
         <li>
           Your edits stay in each shop's history, with your name removed. Suggestions still waiting for review are withdrawn.
         </li>
