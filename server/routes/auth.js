@@ -131,7 +131,7 @@ router.get('/me/comments', (req, res) => {
 });
 
 // Deletes the logged-in account. Body: { confirm_name } must match the
-// account's name. Their comments stay but become Anonymous; their votes and
+// account's name. Their comments and votes stay but become Anonymous; their
 // sessions are removed. Staff log entries and mod log entries keep the name as
 // plain text, so history still says who made a change. Their page edits stay
 // in each page's history without a name; suggestions still waiting for review
@@ -142,7 +142,8 @@ const deleteAccount = db.transaction((accountId) => {
   db.prepare('UPDATE revisions SET reviewer_id = NULL WHERE reviewer_id = ?').run(accountId);
   db.prepare('UPDATE comments SET account_id = NULL, author = NULL WHERE account_id = ? AND is_system = 0').run(accountId);
   db.prepare('UPDATE comments SET account_id = NULL WHERE account_id = ? AND is_system = 1').run(accountId);
-  db.prepare('DELETE FROM comment_votes WHERE account_id = ?').run(accountId);
+  // Votes stay, without a name, so comments keep their status (12/23).
+  db.prepare('UPDATE comment_votes SET account_id = NULL WHERE account_id = ?').run(accountId);
   db.prepare('UPDATE mod_log SET account_id = NULL WHERE account_id = ?').run(accountId);
   db.prepare('UPDATE images SET account_id = NULL WHERE account_id = ?').run(accountId);
   db.prepare('UPDATE images SET reviewer_id = NULL WHERE reviewer_id = ?').run(accountId);
