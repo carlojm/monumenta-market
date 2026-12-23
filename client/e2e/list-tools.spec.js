@@ -3,7 +3,7 @@
 // (7.8), and the shops as cards (7.30).
 
 import { expect, test } from '@playwright/test';
-import { DESKTOP, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { DESKTOP, expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 const report = (plot, activity, lock) => server.as(null).post(`/api/plots/${plot}/report`, { activity, lock });
@@ -16,6 +16,7 @@ test('quick filters: only active, only unlocked; listed first in the menu', asyn
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
   const rows = page.locator('.plot-card__open');
+  await showAll(page);
   await expect(rows).toHaveCount(168);
 
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -47,6 +48,7 @@ test('zone filter: any guild zone, and "is none of"', async ({ browser }) => {
   await expect(page.locator('.filters__chip-label')).toHaveText('Zone: Any guild zone');
 
   await popup.getByRole('button', { name: 'Is none of' }).click();
+  await showAll(page);
   await expect(page.locator('.plot-card__open')).toHaveCount(144);
   await expect(page.locator('.filters__chip-label')).toHaveText('Zone: not Any guild zone');
   await expectNoProblems(page);
@@ -81,6 +83,7 @@ test('Status shows a padlock and the activity; screen readers hear both', async 
 test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner alone', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
+  await showAll(page);
   const card = (id) => page.locator('.plot-card', { has: page.locator(`[data-plot-id="${id}"]`) });
   await expect(card('eastguild-3').locator('.plot-card__open')).toHaveText('[TCL] Stonkco');
   await expect(card('eastguild-1').locator('.plot-card__open'), 'no shop name: the guild\'s').toHaveText('[FISH] The Aquarium');
@@ -96,5 +99,30 @@ test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner
   const status = await card('corridors-6').locator('.plot-card__status').boundingBox();
   await page.mouse.click(status.x + status.width / 2, status.y + status.height / 2);
   await expect(page).toHaveURL(/\/plot\/corridors-6$/);
+  await expectNoProblems(page);
+});
+
+test('Show all: the first 40, then the rest; focus carries on; a new search starts again', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  const rows = page.locator('.plot-card__open');
+  await expect(rows).toHaveCount(40);
+  const button = page.getByRole('button', { name: 'Show all (168)' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(168);
+  await expect(button, 'gone once everything shows').toHaveCount(0);
+  await expect(rows.nth(40), 'focus on the first new card').toBeFocused();
+
+  // Opening a card moves the list under the map; it stays whole there.
+  const id = await rows.nth(100).getAttribute('data-plot-id');
+  await rows.nth(100).click();
+  await expect(page.locator('section.plot-detail__sheet--inline')).toBeVisible();
+  await expect(page.locator('.app-main__map .plot-card__open')).toHaveCount(168);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator(`.app-main__list .plot-card__open[data-plot-id="${id}"]`), 'focus back on its card').toBeFocused();
+
+  await page.getByRole('textbox', { name: 'Search shops' }).fill('slime');
+  await expect(rows).toHaveCount(40);
   await expectNoProblems(page);
 });

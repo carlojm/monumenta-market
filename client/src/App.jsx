@@ -147,6 +147,12 @@ function App() {
   // What's new: the kinds of update the Show menu picked.
   const [kinds, setKinds] = useState(ALL_KINDS);
 
+  // "Show all" (12/23) holds for this search and these filters; a new one
+  // starts again at the first 40 (PlotCards).
+  const listFor = `${searchText}|${JSON.stringify(filters)}`;
+  const [allFor, setAllFor] = useState(null);
+  const showAll = useCallback(() => setAllFor(listFor), [listFor]);
+
   const cardOpenOnDesktop = isDesktop && !!selectedPlot;
   const list = (
     <div className="app-main__list-body">
@@ -174,7 +180,7 @@ function App() {
         ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotCards rows={rows} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>

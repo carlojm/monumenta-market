@@ -1,5 +1,6 @@
 import { Star } from 'lucide-react';
-import { memo } from 'react';
+import { memo, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
@@ -117,23 +118,42 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
 // - either way, the shop's category tags and any tags found, marked;
 // - neither: no box.
 // `starred`: the starred plot ids (starred from the shop's page).
-function PlotCards({ rows, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
+// The first FIRST_CARDS, then a "Show all" button (12/23), so the footer
+// is in reach. `all` lives in App: on desktop, opening a card moves this list
+// under the map (a new copy), and it must stay open there.
+const FIRST_CARDS = 40;
+
+function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
+  const listRef = useRef(null);
+  const shown = all ? rows : rows.slice(0, FIRST_CARDS);
+  // Focus moves to the first card that wasn't there before, so keyboard and
+  // screen reader users carry on from where they were. flushSync draws the
+  // new cards first, so there's a button to focus.
+  const showAll = () => {
+    flushSync(onShowAll);
+    listRef.current?.children[FIRST_CARDS]?.querySelector('.plot-card__open')?.focus();
+  };
   return (
-    <ul className="plot-cards" aria-label="Shops">
-      {rows.map((plot) => {
-        const snippet = searchResults?.snippets[plot.id];
-        const tagMatch = tagMatches?.[plot.id];
-        const context = snippet ? null : tagMatch?.context;
-        const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
-        return (
-          <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
-            dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
-            starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
-            searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
-            filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
-        );
-      })}
-    </ul>
+    <>
+      <ul className="plot-cards" aria-label="Shops" ref={listRef}>
+        {shown.map((plot) => {
+          const snippet = searchResults?.snippets[plot.id];
+          const tagMatch = tagMatches?.[plot.id];
+          const context = snippet ? null : tagMatch?.context;
+          const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
+          return (
+            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
+              dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
+              starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
+              searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
+              filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
+          );
+        })}
+      </ul>
+      {shown.length < rows.length && (
+        <button type="button" className="plot-cards__all" onClick={showAll}>Show all ({rows.length})</button>
+      )}
+    </>
   );
 }
 

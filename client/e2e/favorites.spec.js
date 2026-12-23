@@ -3,7 +3,7 @@
 // sign: unstarring is on the page), and an "Only starred shops" filter.
 
 import { expect, test } from '@playwright/test';
-import { DESKTOP, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { DESKTOP, expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 let page;
@@ -20,6 +20,8 @@ async function unstar(id) {
 test('starring a shop on its card pins its row to the top, and it stays after a reload', async ({ browser }) => {
   page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
+  await expect(rows()).toHaveCount(40);
+  await showAll(page);
   await expect(rows()).toHaveCount(168);
   await expect(page.locator('.plot-card__star'), 'no stars until something is starred').toHaveCount(0);
   // The last shop in the list (vacant plots come after the shops).
@@ -29,6 +31,7 @@ test('starring a shop on its card pins its row to the top, and it stays after a 
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(rows().first(), 'pinned to the top').toHaveAttribute('data-plot-id', lastId);
   await expect(rowStar(lastId)).toBeVisible();
+  await showAll(page); // a new page load: the first 40 again
   await expect(page.locator('.plot-cards button'), 'a sign, not a button: one button per card').toHaveCount(168);
   await expect(page.locator(`.plot-card__open[data-plot-id="${lastId}"]`), 'screen readers hear it').toContainText(', starred');
   await expect(page.locator('.plot-card__star'), 'only on the starred card').toHaveCount(1);
@@ -72,6 +75,8 @@ test('"Only starred shops" shows just the starred ones', async () => {
 });
 
 test('vacant plots have no star', async () => {
+  await page.goto('/');
+  await showAll(page); // vacant plots come last, after the first 40
   const vacant = page.locator('.plot-card--vacant').first();
   await expect(vacant).toBeVisible();
   await expect(vacant.locator('.plot-card__star')).toHaveCount(0);

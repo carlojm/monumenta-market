@@ -17,6 +17,13 @@
   }
 }
 
+/* Under the first 40 cards (12/23): the whole list's width, like a card. */
+.plot-cards__all {
+  display: block;
+  inline-size: 100%;
+  margin-block-start: 0.75rem;
+}
+
 .plot-card {
   position: relative; /* for the name button's ::after, which covers it */
   border-radius: var(--radius-card);

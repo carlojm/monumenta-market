@@ -4,7 +4,7 @@
 // made it, like any suggestion (on the card or in the admin queue).
 
 import { expect, test } from '@playwright/test';
-import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 const P = 'corridors-2'; // ShopOwner's
@@ -225,6 +225,7 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
 
   page = await pageAs(browser, server, 'ModTester', DESKTOP);
   await page.goto('/');
+  await showAll(page);
   const row = page.locator('.plot-card').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
   await expect(row).toBeVisible();
   await expect(page.locator('.plot-card__icon'), 'no shop has one yet: no icon space').toHaveCount(0);
@@ -236,6 +237,7 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await expect(page.locator('.plot-detail__shop-icon')).toBeVisible();
 
   await page.goto('/');
+  await showAll(page);
   const icon = row.locator('img.plot-card__icon');
   await expect(icon).toBeVisible();
   expect(await icon.evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([128, 128]);

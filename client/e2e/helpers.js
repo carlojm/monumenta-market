@@ -48,6 +48,12 @@ export async function pageAs(browser, server, name, options = PHONE) {
 
 // `statuses`: answers the test expects, which the browser also logs, e.g. a
 // 409 when the page changed while editing.
+// The list shows its first 40 cards, then "Show all (N)" (12/23). Tests that
+// need every card press it.
+export async function showAll(page) {
+  await page.getByRole('button', { name: /^Show all \(\d+\)$/ }).click();
+}
+
 export function expectNoProblems(page, { statuses = [] } = {}) {
   const expected = (m) => statuses.some((s) => m.includes(`status of ${s} `));
   expect(page.problems.filter((m) => !expected(m)), 'console errors or warnings').toEqual([]);

@@ -5,7 +5,7 @@
 // a pane goes on to scroll the page down to it (12/20).
 
 import { expect, test } from '@playwright/test';
-import { expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 const LAPTOP = { viewport: { width: 1366, height: 800 } };
@@ -51,6 +51,7 @@ test('a long card scrolls in its own pane; the left column scrolls as one', asyn
   for (let i = 0; i < 25; i++) await server.as('Tester').post('/api/plots/corridors-1/comments', { body: `Comment ${i} with enough text to take some room on the card.` });
   const page = await pageAs(browser, server, null, LAPTOP);
   await page.goto('/');
+  await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const card = page.locator('section.plot-detail__sheet--inline');
   await expect(card).toBeVisible();

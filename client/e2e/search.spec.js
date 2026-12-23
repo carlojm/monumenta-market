@@ -3,7 +3,7 @@
 // matching tags are offered.
 
 import { expect, test } from '@playwright/test';
-import { DESKTOP, PHONE, edit, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { DESKTOP, PHONE, edit, expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 
@@ -11,11 +11,15 @@ test('typing searches; clearing shows everything again', async ({ browser }) => 
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
   const rows = page.locator('.plot-card__open');
+  await showAll(page);
   await expect(rows).toHaveCount(168);
   const box = page.getByPlaceholder('Search shops');
   await box.pressSequentially('slime', { delay: 30 });
   await expect(box, 'every letter shows').toHaveValue('slime');
   await expect(rows.first(), 'the best match first').toHaveAttribute('data-plot-id', 'corridors-1');
+  // A new search starts again at the first 40 (12/23).
+  await expect(rows).toHaveCount(40);
+  await showAll(page);
   // Search ranks and dims; it doesn't hide (filters hide).
   const dimmedRows = page.locator('.plot-card--dimmed');
   await expect(dimmedRows.first()).toBeVisible();
@@ -111,6 +115,8 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
   await page.goto('/');
   await page.getByPlaceholder('Search shops').fill('lime');
   const rows = page.locator('.plot-card__open');
+  await expect(rows).toHaveCount(40); // the new search's first 40
+  await showAll(page);
   await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
   const ids = await rows.evaluateAll((els) => els.map((el) => el.dataset.plotId));
   expect(ids.indexOf('lime-1'), 'lime-1 matched').toBeGreaterThanOrEqual(0);
