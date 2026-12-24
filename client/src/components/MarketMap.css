@@ -141,17 +141,25 @@
   gap: 6px;
 }
 
-/* The grey's label as wide as its longer version (Vacant or unknown / No
-   visitors), so both keys are about the same size. The scale's ends hug it. */
-.map-board__none {
-  min-width: 16.5ch;
-}
-
+/* The scale: 64px, shrinking on phones (down to 40px at 380px wide) so the
+   key and the switches share a line. */
 .map-board__scale {
   display: inline-block;
-  width: 64px;
+  width: clamp(40px, 100vw - 340px, 64px);
   height: 12px;
   border-radius: 2px;
+}
+
+.map-board__key li > span:not(.visually-hidden) {
+  white-space: nowrap;
+}
+
+/* Phones: tighter gaps, for the same reason. */
+@media (max-width: 419px) {
+  .map-board__bar,
+  .map-board__key {
+    column-gap: 8px;
+  }
 }
 
 .map-board__swatch {
@@ -164,6 +172,19 @@
 /* Squares hidden: the key dims, since nothing on the map uses it. */
 .map-board__key--off {
   opacity: 0.4;
+}
+
+/* The quick Mode switch and the options button, together at the end. */
+.map-board__quick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-board__switch.map-board__switch--compact button {
+  min-width: 32px;
+  padding-inline: 0;
 }
 
 .map-board__options {

@@ -127,14 +127,16 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
 
 // A two-way switch (Xaero | Dynmap, Reports | Visitors): joined buttons that
 // say which one is on, in a labelled group. Pick one. An option can carry an
-// icon before its word.
-function Switch({ label, options, value, onChange }) {
+// icon before its word; `compact`: the icons alone, the word as the button's
+// name and tooltip (the quick Mode switch by the options button).
+function Switch({ label, options, value, onChange, compact = false }) {
   return (
-    <div className="map-board__switch" role="group" aria-label={label}>
+    <div className={`map-board__switch${compact ? ' map-board__switch--compact' : ''}`} role="group" aria-label={label}>
       {options.map(([key, text, Icon]) => (
-        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
-          {Icon && <Icon size={14} aria-hidden="true" />}
-          {text}
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+          aria-label={compact ? text : undefined} title={compact ? text : undefined}>
+          {Icon && <Icon size={compact ? 16 : 14} aria-hidden="true" />}
+          {!compact && text}
         </button>
       ))}
     </div>
@@ -165,12 +167,13 @@ const STEPS = `linear-gradient(to right, ${SCORE_STEPS.map((s, i) => {
   return `${s.fill} ${from}% ${to}%`;
 }).join(', ')})`;
 const HEAT = `linear-gradient(to right, ${HEAT_SCALE.join(', ')})`;
+const MODES = [['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]];
 const QUIET = MAP_CATEGORIES.find((c) => c.key === 'quiet').color;
 
 function MapKey({ heat, off }) {
   const [low, high, scale, none, noneColor] = heat
-    ? ['Less', 'More', HEAT, 'No visitors', NO_VISITS_COLOR]
-    : ['Inactive', 'Active', STEPS, 'Vacant or unknown', QUIET];
+    ? ['Less', 'More', HEAT, 'No data', NO_VISITS_COLOR]
+    : ['Inactive', 'Active', STEPS, 'Vacant', QUIET];
   return (
     <ul className={`map-board__key${off ? ' map-board__key--off' : ''}`} aria-label="Map key">
       <li>
@@ -197,17 +200,21 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
     <div className="map-board">
       <div className="map-board__bar">
         <MapKey key={colorBy} heat={heat} off={!showSquares} />
-        <button type="button" className="map-board__options" aria-expanded={open} aria-controls="map-options"
-          aria-label="Map options" title="Map options" onClick={() => setOpen((o) => !o)}>
-          <SlidersHorizontal size={16} aria-hidden="true" />
-        </button>
+        {/* A quick Mode switch, icons only, so it fits beside the button. */}
+        <div className="map-board__quick">
+          <Switch label="Mode" value={colorBy} onChange={onColors} options={MODES} compact />
+          <button type="button" className="map-board__options" aria-expanded={open} aria-controls="map-options"
+            aria-label="Map options" title="Map options" onClick={() => setOpen((o) => !o)}>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       {open && (
         <div className="map-board__panel" id="map-options">
           <span className="map-board__label">Mode</span>
           <div className="map-board__control">
             <Switch label="Color squares by" value={colorBy} onChange={onColors}
-              options={[['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]]} />
+              options={MODES} />
           </div>
           <span className="map-board__label" id="map-show">Show</span>
           <div className="map-board__control map-board__toggles" role="group" aria-labelledby="map-show">
@@ -222,8 +229,8 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
             {dynmap && <Switch label="Map image" value={showing} onChange={setMapSource}
               options={[['xaero', 'Xaero'], ['dynmap', 'Dynmap']]} />}
             <span className="map-board__note">
-              {showing === 'dynmap' ? `Dynmap image, updated ${timeAgo(dynmap.checked_at)}`
-                : `Xaero image, updated ${timeAgo(XAERO_DATE)}`}
+              {showing === 'dynmap' ? `Dynmap image updated ${timeAgo(dynmap.checked_at)}`
+                : `Xaero image updated ${timeAgo(XAERO_DATE)}`}
             </span>
           </div>
           {/* Who's on the island: the heads' names, for touch screens and
@@ -235,7 +242,7 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
               <div className="map-board__control map-board__online">
                 {live.players.length ? (
                   <ul aria-labelledby="map-online">{live.players.map((p) => <li key={p.name}>{p.name}</li>)}</ul>
-                ) : <span>Nobody on the island right now.</span>}
+                ) : <span>None</span>}
               </div>
             </>
           )}

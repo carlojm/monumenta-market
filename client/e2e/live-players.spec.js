@@ -129,5 +129,5 @@ test('nobody on the island', async ({ browser }) => {
   await expect.poll(async () => (await server.as(null).get('/api/players')).body.players.length).toBe(0);
   await page.goto('/');
   await page.getByRole('button', { name: 'Map options' }).click();
-  await expect(page.locator('.map-board__online')).toHaveText('Nobody on the island right now.');
+  await expect(page.locator('.map-board__online')).toHaveText('None');
 });

@@ -61,7 +61,7 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
   const before = await colorOf('corridors-1');
   const legend = page.getByRole('list', { name: 'Map key' });
   await expect(legend).toContainText('Inactive');
-  await expect(legend).toContainText('Vacant or unknown');
+  await expect(legend).toContainText('Vacant');
   const keyWidth = (await legend.boundingBox()).width;
   await page.getByRole('button', { name: 'Map options' }).click();
   const choice = page.getByRole('group', { name: 'Color squares by' });
@@ -69,12 +69,19 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
   await choice.getByRole('button', { name: 'Visitors' }).click();
   await expect(legend).toContainText('Less');
   await expect(legend).toContainText('More');
-  await expect(legend).toContainText('No visitors');
+  await expect(legend).toContainText('No data');
   const visited = await colorOf('corridors-1');
   expect(visited).not.toBe(before);
   expect(visited).toMatch(/^oklch/);
   expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a4c44');
   expect(Math.abs((await legend.boundingBox()).width - keyWidth), 'both keys about the same size').toBeLessThan(40);
+  // The quick switch by the options button follows, and works too.
+  const quick = page.getByRole('group', { name: 'Mode', exact: true });
+  await expect(quick.getByRole('button', { name: 'Visitors' })).toHaveAttribute('aria-pressed', 'true');
+  await quick.getByRole('button', { name: 'Reports' }).click();
+  await expect(legend).toContainText('Inactive');
+  await expect(choice.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-pressed', 'true');
+  await quick.getByRole('button', { name: 'Visitors' }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.getByRole('group', { name: 'Color squares by' }).getByRole('button', { name: 'Visitors' }))
@@ -95,4 +102,24 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
   await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.getByRole('button', { name: 'Shop icons' })).toHaveAttribute('aria-pressed', 'false');
   await expectNoProblems(page);
+});
+
+// Phones (12/23): the key, the quick Mode switch and the options button
+// share one line at common widths, in both modes (it wrapped at 390).
+test('the key stays on one line on phones', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/');
+  const oneLine = () => page.evaluate(() => {
+    const tops = [...document.querySelectorAll('.map-board__key li, .map-board__quick')]
+      .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
+    return Math.max(...tops) - Math.min(...tops) < 4;
+  });
+  for (const mode of ['Reports', 'Visitors']) {
+    await page.getByRole('group', { name: 'Mode', exact: true }).getByRole('button', { name: mode }).click();
+    for (const width of [360, 375, 390, 393, 412, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await oneLine(), `${mode} at ${width}px`).toBe(true);
+    }
+  }
+  await page.context().close();
 });

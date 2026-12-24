@@ -27,7 +27,7 @@ test('no switch until there is a Dynmap image', async ({ browser }) => {
   await expect(page.locator('.market-map__image')).toBeVisible();
   await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.getByRole('group', { name: 'Map image' })).toHaveCount(0);
-  await expect(page.getByText(/^Xaero image, updated \d+mo ago$/), 'the Xaero date, even without a switch').toBeVisible();
+  await expect(page.getByText(/^Xaero image updated \d+mo ago$/), 'the Xaero date, even without a switch').toBeVisible();
   await page.context().close();
 });
 
@@ -40,13 +40,13 @@ test('Xaero by default; Dynmap changes the map and the mini-map, and is remember
   const map = page.locator('.market-map__image');
   await expect(choice.getByRole('button', { name: 'Xaero' })).toHaveAttribute('aria-pressed', 'true');
   await expect(map).not.toHaveAttribute('src', /dynmap/);
-  await expect(page.getByText(/^Dynmap image, updated/)).toHaveCount(0);
+  await expect(page.getByText(/^Dynmap image updated/)).toHaveCount(0);
   const xaeroBox = await choice.boundingBox();
 
   await choice.getByRole('button', { name: 'Dynmap' }).click();
   await expect(choice.getByRole('button', { name: 'Dynmap' })).toHaveAttribute('aria-pressed', 'true');
   await expect(map).toHaveAttribute('src', '/test-uploads/map/dynmap-1.webp');
-  await expect(page.getByText('Dynmap image, updated just now', { exact: true })).toBeVisible();
+  await expect(page.getByText('Dynmap image updated just now', { exact: true })).toBeVisible();
   expect((await choice.boundingBox()).x, 'the switch stays put when its note changes').toBe(xaeroBox.x);
   await page.locator('.map-board').screenshot({ path: 'test-results/map-board.png' });
 
