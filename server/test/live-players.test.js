@@ -52,7 +52,7 @@ test('only players on the island, sorted by name', async () => {
 });
 
 // Follow mode (12/24): a read now, answered with its list; not again within
-// the limit (10 seconds; 0.5 here), however many ask.
+// the limit (2 seconds; 0.5 here), however many ask.
 test('?refresh=1 reads now, at most once per limit', async () => {
   while (Date.now() - lastPoll > 300) await wait(20); // just after a regular read
   await wait(600);

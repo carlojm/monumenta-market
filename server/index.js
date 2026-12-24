@@ -182,7 +182,7 @@ app.get('/api/map-image', (req, res) => res.json({ image: mapImage() }));
 // faster for the next 30 seconds.
 app.get('/api/players', async (req, res) => {
   if (req.query.live === '1') boostLivePlayers();
-  // Follow mode's refresh (12/24): a read now, at most every 10 seconds.
+  // Follow mode's refresh (12/24): a read now (shared within 2 seconds).
   if (req.query.refresh === '1') await refreshLivePlayers();
   res.json(livePlayers());
 });

@@ -17,7 +17,7 @@ import { useSyncExternalStore } from 'react';
 import { getPlayers, refreshPlayers, subscribePlayers } from './players';
 import { plotAt } from './coordTransform';
 
-const COOLDOWN_MS = 10_000; // the refresh button, between presses
+const COOLDOWN_MS = 15_000; // the refresh button, between presses
 
 let following = false;
 let coolUntil = 0;
@@ -38,6 +38,30 @@ export const findMe = (players, name) => {
   return mine ? players.find((p) => p.name.toLowerCase() === mine) : undefined;
 };
 
+// The plot you're standing in, by the latest list, or null (not on the
+// island, or on a path).
+export function plotHere(players, name, plots) {
+  const me = findMe(players, name);
+  return me ? plotAt(plots, me.x, me.z) : null;
+}
+
+// Opens a plot's page. From one shop to the next, the history entry is
+// replaced (like the list's cards), so Back closes the page instead of
+// retracing your walk.
+function openPlotPage(navigate, plot) {
+  const onPlot = window.location.pathname.startsWith('/plot/');
+  navigate(`/plot/${plot.id}`, {
+    replace: onPlot,
+    state: { fromApp: onPlot ? !!window.history.state?.usr?.fromApp : true },
+  });
+}
+
+// "Open Shop I'm In" (12/24): once, from the latest list; no following.
+export function openShopHere({ name, plots, navigate }) {
+  const plot = plotHere(getPlayers().players, name, plots);
+  if (plot) openPlotPage(navigate, plot);
+}
+
 function check() {
   if (!ctx) return;
   const me = findMe(getPlayers().players, ctx.name);
@@ -48,13 +72,7 @@ function check() {
   const plot = plotAt(ctx.plots, me.x, me.z);
   if (!plot || plot.id === opened) return;
   opened = plot.id;
-  // From one shop to the next, the history entry is replaced (like the
-  // list's cards), so Back closes the page instead of retracing your walk.
-  const onPlot = window.location.pathname.startsWith('/plot/');
-  ctx.navigate(`/plot/${plot.id}`, {
-    replace: onPlot,
-    state: { fromApp: onPlot ? !!window.history.state?.usr?.fromApp : true },
-  });
+  openPlotPage(ctx.navigate, plot);
 }
 
 // `name`: your linked Minecraft name; `plots`: every plot; `navigate`: the
@@ -79,8 +97,7 @@ export function endFollow() {
   notify();
 }
 
-// The refresh button: your position now, then not again for 10 seconds
-// (the server also reads Dynmap at most once every 10 seconds).
+// The refresh button: your position now, then not again for 15 seconds.
 export async function refreshFollow() {
   if (Date.now() < coolUntil) return;
   coolUntil = Date.now() + COOLDOWN_MS;

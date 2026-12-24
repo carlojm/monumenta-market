@@ -236,6 +236,8 @@
 /* The options: labels in one column, their controls in the next. */
 .map-board__panel {
   display: grid;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border); /* the same line under it as above (12/24) */
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: start;
   gap: 12px 16px;

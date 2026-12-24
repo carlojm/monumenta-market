@@ -73,7 +73,7 @@ test('follow mode: start on the island, open where you stand, refresh, and stop 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/plot\/corridors-2$/);
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Fetch my position now' }), 'resting').toBeDisabled();
-  await page.clock.fastForward(10_500);
+  await page.clock.fastForward(15_500);
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Fetch my position now' })).toBeEnabled();
 
   // Back closes the page rather than going back to the first shop.
@@ -89,7 +89,7 @@ test('follow mode: start on the island, open where you stand, refresh, and stop 
   await page.context().close();
 });
 
-test('End Follow Mode stops it; nobody signed in sees no Start', async ({ browser }) => {
+test('Open Shop I\'m In opens once; End follow stops following; nobody signed in sees no Start', async ({ browser }) => {
   const plots = (await server.as(null).get('/api/plots')).body;
   players = [stand('Tester', plots.find((p) => p.id === 'corridors-1'))];
   await serverSees(1);
@@ -103,6 +103,11 @@ test('End Follow Mode stops it; nobody signed in sees no Start', async ({ browse
   const page = await pageAs(browser, server, 'Tester', PHONE);
   await page.goto('/');
   await page.getByRole('button', { name: 'Map options' }).click();
+  // Open Shop I'm In: once, no following.
+  await page.getByRole('button', { name: "Open Shop I'm In" }).click();
+  await expect(page).toHaveURL(/\/plot\/corridors-1$/);
+  await expect(page.getByRole('button', { name: 'End follow' }), 'not following').toHaveCount(0);
+  await page.goBack();
   await page.getByRole('button', { name: 'Start Follow Mode' }).click();
   await expect(page).toHaveURL(/\/plot\/corridors-1$/);
   await page.getByRole('dialog').getByRole('button', { name: 'End follow' }).click();

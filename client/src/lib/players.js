@@ -71,7 +71,7 @@ export function boostPlayers() {
   load();
 }
 
-// A read now (the server reads Dynmap at most once every 10 seconds).
+// A read now (reads within 2 seconds of each other share one, server side).
 export async function refreshPlayers() {
   try {
     const res = await fetch('/api/players?refresh=1');

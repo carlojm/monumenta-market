@@ -11,7 +11,8 @@
 // memory for a day.
 //
 // Follow mode (12/24) can ask for a read now (refreshLivePlayers), at most
-// once every 10 seconds for everyone together.
+// for anyone (each browser rests 15 seconds between presses); reads
+// within 2 seconds of each other share one, so a crowd can't flood Dynmap.
 //
 // Tests point DYNMAP_URL at a fake Dynmap and shorten the timings
 // (PLAYERS_POLL_MS, PLAYERS_BOOST_MS, PLAYERS_REFRESH_MS); in TEST_MODE
@@ -26,7 +27,7 @@ export const playersEnabled = enabled;
 const POLL_MS = Number(process.env.PLAYERS_POLL_MS) || 30_000;
 const BOOST_POLL_MS = Number(process.env.PLAYERS_BOOST_MS) || 3_000;
 const BOOST_FOR_MS = 30_000;
-const REFRESH_MIN_MS = Number(process.env.PLAYERS_REFRESH_MS) || 10_000;
+const REFRESH_MIN_MS = Number(process.env.PLAYERS_REFRESH_MS) || 2_000;
 const TIMEOUT_MS = 8_000;
 const FACE_TTL_MS = 24 * 60 * 60 * 1000;
 const FACE_MAX_BYTES = 16 * 1024;
@@ -117,7 +118,7 @@ export function boostLivePlayers() {
 }
 
 // A read now (follow mode's refresh button, 12/24), unless one started in
-// the last 10 seconds: then the list from it is fresh enough. A read under
+// the last 2 seconds: then the list from it is fresh enough. A read under
 // way is waited for. Resolves once the list is as fresh as it'll get.
 export async function refreshLivePlayers() {
   if (!enabled) return;

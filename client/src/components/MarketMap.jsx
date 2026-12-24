@@ -255,7 +255,7 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
               {me && (
                 <>
                   <span className="map-board__label">Follow</span>
-                  <div className="map-board__control">
+                  <div className="map-board__control map-board__toggles">
                     <FollowStart name={me} players={live.players} plots={plots} />
                   </div>
                 </>
