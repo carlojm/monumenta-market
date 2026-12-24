@@ -179,6 +179,68 @@
   white-space: nowrap;
 }
 
+/* --- A visit leaderboard (12/24, Recent visits / Lifetime visits): the
+   place on the left, the numbers on the right in fixed-width columns, so
+   each lines up down the list. Under the name when the card is narrow. --- */
+.plot-card--board .plot-card__body {
+  container: plot-card / inline-size;
+}
+
+.plot-card__rank {
+  flex: none;
+  inline-size: 2.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.plot-card__stats {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+/* Each stat: its number over its label, right-aligned in its column. */
+.plot-card__stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  inline-size: 3.5rem;
+}
+
+.plot-card__stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The number it's ranked by stands out; the rest are muted. */
+.plot-card__stats div:first-child dd {
+  font-weight: 600;
+}
+
+.plot-card__stats div + div dd {
+  color: var(--text-muted);
+}
+
+.plot-card__stats dt {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+@container plot-card (max-width: 28rem) {
+  .plot-card--board .plot-card__row {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .plot-card--board .plot-card__stats {
+    flex-basis: 100%;
+  }
+}
+
 /* Why the shop is in the list, hanging under its card like a tab: inset from
    the card's sides, no top edge. */
 .plot-card__match {

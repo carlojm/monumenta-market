@@ -17,8 +17,30 @@ export function todayLine(v) {
   return `${v.today} ${v.today === 1 ? 'person' : 'people'} stopped by today`;
 }
 
-// The list's line while sorting by Most visited: "42 visitors in 30 days".
-export const recentLine = (v) => `${v?.recent ?? 0} visitor${v?.recent === 1 ? '' : 's'} in 30 days`;
+// The leaderboards' time (12/24), short so the columns stay narrow: "45m",
+// "3.5h", "312h".
+export function shortDuration(seconds) {
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const hours = mins / 60;
+  return hours < 10 ? `${Math.round(hours * 10) / 10}h` : `${Math.round(hours)}h`;
+}
+
+// The leaderboards' sorts (lib/sort.js) and what each ranks by.
+export const VISIT_SORTS = { visits: 'recent', lifetime: 'total' };
+
+// Each visited plot's place on a leaderboard, across the whole market (so
+// a filter or a star doesn't change it): { plot id -> 1, 2, 2, 4 ... }, equal
+// numbers sharing a place. `by`: 'recent' or 'total'.
+export function visitRanks(plots, by) {
+  const ranked = plots.filter((p) => p.visits?.[by]).sort((a, b) => b.visits[by] - a.visits[by]);
+  const ranks = new Map();
+  ranked.forEach((p, i) => {
+    const prev = ranked[i - 1];
+    ranks.set(p.id, prev && prev.visits[by] === p.visits[by] ? ranks.get(prev.id) : i + 1);
+  });
+  return ranks;
+}
 
 // The heatmap (12/23): one warm colour, darker for fewer visitors in the last
 // 30 days, brighter for more. Square roots, so one very busy plot doesn't

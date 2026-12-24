@@ -1,9 +1,9 @@
 // Foot traffic (12/23), from a fake Dynmap with a visitor in corridors-1:
-// the card's Visitors row, the Most visited sort, and the heatmap.
+// the card's Visitors row, the Recent / Lifetime visits leaderboards, and the heatmap.
 
 import http from 'node:http';
 import { expect, test } from '@playwright/test';
-import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile, writeDb } from './helpers.js';
 
 const players = [{ name: 'Visitor', x: -690, z: 980, y: 60, world: 'Project_Epic-plots' }]; // in corridors-1
 const dynmap = http.createServer((req, res) => {
@@ -41,14 +41,59 @@ test('the card says who stopped by', async ({ browser }) => {
   await page.context().close();
 });
 
-test('Most visited puts it first, with its number', async ({ browser }) => {
+// Two more visited plots, by hand: one busy long ago (nobody in the last 30
+// days), one with 5 visitors today.
+function addVisits(oldId, todayId) {
+  const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const db = writeDb(server);
+  try {
+    const add = db.prepare('INSERT INTO plot_visits (plot_id, day, visitors, seconds, visitors_all, seconds_all) VALUES (?, ?, ?, ?, ?, ?)');
+    const total = db.prepare('INSERT INTO plot_visits_total (plot_id, visitors, seconds, visitors_all, seconds_all) VALUES (?, ?, ?, ?, ?)');
+    add.run(oldId, day(60), 1250, 36_000, 1250, 36_000);
+    total.run(oldId, 1250, 36_000, 1250, 36_000);
+    add.run(todayId, day(0), 5, 600, 5, 600);
+    total.run(todayId, 5, 600, 5, 600);
+  } finally { db.close(); }
+}
+
+test('the leaderboards: Recent visits and Lifetime visits, with places and numbers in columns', async ({ browser }) => {
+  const others = (await server.as(null).get('/api/plots')).body.filter((p) => p.shop && !p.visits).slice(0, 2).map((p) => p.id);
+  addVisits(...others);
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');
-  await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
-  await page.getByRole('menuitemradio', { name: 'Most visited' }).click();
-  const first = page.locator('.plot-card').first();
-  await expect(first.locator('.plot-card__open')).toHaveAttribute('data-plot-id', 'corridors-1');
-  await expect(first).toContainText('1 visitor in 30 days');
+  const sortBy = async (name) => {
+    // The menu stays open after a pick (its directions are in it).
+    if (!(await page.getByRole('menu').isVisible())) await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
+    await page.getByRole('menuitemradio', { name }).click();
+  };
+  const card = (i) => page.locator('.plot-card').nth(i);
+  const stats = (i) => card(i).locator('.plot-card__stats dd').allTextContents();
+
+  await sortBy('Recent visits');
+  await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[1]);
+  await expect(card(0).locator('.plot-card__rank')).toHaveText('Rank #1');
+  expect(await stats(0)).toEqual(['5', '10m', '5']); // visitors, time, today
+  await expect(card(1).locator('.plot-card__open')).toHaveAttribute('data-plot-id', 'corridors-1');
+  await expect(card(1).locator('.plot-card__rank')).toHaveText('Rank #2');
+  await expect(card(1).getByRole('definition').first()).toHaveText('1');
+  await expect(card(2).locator('.plot-card__open'), 'visited, but not lately').toHaveAttribute('data-plot-id', others[0]);
+  await expect(card(2).locator('.plot-card__rank'), 'no place').toHaveText('');
+  await expect(card(0).locator('.plot-card__status'), 'the numbers replace the status').toHaveCount(0);
+
+  // The columns line up down the list.
+  const lefts = await page.locator('.plot-card__stats').evaluateAll((els) => els.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().right)));
+  expect(new Set(lefts).size).toBe(1);
+
+  await sortBy('Lifetime visits');
+  await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[0]);
+  expect(await stats(0)).toEqual(['1,250', '10h', '0']); // visitors, time, last 30 days
+  await expect(card(0).getByRole('term')).toHaveText(['Visitors', 'Time', '30 days']);
+  await expect(card(2).locator('.plot-card__rank')).toHaveText('Rank #3');
+  await expect(card(3).locator('.plot-card__stats'), 'never visited: no numbers').toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('.plot-cards').screenshot({ path: 'test-results/leaderboard.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.plot-cards').screenshot({ path: 'test-results/leaderboard-phone.png' });
   await expectNoProblems(page);
   await page.context().close();
 });

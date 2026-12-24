@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
-import { recentLine } from '../lib/visits';
+import { shortDuration } from '../lib/visits';
 import './PlotCards.css';
 import './TagChips.css';
 
@@ -43,17 +43,45 @@ const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
 
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
-const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, showVisits, onSelectPlot }) {
+// A leaderboard card's numbers (12/24), in fixed-width columns so they line
+// up down the list: the one it's ranked by first, then the time spent in the
+// same period, then the other period's visitors. `by`: 'recent' or 'total'.
+// Nothing for a plot nobody has visited (it's at the bottom of the board).
+function VisitStats({ visits: v, by }) {
+  if (!v) return null;
+  const stats = by === 'total'
+    ? [['Visitors', v.total], ['Time', shortDuration(v.total_seconds)], ['30 days', v.recent]]
+    : [['Visitors', v.recent], ['Time', shortDuration(v.recent_seconds)], ['Today', v.today]];
+  return (
+    <dl className="plot-card__stats">
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{typeof value === 'number' ? value.toLocaleString('en') : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, board, rank,
+  onSelectPlot }) {
   const { shop, latest_report: report } = plot;
   const { title, owner } = names(shop);
   const listing = !dimmed && (searchTags || filterTags);
   const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
   const hasMatch = snippet || context || about || tags.length > 0;
   return (
-    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}`}>
+    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}${board ? ' plot-card--board' : ''}`}>
       {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
       <div className="plot-card__body">
         <div className="plot-card__row">
+          {/* Its place on the leaderboard (12/24); the column stays when it has none. */}
+          {board && (
+            <span className="plot-card__rank">
+              {rank ? <><span className="visually-hidden">Rank </span>#{rank}</> : null}
+            </span>
+          )}
           {shop?.icon && (
             // Beside the name, so screen readers skip it (alt="").
             <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
@@ -77,15 +105,13 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
               </p>
             )}
           </div>
-          {((shop && (report || shop.last_edit_at)) || showVisits) && (
+          {/* A leaderboard (12/24): its numbers in place of the status. */}
+          {board ? <VisitStats visits={plot.visits} by={board.by} /> : shop && (report || shop.last_edit_at) && (
             <div className="plot-card__status">
-              {shop && report && (
+              {report && (
                 <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
               )}
-              {/* Sorted by Most visited (12/23): the number it's sorted by, in
-                  place of the last edit. */}
-              {showVisits ? <p className="plot-card__age">{recentLine(plot.visits)}</p>
-                : shop?.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+              {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
             </div>
           )}
         </div>
@@ -127,7 +153,9 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
 // under the map (a new copy), and it must stay open there.
 const FIRST_CARDS = 40;
 
-function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, showVisits, onSelectPlot }) {
+// `board`: while sorted by a visit leaderboard, { by: 'recent' | 'total',
+// ranks: plot id -> place }; null otherwise.
+function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, onSelectPlot }) {
   const listRef = useRef(null);
   const shown = all ? rows : rows.slice(0, FIRST_CARDS);
   // Focus moves to the first card that wasn't there before, so keyboard and
@@ -146,7 +174,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
           const context = snippet ? null : tagMatch?.context;
           const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
           return (
-            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot} showVisits={showVisits}
+            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot} board={board} rank={board?.ranks.get(plot.id)}
               dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
               starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
               searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}

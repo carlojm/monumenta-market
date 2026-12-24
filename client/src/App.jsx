@@ -15,6 +15,7 @@ import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './l
 import { useFavorites } from './lib/favorites';
 import { createSearchIndex, getSearchResults } from './lib/search';
 import { defaultSort, sortPlots } from './lib/sort';
+import { VISIT_SORTS, visitRanks } from './lib/visits';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery';
 import { plotsResource, tagsResource, useResource } from './lib/resource';
 
@@ -139,6 +140,9 @@ function App() {
   // while searching (typing resets it: changeQuery).
   const searching = !!searchResults;
   const sort = pickedSort && (searching || pickedSort.key !== 'best') ? pickedSort : defaultSort(searching);
+  // A visit leaderboard sort (12/24): what it ranks by, and every plot's place.
+  const boardBy = VISIT_SORTS[sort.key];
+  const board = useMemo(() => (boardBy ? { by: boardBy, ranks: visitRanks(plots, boardBy) } : null), [plots, boardBy]);
   const rows = useMemo(() => sortPlots(filteredPlots, searchResults, { key: sort.key, reversed: sort.reversed }, starred),
     [filteredPlots, searchResults, sort.key, sort.reversed, starred]);
   const tagMatches = useMemo(() => filterMatches(filteredPlots, filters), [filteredPlots, filters]);
@@ -180,7 +184,7 @@ function App() {
         ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} showVisits={sort.key === 'visits'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} board={board} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>

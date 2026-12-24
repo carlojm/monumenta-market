@@ -14,8 +14,10 @@ export const SORTS = [
   { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
   { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'] },
   { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'] },
-  // Visitors in the last 30 days (12/23), all time to break ties.
-  { key: 'visits', label: 'Most visited', directions: ['Most first', 'Fewest first'] },
+  // The visit leaderboards (12/24): visitors in the last 30 days (all time
+  // breaks ties), or all time (the last 30 days break ties).
+  { key: 'visits', label: 'Recent visits', directions: ['Most first', 'Fewest first'] },
+  { key: 'lifetime', label: 'Lifetime visits', directions: ['Most first', 'Fewest first'] },
 ];
 
 export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'latest', reversed: false });
@@ -36,6 +38,7 @@ const compareBy = {
   name: (a, b) => displayName(a.shop).localeCompare(displayName(b.shop), undefined, { sensitivity: 'base' }),
   plot: (a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id, undefined, { numeric: true }),
   visits: (a, b) => b.visits.recent - a.visits.recent || b.visits.total - a.visits.total,
+  lifetime: (a, b) => b.visits.total - a.visits.total || b.visits.recent - a.visits.recent,
 };
 const hasValue = {
   latest: (p) => !!p.shop && lastUpdate(p) !== null,
@@ -44,6 +47,7 @@ const hasValue = {
   name: (p) => !!p.shop,
   plot: () => true,
   visits: (p) => !!p.visits,
+  lifetime: (p) => !!p.visits,
 };
 
 function sortGroup(list, sort) {
