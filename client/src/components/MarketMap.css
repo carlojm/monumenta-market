@@ -99,152 +99,239 @@
   z-index: 1;
 }
 
-.market-map__legend {
+/* The players' heads, over the squares, even a selected or hovered one. */
+.market-map .player-heads {
+  z-index: 2;
+}
+
+/* --- The board under the map (12/23, MapBoard): the key and an options
+   button on one line, and the options (who's online last) folding open. Same
+   width as the map; small, muted type; everything on a 4px rhythm. --- */
+.map-board {
+  max-width: 500px;
+  margin: 0 auto;
+  padding-block-start: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.map-board__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The key: a scale between its two ends, and the grey "nothing" swatch.
+   Fades in when it changes (Reports | Visitors). */
+.map-board__key {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 0.9rem;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
   padding: 0;
-  margin: 0.5rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  animation: map-board-in 160ms ease-out;
 }
 
-.market-map__legend li {
+.map-board__key li {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 6px;
 }
 
-.market-map__swatch {
+/* The grey's label as wide as its longer version (Vacant or unknown / No
+   visitors), so both keys are about the same size. The scale's ends hug it. */
+.map-board__none {
+  min-width: 16.5ch;
+}
+
+.map-board__scale {
   display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 1px;
+  width: 64px;
+  height: 12px;
+  border-radius: 2px;
 }
 
+.map-board__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
 
-/* Squares hidden: dim the color key, since nothing on the map uses it. */
-.market-map__legend--off .market-map__legend-item {
+/* Squares hidden: the key dims, since nothing on the map uses it. */
+.map-board__key--off {
   opacity: 0.4;
 }
 
-.market-map__toggle {
+.map-board__options {
   position: relative; /* for the touch margin */
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.8rem;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   color: var(--text-muted);
   background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
 }
 
-.market-map__toggle:hover {
+.map-board__options:hover,
+.map-board__options[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--code-bg);
+}
+
+/* Online, the options' last row: the names, wrapping. */
+.map-board__online {
+  gap: 4px 12px;
+}
+
+.map-board__online ul {
+  display: contents;
+  list-style: none;
+}
+
+.map-board__online li {
   color: var(--text);
 }
 
-/* The Xaero | Dynmap switch (12/23) and, under Dynmap, its freshness. */
-.market-map__source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  margin-block-start: 0.5rem;
-  font-size: 0.8rem;
+.map-board__label {
+  font-weight: 600;
   color: var(--text-muted);
 }
 
-.market-map__switch {
+/* In the options, each label on its control's first line (a switch is 32px). */
+.map-board__panel > .map-board__label {
+  display: flex;
+  align-items: center;
+  min-block-size: 32px;
+}
+
+/* The options: labels in one column, their controls in the next. */
+.map-board__panel {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 12px 16px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+  transition: opacity 160ms ease-out, translate 160ms ease-out;
+}
+
+@starting-style {
+  .map-board__panel {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+.map-board__control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-block-size: 32px;
+}
+
+.map-board__toggles {
+  gap: 8px;
+}
+
+/* Two-way switches: one outline, the picked half filled. The on/off
+   buttons (Toggle) are the same size and fill, each in its own outline, with
+   a tick when on. */
+.map-board__switch {
   display: inline-flex;
   border: 1px solid var(--border);
   border-radius: var(--radius-chip);
 }
 
-.market-map__switch button {
-  position: relative; /* for the touch margin below */
-  padding: 0.1rem 0.6rem;
-  font-size: 0.8rem;
+.map-board__switch button,
+.map-board__toggle {
+  position: relative; /* for the touch margin */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 72px;
+  min-block-size: 30px; /* 32 with the outline */
+  padding: 0 12px;
+  font-size: 0.8125rem;
   border: 0;
   border-radius: 0;
   background: none;
   color: var(--text-muted);
 }
 
-.market-map__switch button + button {
+.map-board__switch button + button {
   border-inline-start: 1px solid var(--border);
 }
 
-.market-map__switch button[aria-pressed='true'] {
+.map-board__switch button[aria-pressed='true'],
+.map-board__toggle[aria-pressed='true'] {
   background: var(--code-bg);
   color: var(--text);
 }
 
-.market-map__switch button:first-child {
+.map-board__switch button:has(svg) {
+  padding-inline: 10px 12px; /* an icon's side looks as wide as the word's */
+}
+
+.map-board__toggle {
+  min-width: 0;
+  padding-inline: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  min-block-size: 32px;
+}
+
+
+.map-board__toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.map-board__switch button:first-child {
   border-start-start-radius: inherit;
   border-end-start-radius: inherit;
 }
 
-.market-map__switch button:last-child {
+.map-board__switch button:last-child {
   border-start-end-radius: inherit;
   border-end-end-radius: inherit;
 }
 
-/* Touch: the switch and Hide look small, but tap at 36px tall (12/23), like
-   the card's report chips. */
+/* Touch: the small controls tap at 36px. */
 @media (pointer: coarse) {
-  .market-map__switch button::after,
-  .market-map__toggle::after {
+  .map-board__switch button::after,
+  .map-board__toggle::after,
+  .map-board__options::after {
     content: '';
     position: absolute;
     inset: calc((100% - var(--tap-target)) / 2) 0;
   }
-}
 
-/* Who's on the island (12/23): a fold under the map. */
-.market-map__players {
-  margin-block-start: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.market-map__players summary {
-  cursor: pointer;
-  padding-block: 0.25rem;
-}
-
-@media (pointer: coarse) {
-  .market-map__players summary {
-    padding-block: 0.5rem; /* 36px to tap */
+  .map-board__options::after {
+    inset: -2px;
   }
 }
 
-.market-map__players ul {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0;
-  margin: 0.25rem 0;
-  color: var(--text);
+@keyframes map-board-in {
+  from { opacity: 0; }
 }
 
-.market-map__players p {
-  margin: 0.25rem 0;
-}
+@media (prefers-reduced-motion: reduce) {
+  .map-board__key {
+    animation: none;
+  }
 
-.market-map__players-note {
-  font-size: 0.75rem;
-}
-
-/* The heatmap's key (12/23): the colour scale between "Fewer" and "More". */
-.market-map__heat {
-  display: inline-block;
-  width: 3.5rem;
-  height: 0.7rem;
-  border-radius: 1px;
+  .map-board__panel {
+    transition: none;
+  }
 }

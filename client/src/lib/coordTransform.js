@@ -38,3 +38,7 @@ export function plotCenter(x, z, isGuild) {
 export function blockPercent(x, z) {
   return { left: `${((x - ORIGIN.x) / IMG_WIDTH) * 100}%`, top: `${((z - ORIGIN.z) / IMG_HEIGHT) * 100}%` };
 }
+
+// A block position in blocks from the map image's top-left (the Locate
+// line's ends, 12/23).
+export const blockOffset = (x, z) => ({ x: x - ORIGIN.x, z: z - ORIGIN.z });

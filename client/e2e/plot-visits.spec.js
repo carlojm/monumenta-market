@@ -59,19 +59,40 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
   const square = (id) => page.locator(`.market-map__plot[aria-label$="(${id})"]`);
   const colorOf = (id) => square(id).evaluate((el) => el.style.getPropertyValue('--plot-color'));
   const before = await colorOf('corridors-1');
+  const legend = page.getByRole('list', { name: 'Map key' });
+  await expect(legend).toContainText('Inactive');
+  await expect(legend).toContainText('Vacant or unknown');
+  const keyWidth = (await legend.boundingBox()).width;
+  await page.getByRole('button', { name: 'Map options' }).click();
   const choice = page.getByRole('group', { name: 'Color squares by' });
-  await expect(choice.getByRole('button', { name: 'Status' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-pressed', 'true');
   await choice.getByRole('button', { name: 'Visitors' }).click();
-  const legend = page.locator('.market-map__legend');
-  await expect(legend).toContainText('Fewer');
+  await expect(legend).toContainText('Less');
   await expect(legend).toContainText('More');
   await expect(legend).toContainText('No visitors');
   const visited = await colorOf('corridors-1');
   expect(visited).not.toBe(before);
   expect(visited).toMatch(/^oklch/);
   expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a4c44');
+  expect(Math.abs((await legend.boundingBox()).width - keyWidth), 'both keys about the same size').toBeLessThan(40);
   await page.reload();
+  await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.getByRole('group', { name: 'Color squares by' }).getByRole('button', { name: 'Visitors' }))
     .toHaveAttribute('aria-pressed', 'true');
+
+  // Shop icons off: the bare colours, overlay still on; remembered.
+  const icons = page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Shop icons' });
+  await expect(icons).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.market-map__icon, .market-map__tag').first()).toBeAttached();
+  await icons.click();
+  await expect(page.locator('.market-map__icon, .market-map__tag')).toHaveCount(0);
+  await expect(square('corridors-1')).toBeVisible();
+  const overlay = page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Plot overlay' });
+  await overlay.click();
+  await expect(icons, 'nothing to hide without the overlay').toBeDisabled();
+  await overlay.click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Map options' }).click();
+  await expect(page.getByRole('button', { name: 'Shop icons' })).toHaveAttribute('aria-pressed', 'false');
   await expectNoProblems(page);
 });

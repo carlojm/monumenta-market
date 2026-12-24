@@ -10,6 +10,10 @@ import xaeroImage from '../assets/market_map.png';
 import { createResource, useResource } from './resource';
 
 const KEY = 'map_source';
+
+// When the bundled Xaero export was made (its commit, 9/15), for the map
+// options' "Xaero image, updated 3mo ago". Change it with the image.
+export const XAERO_DATE = '2026-09-15T22:21:31Z';
 const listeners = new Set();
 
 function read() {
