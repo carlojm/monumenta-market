@@ -121,7 +121,9 @@ test('a long change is cut to a few lines, and "more" shows the rest', async ({ 
   expect((await edit(server.as, 'ShopOwner', P, { stock: long })).status).toBe(201);
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/new');
-  const row = page.locator('.whats-new__group').first().locator('.shop-history__item').first();
+  // The change with the long list (the last test's bulk edit can share its
+  // second, so it isn't always the first group).
+  const row = page.locator('.whats-new__group .shop-history__item', { hasText: 'Line 20 of the new stock list' }).first();
   const more = row.getByRole('button', { name: 'more' });
   await expect(more).toBeVisible();
   const clamp = row.locator('.clamp');

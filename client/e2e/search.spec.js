@@ -115,6 +115,9 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
   await page.goto('/');
   await page.getByPlaceholder('Search shops').fill('lime');
   const rows = page.locator('.plot-card__open');
+  // The search lands a moment after typing (useDeferredValue); until then the
+  // old list also shows 40 cards and a Show all, so wait for its snippets.
+  await expect(page.locator('.plot-card__match mark').first()).toBeVisible();
   await expect(rows).toHaveCount(40); // the new search's first 40
   await showAll(page);
   await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
