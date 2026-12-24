@@ -3,6 +3,7 @@ import { Eye, EyeClosed, Footprints, NotebookPen, SlidersHorizontal } from 'luci
 import { useAccount } from '../lib/account';
 import { usePlayers } from '../lib/players';
 import PlayerHeads from './PlayerHeads';
+import { FollowStart } from './FollowMode';
 import { plotRect } from '../lib/coordTransform';
 import { XAERO_DATE, setMapSource, useMapImage } from '../lib/mapImage';
 import { timeAgo } from '../lib/reports';
@@ -120,7 +121,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
       </div>
       <MapBoard heat={heat} showSquares={showSquares} onSquares={toggleSquares} showIcons={showIcons} onIcons={toggleIcons}
         showPlayers={showPlayers} onPlayers={togglePlayers} colorBy={colorBy} onColors={pickColors} live={live}
-        showing={showing} dynmap={dynmap} />
+        showing={showing} dynmap={dynmap} me={account?.name} plots={plots} />
     </div>
   );
 }
@@ -194,7 +195,7 @@ function MapKey({ heat, off }) {
 // button on one line, and the options folding open under it (closed by
 // default, so the map stays the point), who's online last among them.
 function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayers, onPlayers, colorBy, onColors, live,
-  showing, dynmap }) {
+  showing, dynmap, me, plots }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="map-board">
@@ -215,6 +216,12 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
           <div className="map-board__control">
             <Switch label="Color squares by" value={colorBy} onChange={onColors}
               options={MODES} />
+            {/* What the colours mean (12/24), on its own line under the switch. */}
+            <span className="map-board__note map-board__note--line">
+              {colorBy === 'visits'
+                ? 'Plot overlay squares are colored based on Dynmap data fetched twice a minute'
+                : 'Plot overlay squares are colored based on player reported shop activity'}
+            </span>
           </div>
           <span className="map-board__label" id="map-show">Show</span>
           <div className="map-board__control map-board__toggles" role="group" aria-labelledby="map-show">
@@ -244,6 +251,15 @@ function MapBoard({ heat, showSquares, onSquares, showIcons, onIcons, showPlayer
                   <ul aria-labelledby="map-online">{live.players.map((p) => <li key={p.name}>{p.name}</li>)}</ul>
                 ) : <span>None</span>}
               </div>
+              {/* Follow mode (12/24): for a signed-in player with a linked name. */}
+              {me && (
+                <>
+                  <span className="map-board__label">Follow</span>
+                  <div className="map-board__control">
+                    <FollowStart name={me} players={live.players} plots={plots} />
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

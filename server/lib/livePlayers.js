@@ -10,8 +10,12 @@
 // visitors' browsers never contact Monumenta's map site; they're cached in
 // memory for a day.
 //
+// Follow mode (12/24) can ask for a read now (refreshLivePlayers), at most
+// once every 10 seconds for everyone together.
+//
 // Tests point DYNMAP_URL at a fake Dynmap and shorten the timings
-// (PLAYERS_POLL_MS, PLAYERS_BOOST_MS); in TEST_MODE nothing reaches the real one.
+// (PLAYERS_POLL_MS, PLAYERS_BOOST_MS, PLAYERS_REFRESH_MS); in TEST_MODE
+// nothing reaches the real one.
 
 import { TEST_MODE } from './env.js';
 
@@ -22,6 +26,7 @@ export const playersEnabled = enabled;
 const POLL_MS = Number(process.env.PLAYERS_POLL_MS) || 30_000;
 const BOOST_POLL_MS = Number(process.env.PLAYERS_BOOST_MS) || 3_000;
 const BOOST_FOR_MS = 30_000;
+const REFRESH_MIN_MS = Number(process.env.PLAYERS_REFRESH_MS) || 10_000;
 const TIMEOUT_MS = 8_000;
 const FACE_TTL_MS = 24 * 60 * 60 * 1000;
 const FACE_MAX_BYTES = 16 * 1024;
@@ -73,17 +78,22 @@ async function poll() {
 
 let failures = 0;
 let polling = false; // a read is under way (timer is then null)
+let reading = null; // that read's promise, for a refresh to wait on
+let lastRead = 0; // when the last read started (ms)
 async function loop() {
   timer = null;
   polling = true;
+  lastRead = Date.now();
   try {
-    await poll();
+    reading = poll();
+    await reading;
     failures = 0;
   } catch (err) {
     // One line per run of failures, not one every 30 seconds.
     if (failures++ === 0) console.warn(`Live players: Dynmap didn't answer (${err.message})`);
   }
   polling = false;
+  reading = null;
   timer = setTimeout(loop, Date.now() < boostUntil ? BOOST_POLL_MS : POLL_MS);
 }
 
@@ -104,6 +114,20 @@ export function boostLivePlayers() {
     clearTimeout(timer);
     timer = setTimeout(loop, 0);
   }
+}
+
+// A read now (follow mode's refresh button, 12/24), unless one started in
+// the last 10 seconds: then the list from it is fresh enough. A read under
+// way is waited for. Resolves once the list is as fresh as it'll get.
+export async function refreshLivePlayers() {
+  if (!enabled) return;
+  if (reading) {
+    await reading.catch(() => {});
+    return;
+  }
+  if (Date.now() - lastRead < REFRESH_MIN_MS || !timer) return;
+  clearTimeout(timer);
+  await loop();
 }
 
 // --- Faces ---

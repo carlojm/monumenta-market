@@ -41,7 +41,7 @@
   position: absolute;
   inset: -25%;
   z-index: -1;
-  background: #e0453a;
+  background: var(--you);
   border-radius: 50% 50% 50% 0;
   rotate: -45deg;
   /* A thin dark edge, so it reads on sand and grass alike. */

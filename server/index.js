@@ -13,7 +13,7 @@ import { requireModerator } from './middleware/adminAuth.js';
 import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
 import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
-import { NAME, boostLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
+import { NAME, boostLivePlayers, refreshLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
 import { startPlotVisits, visitsByPlot } from './lib/plotVisits.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
@@ -180,8 +180,10 @@ app.get('/api/map-image', (req, res) => res.json({ image: mapImage() }));
 // Players on the market island right now (12/23, lib/livePlayers.js):
 // {players: [{name, x, z}], at}. ?live=1 (the Locate popup) polls Dynmap
 // faster for the next 30 seconds.
-app.get('/api/players', (req, res) => {
+app.get('/api/players', async (req, res) => {
   if (req.query.live === '1') boostLivePlayers();
+  // Follow mode's refresh (12/24): a read now, at most every 10 seconds.
+  if (req.query.refresh === '1') await refreshLivePlayers();
   res.json(livePlayers());
 });
 

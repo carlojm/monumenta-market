@@ -260,6 +260,11 @@
   min-block-size: 32px;
 }
 
+/* A note on its own line under its control (Mode's, 12/24). */
+.map-board__note--line {
+  flex-basis: 100%;
+}
+
 .map-board__toggles {
   gap: 8px;
 }

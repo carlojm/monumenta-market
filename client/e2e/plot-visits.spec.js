@@ -72,12 +72,13 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
   await sortBy('Recent visits');
   await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[1]);
   await expect(card(0).locator('.plot-card__rank')).toHaveText('Rank #1');
-  expect(await stats(0)).toEqual(['5', '10m', '5']); // visitors, time, today
+  expect(await stats(0)).toEqual(['5', '10m', '5']); // 30 days, time, today
+  await expect(card(0).getByRole('term')).toHaveText(['30 days', 'Time', 'Today']);
   await expect(card(1).locator('.plot-card__open')).toHaveAttribute('data-plot-id', 'corridors-1');
   await expect(card(1).locator('.plot-card__rank')).toHaveText('Rank #2');
   await expect(card(1).getByRole('definition').first()).toHaveText('1');
   await expect(card(2).locator('.plot-card__open'), 'visited, but not lately').toHaveAttribute('data-plot-id', others[0]);
-  await expect(card(2).locator('.plot-card__rank'), 'no place').toHaveText('');
+  await expect(card(2).locator('.plot-card__rank'), 'no place').toHaveCount(0);
   await expect(card(0).locator('.plot-card__status'), 'the numbers replace the status').toHaveCount(0);
 
   // The columns line up down the list.
@@ -86,14 +87,18 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
 
   await sortBy('Lifetime visits');
   await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[0]);
-  expect(await stats(0)).toEqual(['1,250', '10h', '0']); // visitors, time, last 30 days
-  await expect(card(0).getByRole('term')).toHaveText(['Visitors', 'Time', '30 days']);
+  expect(await stats(0)).toEqual(['1,250', '10h']); // all time, time
+  await expect(card(0).getByRole('term')).toHaveText(['All time', 'Time']);
   await expect(card(2).locator('.plot-card__rank')).toHaveText('Rank #3');
   await expect(card(3).locator('.plot-card__stats'), 'never visited: no numbers').toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('.plot-cards').screenshot({ path: 'test-results/leaderboard.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.plot-cards').screenshot({ path: 'test-results/leaderboard-phone.png' });
+  // A phone has room for the numbers beside the name (the place is a badge, 12/24).
+  const box = await card(0).locator('.plot-card__stats').boundingBox();
+  const name = await card(0).locator('.plot-card__open').boundingBox();
+  expect(Math.abs((box.y + box.height / 2) - (name.y + name.height / 2)), 'same line').toBeLessThan(16);
   await expectNoProblems(page);
   await page.context().close();
 });

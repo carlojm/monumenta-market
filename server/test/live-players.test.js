@@ -10,11 +10,13 @@ import { apiFor, readDb } from './helpers/api.js';
 
 let players = [];
 let polls = 0;
+let lastPoll = 0;
 const face = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
 
 const dynmap = http.createServer((req, res) => {
   if (req.url === '/standalone/dynmap_Project_Epic-plots.json') {
     polls++;
+    lastPoll = Date.now();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ players, currentcount: players.length }));
   }
@@ -36,6 +38,7 @@ before(async () => {
   await new Promise((resolve) => { dynmap.listen(0, '127.0.0.1', resolve); });
   server = await startServer({ env: {
     DYNMAP_URL: `http://127.0.0.1:${dynmap.address().port}`, PLAYERS_POLL_MS: '1500', PLAYERS_BOOST_MS: '100',
+    PLAYERS_REFRESH_MS: '500',
   } });
   as = apiFor(server);
 });
@@ -46,6 +49,21 @@ test('only players on the island, sorted by name', async () => {
   for (let i = 0; i < 50 && !body?.at; i++) { body = (await as(null).get('/api/players')).body; await wait(50); }
   assert.deepEqual(body.players, [{ name: 'Renko_Usami', x: -642, z: 1067 }, { name: 'zed', x: -600, z: 1000 }]);
   assert.ok(body.at);
+});
+
+// Follow mode (12/24): a read now, answered with its list; not again within
+// the limit (10 seconds; 0.5 here), however many ask.
+test('?refresh=1 reads now, at most once per limit', async () => {
+  while (Date.now() - lastPoll > 300) await wait(20); // just after a regular read
+  await wait(600);
+  players.push(at('Newcomer', -650, 1000));
+  const before = polls;
+  const body = (await as(null).get('/api/players?refresh=1')).body;
+  assert.equal(polls - before, 1, 'one read');
+  assert.ok(body.players.some((p) => p.name === 'Newcomer'), 'answered with the new list');
+  await Promise.all([1, 2, 3].map(() => as(null).get('/api/players?refresh=1')));
+  assert.equal(polls - before, 1, 'none again so soon');
+  players.pop();
 });
 
 test('?live=1 polls faster for a while', async () => {

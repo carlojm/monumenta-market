@@ -1,8 +1,9 @@
 // Players on the market island right now (12/23, server/lib/livePlayers.js).
 // Read every 30 seconds while a map is on screen and the tab is visible;
 // boostPlayers() (the Locate popup opening) reads every 3 seconds for the
-// next 30, and asks the server to poll Dynmap faster too. Nothing here is
-// saved: the list only lives in memory.
+// next 30, and asks the server to poll Dynmap faster too. refreshPlayers()
+// (follow mode's button, 12/24) asks for a read now. Nothing here is saved:
+// the list only lives in memory.
 //
 // A tiny store for useSyncExternalStore: polling starts with the first
 // listener (a map appearing) and stops with the last, so no effect is needed.
@@ -48,7 +49,7 @@ function onVisibility() {
   }
 }
 
-function subscribe(listener) {
+export function subscribePlayers(listener) {
   listeners.add(listener);
   if (listeners.size === 1) {
     document.addEventListener('visibilitychange', onVisibility);
@@ -70,6 +71,21 @@ export function boostPlayers() {
   load();
 }
 
-export const usePlayers = () => useSyncExternalStore(subscribe, () => snapshot, () => EMPTY);
+// A read now (the server reads Dynmap at most once every 10 seconds).
+export async function refreshPlayers() {
+  try {
+    const res = await fetch('/api/players?refresh=1');
+    if (res.ok) {
+      snapshot = await res.json();
+      listeners.forEach((l) => l());
+    }
+  } catch {
+    // offline for a moment: the regular reads carry on
+  }
+}
+
+export const getPlayers = () => snapshot;
+
+export const usePlayers = () => useSyncExternalStore(subscribePlayers, getPlayers, () => EMPTY);
 
 export const faceUrl = (name) => `/api/players/face/${encodeURIComponent(name)}`;

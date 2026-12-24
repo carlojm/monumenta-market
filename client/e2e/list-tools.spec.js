@@ -54,6 +54,46 @@ test('zone filter: any guild zone, and "is none of"', async ({ browser }) => {
   await expectNoProblems(page);
 });
 
+// Status (12/24): every activity and lock, vacant and not reported, with
+// any / all / none like tags.
+test('status filter: all of Active and Locked, and "is none of"', async ({ browser }) => {
+  await report('cyan-3', 'active', 'locked');
+  await report('cyan-4', 'active', 'unlocked');
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Status' }).click();
+  const popup = page.locator('.filters__popup');
+  // Every card, past the first 40 when there are more.
+  const allIds = async () => {
+    await page.waitForTimeout(100);
+    const more = page.getByRole('button', { name: /^Show all \(\d+\)$/ });
+    if (await more.isVisible()) await more.click();
+    return ids(page);
+  };
+  // Show all is outside the popup, so it closes it.
+  const reopen = async () => { if (!(await popup.isVisible())) await page.locator('.filters__chip-label').click(); };
+  await expect(popup.getByRole('button')).toHaveText(['Is any of', 'Is all of', 'Is none of', '', 'Active', 'Inactive', 'WIP',
+    'Unclear', 'Unlocked', 'Locked', 'Vacant', 'Not reported']);
+  await popup.getByRole('button', { name: 'Active', exact: true }).click();
+  await popup.getByRole('button', { name: 'Locked', exact: true }).click();
+  let shown = await allIds();
+  expect(shown, 'any of: active or locked').toEqual(expect.arrayContaining(['cyan-3', 'cyan-4']));
+  await reopen();
+  await popup.getByRole('button', { name: 'Is all of' }).click();
+  await expect(page.locator('.filters__chip-label')).toHaveText('Status: all of Active, Locked');
+  shown = await allIds();
+  expect(shown).toContain('cyan-3');
+  expect(shown, 'active but unlocked').not.toContain('cyan-4');
+  await reopen();
+  await popup.getByRole('button', { name: 'Is none of' }).click();
+  await expect(page.locator('.filters__chip-label')).toHaveText('Status: not Active, Locked');
+  shown = await allIds();
+  expect(shown).not.toContain('cyan-3');
+  expect(shown).not.toContain('cyan-4');
+  await expectNoProblems(page);
+});
+
 test('the default sort is Last update: a page edit or a report, whichever is newer', async ({ browser }) => {
   await report('cyan-1', 'active', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
@@ -65,6 +105,13 @@ test('the default sort is Last update: a page edit or a report, whichever is new
   await expect(sorts.first()).toHaveAttribute('aria-checked', 'true');
   await expect(sorts.nth(1)).toHaveText('Last page edit');
   await expect(sorts.nth(2)).toHaveText('Last status update');
+  // Lines between the groups (12/24): by time, by visits, by name or place.
+  await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(2);
+  await expect(sorts).toHaveText(['Last update', 'Last page edit', 'Last status update', 'Recent visits', 'Lifetime visits', 'Name',
+    'Zone and plot']);
+  // Zone and plot says where each one is.
+  await sorts.last().click();
+  await expect(page.locator('.plot-card').first().locator('.plot-card__status')).toContainText(/, plot \d+$/);
   await expectNoProblems(page);
 });
 

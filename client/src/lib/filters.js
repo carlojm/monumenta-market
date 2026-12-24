@@ -1,7 +1,10 @@
 // Filters on the plot list. A plot has to pass every filter (AND). Kinds:
 //   { type: 'tags', mode, tagIds }  "any" is OR, "all" is AND, "none" leaves out
 //                                   plots with any of the tags
-//   { type: 'status', values }      map status (the legend's colors), any of
+//   { type: 'status', mode, values } the latest report's parts (STATUS_OPTIONS):
+//                                   "any" keeps plots with any of them, "all"
+//                                   only those with every one (Active and
+//                                   Locked), "none" leaves them out
 //   { type: 'zone', mode, values }  zone names, or every guild or personal
 //                                   zone (ZONE_GROUPS); "any" keeps plots in
 //                                   any of them, "none" leaves those out
@@ -12,7 +15,7 @@
 //   { type: 'starred' }             only the shops starred in this browser
 // A filter with nothing chosen yet doesn't filter anything.
 
-import { MAP_CATEGORIES, mapCategory } from './plots';
+import { ACTIVITY_LABELS } from './plots';
 import { textSnippet } from './search';
 import { findTerm } from './tagSuggestions';
 
@@ -26,6 +29,12 @@ export const TAG_MODES = [
   { key: 'any', label: 'Has any of' },
   { key: 'all', label: 'Has all of' },
   { key: 'none', label: 'Has none of' },
+];
+
+export const STATUS_MODES = [
+  { key: 'any', label: 'Is any of' },
+  { key: 'all', label: 'Is all of' },
+  { key: 'none', label: 'Is none of' },
 ];
 
 export const ZONE_MODES = [
@@ -48,17 +57,30 @@ export const QUICK_FILTERS = [
   { type: 'starred', menu: 'Only starred shops', chip: 'Only starred shops' },
 ];
 
-// The legend's grey also covers WIP, unclear and never-reported shops.
-export const STATUS_OPTIONS = MAP_CATEGORIES.map((c) => ({
-  ...c,
-  label: c.key === 'quiet' ? 'Vacant, WIP or unclear' : c.label,
-}));
+// The status filter's choices (12/24), in groups: the activity, the lock,
+// then plots with no shop and shops nobody has reported on.
+export const STATUS_GROUPS = [
+  ['active', 'inactive', 'wip', 'unclear'].map((key) => ({ key, label: ACTIVITY_LABELS[key] })),
+  [{ key: 'unlocked', label: 'Unlocked' }, { key: 'locked', label: 'Locked' }],
+  [{ key: 'vacant', label: 'Vacant' }, { key: 'unreported', label: 'Not reported' }],
+];
+export const STATUS_OPTIONS = STATUS_GROUPS.flat();
+
+// A plot's parts, as STATUS_OPTIONS keys: "vacant" for no shop (or an old
+// vacant report), "unreported" for a shop with no report, otherwise its
+// latest report's activity and lock.
+function statusParts(plot) {
+  if (!plot.shop) return ['vacant'];
+  const r = plot.latest_report;
+  if (!r) return ['unreported'];
+  return [r.activity, r.lock].filter(Boolean);
+}
 
 let nextId = 1;
 export function newFilter(type) {
   const id = nextId++;
   if (type === 'tags') return { id, type, mode: 'any', tagIds: [] };
-  if (type === 'zone') return { id, type, mode: 'any', values: [] };
+  if (type === 'zone' || type === 'status') return { id, type, mode: 'any', values: [] };
   if (!hasChoices(type)) return { id, type };
   return { id, type, values: [] };
 }
@@ -78,7 +100,12 @@ export function isActive(filter) {
 function passes(plot, filter, starred) {
   if (!isActive(filter)) return true;
   switch (filter.type) {
-    case 'status': return filter.values.includes(mapCategory(plot));
+    case 'status': {
+      const parts = statusParts(plot);
+      if (filter.mode === 'all') return filter.values.every((v) => parts.includes(v));
+      const any = filter.values.some((v) => parts.includes(v));
+      return filter.mode === 'none' ? !any : any;
+    }
     case 'zone': {
       const any = filter.values.some((v) => inZone(plot, v));
       return filter.mode === 'none' ? !any : any;
@@ -136,14 +163,16 @@ const listNames = (names) => names.slice(0, 2).join(', ') + (names.length > 2 ? 
 const zoneLabel = (value) => ZONE_GROUPS.find((g) => g.key === value)?.label ?? value;
 
 // "Tags: has any of Rental, Stonk Market +2", "Status: Active, Locked",
-// "Zone: White", "Zone: not Ephemeral"
+// "Status: all of Active, Locked", "Status: not WIP", "Zone: White",
+// "Zone: not Ephemeral"
 export function filterLabel(filter, catalog) {
   const { label } = FILTER_TYPES.find((t) => t.type === filter.type) ?? {};
   const quick = QUICK_FILTERS.find((q) => q.type === filter.type);
   if (quick) return quick.chip;
   if (!isActive(filter)) return `${label}: choose…`;
   if (filter.type === 'status') {
-    return `Status: ${listNames(filter.values.map((v) => STATUS_OPTIONS.find((o) => o.key === v).label))}`;
+    const names = listNames(filter.values.map((v) => STATUS_OPTIONS.find((o) => o.key === v).label));
+    return `Status: ${{ any: '', all: 'all of ', none: 'not ' }[filter.mode]}${names}`;
   }
   if (filter.type === 'zone') {
     return `Zone: ${filter.mode === 'none' ? 'not ' : ''}${listNames(filter.values.map(zoneLabel))}`;

@@ -1,0 +1,77 @@
+/* Follow mode (12/24, FollowMode.jsx). While it's on, its controls (a
+   refresh and End follow) are one joined pair in the heatmap's gold
+   (--follow), the one thing on screen filled with it. */
+.follow-controls {
+  display: inline-flex;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+.follow-controls button {
+  display: inline-grid;
+  place-items: center;
+  block-size: 2rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 0;
+  background: var(--follow);
+  color: var(--accent-contrast);
+}
+
+.follow-controls .follow-controls__refresh {
+  inline-size: 2.25rem;
+  padding-inline: 0.25rem 0;
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+}
+
+/* A hairline between the two. */
+.follow-controls .follow-controls__end {
+  border-inline-start: 1px solid rgb(0 0 0 / 0.2);
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+}
+
+.follow-controls button:hover {
+  background: var(--follow-hover);
+}
+
+.follow-controls .follow-controls__refresh:disabled {
+  cursor: default;
+  color: rgb(0 0 0 / 0.35);
+}
+
+.follow-controls .follow-controls__refresh:disabled:hover {
+  background: var(--follow);
+}
+
+/* On a shop page: pinned to the top left of the card, over the banner, and
+   it stays there while the card scrolls (sticky, no height of its own, like
+   the sheet's grab handle). */
+.follow-controls__pin {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  block-size: 0;
+  margin: -1rem -1.25rem 0; /* up over the card's padding */
+}
+
+/* Phones: the card is its own scroller, and sticky stops at its padding,
+   so -1rem lets it reach the card's top, level with the round buttons. */
+.plot-detail__dialog .follow-controls__pin {
+  top: -1rem;
+}
+
+.follow-controls__pin .follow-controls {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .follow-controls button {
+    block-size: var(--tap-target);
+  }
+}

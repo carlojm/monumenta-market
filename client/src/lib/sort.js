@@ -7,17 +7,19 @@
 import { displayName } from './plots';
 import { parseUtc } from './reports';
 
+// `group`: the menu puts a line between groups (12/24): by time, by visits,
+// by name or place.
 export const SORTS = [
-  { key: 'best', label: 'Best match', searchOnly: true },
-  { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'] },
-  { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'] },
-  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
-  { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'] },
-  { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'] },
+  { key: 'best', label: 'Best match', searchOnly: true, group: 'time' },
+  { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'], group: 'time' },
+  { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'], group: 'time' },
+  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'], group: 'time' },
   // The visit leaderboards (12/24): visitors in the last 30 days (all time
   // breaks ties), or all time (the last 30 days break ties).
-  { key: 'visits', label: 'Recent visits', directions: ['Most first', 'Fewest first'] },
-  { key: 'lifetime', label: 'Lifetime visits', directions: ['Most first', 'Fewest first'] },
+  { key: 'visits', label: 'Recent visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  { key: 'lifetime', label: 'Lifetime visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'], group: 'place' },
+  { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'], group: 'place' },
 ];
 
 export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'latest', reversed: false });

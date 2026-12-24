@@ -12,6 +12,7 @@ import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
 import MiniMap from './MiniMap';
+import { FollowControls } from './FollowMode';
 import { duration, todayLine } from '../lib/visits';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
@@ -801,6 +802,8 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   // (phones): a bottom sheet dialog over the page.
   const content = (
       <>
+        {/* Following (12/24): the refresh and End follow, pinned top left. */}
+        {!editing && <FollowControls over />}
         {/* Notion-style: a banner edge to edge at the top (the screenshots, or
             the shop's color), the shop's icon overlapping its bottom edge, the
             name below. Until the full page loads, the list's count keeps the
