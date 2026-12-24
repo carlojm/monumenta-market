@@ -20,11 +20,13 @@ export const DESKTOP = { viewport: { width: 1280, height: 900 } };
 
 // One server and database for the whole file, serving the site and the API.
 // The tests in the file run in order and share it.
-export function serverForFile() {
+// `env()`: more settings for the server, read when it starts (e.g. the
+// address of a fake service a spec starts in an earlier beforeAll).
+export function serverForFile({ env = () => ({}) } = {}) {
   const server = {};
   test.describe.configure({ mode: 'serial' });
   test.beforeAll(async () => {
-    const started = await startServer({ env: { CLIENT_DIST } });
+    const started = await startServer({ env: { CLIENT_DIST, ...env() } });
     Object.assign(server, started, { as: apiFor(started) });
   });
   test.afterAll(() => server.stop?.());
@@ -48,6 +50,12 @@ export async function pageAs(browser, server, name, options = PHONE) {
 
 // `statuses`: answers the test expects, which the browser also logs, e.g. a
 // 409 when the page changed while editing.
+// The list shows its first 40 cards, then "Show all (N)" (12/23). Tests that
+// need every card press it.
+export async function showAll(page) {
+  await page.getByRole('button', { name: /^Show all \(\d+\)$/ }).click();
+}
+
 export function expectNoProblems(page, { statuses = [] } = {}) {
   const expected = (m) => statuses.some((s) => m.includes(`status of ${s} `));
   expect(page.problems.filter((m) => !expected(m)), 'console errors or warnings').toEqual([]);

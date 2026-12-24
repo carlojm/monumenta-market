@@ -107,17 +107,69 @@ export function createSchema() {
   `);
 
   // Comment accuracy votes from linked accounts. A comment's status is its
-  // latest vote; every vote is kept. Deleting a comment deletes its votes.
+  // latest vote; every vote is kept. Deleting a comment deletes its votes;
+  // deleting an account keeps them without a name (12/23), so statuses stay.
   db.exec(`
     CREATE TABLE IF NOT EXISTS comment_votes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
-      account_id INTEGER NOT NULL REFERENCES accounts(id),
+      account_id INTEGER REFERENCES accounts(id), -- NULL once the voter deletes their account
       vote TEXT NOT NULL,                        -- 'accurate' | 'outdated'
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
-    CREATE INDEX IF NOT EXISTS comment_votes_comment ON comment_votes(comment_id, created_at);
   `);
+  allowNullVoter();
+
+  // Foot traffic per plot (12/23, lib/plotVisits.js): numbers only, never
+  // names. A row per plot per day (90 days) and lifetime totals; each with
+  // the shop's owner and maintainers (_all) and without. No REFERENCES, so
+  // the plots.json loader can rebuild plots.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS plot_visits (
+      plot_id TEXT NOT NULL,
+      day TEXT NOT NULL,                       -- YYYY-MM-DD, UTC
+      visitors INTEGER NOT NULL DEFAULT 0,
+      seconds INTEGER NOT NULL DEFAULT 0,
+      visitors_all INTEGER NOT NULL DEFAULT 0,
+      seconds_all INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (plot_id, day)
+    );
+    CREATE TABLE IF NOT EXISTS plot_visits_total (
+      plot_id TEXT PRIMARY KEY,
+      visitors INTEGER NOT NULL DEFAULT 0,
+      seconds INTEGER NOT NULL DEFAULT 0,
+      visitors_all INTEGER NOT NULL DEFAULT 0,
+      seconds_all INTEGER NOT NULL DEFAULT 0,
+      since TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // The Dynmap map image (12/23, lib/dynmapMap.js): each saved image, newest
+  // last. checked_at moves on each daily run, even when nothing changed.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS map_images (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      storage_key TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      checked_at TEXT
+    );
+  `);
+
+  // Report a problem (12/23): anonymous, never tied to an account. plot_id has
+  // no REFERENCES on purpose: the plots.json loader drops and rebuilds plots,
+  // and these must outlive that. The email is optional, shown only to admins,
+  // and cleared when the problem is resolved.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS problems (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message TEXT NOT NULL,
+      plot_id TEXT,
+      email TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      resolved_at TEXT
+    );
+  `);
+  db.exec('CREATE INDEX IF NOT EXISTS comment_votes_comment ON comment_votes(comment_id, created_at)');
 
   // Private record of staff actions, comment activity and page revisions
   // (staff only). account_id is NULL when the emergency ADMIN_TOKEN was used.
@@ -309,6 +361,30 @@ export function createSchema() {
         json_extract(r.proposed, '$.icon_id') = images.id
         OR EXISTS (SELECT 1 FROM json_each(r.proposed, '$.image_ids') j WHERE j.value = images.id)))
   `);
+}
+
+// Databases from before 12/23 have comment_votes.account_id NOT NULL. SQLite
+// can't loosen that in place, so the table is copied once into the new shape
+// (same rows, same ids). The old code still runs on the new table.
+function allowNullVoter() {
+  const voter = db.prepare('PRAGMA table_info(comment_votes)').all().find((c) => c.name === 'account_id');
+  if (!voter?.notnull) return;
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE comment_votes_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+        account_id INTEGER REFERENCES accounts(id),
+        vote TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO comment_votes_new (id, comment_id, account_id, vote, created_at)
+        SELECT id, comment_id, account_id, vote, created_at FROM comment_votes;
+      DROP TABLE comment_votes;
+      ALTER TABLE comment_votes_new RENAME TO comment_votes;
+    `);
+  })();
+  console.log('db: comment_votes.account_id may be empty now');
 }
 
 // CREATE TABLE IF NOT EXISTS never changes an existing table, so new columns

@@ -118,8 +118,47 @@
   block-size: 100%;
 }
 
-/* On the whole island the plot is tiny: a bigger, thicker circle. */
+/* On the whole island the plot is tiny: a bigger, thicker circle of its
+   own (MiniMap.jsx: Ring), instead of the square's. */
 .mini-map__whole .mini-map__plot--here::after {
-  inset: -150%;
-  border-width: 3px;
+  content: none;
+}
+
+.mini-map__ring {
+  position: absolute;
+  z-index: 2;
+  border: 3px solid var(--ring-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+/* Locate's line from you to the shop (12/23), in the shop circle's colour
+   with a thin dark edge: over the squares, under the shop's circle and the
+   heads, so its ends tuck under both. */
+.mini-map__whole .player-heads {
+  z-index: 3;
+}
+
+.mini-map__route {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mini-map__route line {
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+
+.mini-map__route-edge {
+  stroke: rgb(0 0 0 / 0.7);
+  stroke-width: 5px;
+}
+
+.mini-map__route-line {
+  stroke-width: 3px;
 }

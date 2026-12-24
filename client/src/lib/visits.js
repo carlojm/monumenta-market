@@ -1,0 +1,58 @@
+// Foot traffic per plot (12/23, server/lib/plotVisits.js): the words and
+// colours for it. A plot's `visits` (null when nobody has visited) is
+// { today, recent, total, recent_seconds, total_seconds }, without the
+// shop's owner and maintainers; recent is the last 30 days.
+
+// "45m", "3h 20m".
+export function duration(seconds) {
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const rest = mins % 60;
+  return `${Math.floor(mins / 60)}h${rest ? ` ${rest}m` : ''}`;
+}
+
+// The card's first line: "14 people stopped by today".
+export function todayLine(v) {
+  if (!v?.today) return 'Nobody yet today';
+  return `${v.today} ${v.today === 1 ? 'person' : 'people'} stopped by today`;
+}
+
+// The leaderboards' time (12/24), short so the columns stay narrow: "45m",
+// "3.5h", "312h".
+export function shortDuration(seconds) {
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const hours = mins / 60;
+  return hours < 10 ? `${Math.round(hours * 10) / 10}h` : `${Math.round(hours)}h`;
+}
+
+// The leaderboards' sorts (lib/sort.js) and what each ranks by.
+export const VISIT_SORTS = { visits: 'recent', lifetime: 'total' };
+
+// Each visited plot's place on a leaderboard, across the whole market (so
+// a filter or a star doesn't change it): { plot id -> 1, 2, 2, 4 ... }, equal
+// numbers sharing a place. `by`: 'recent' or 'total'.
+export function visitRanks(plots, by) {
+  const ranked = plots.filter((p) => p.visits?.[by]).sort((a, b) => b.visits[by] - a.visits[by]);
+  const ranks = new Map();
+  ranked.forEach((p, i) => {
+    const prev = ranked[i - 1];
+    ranks.set(p.id, prev && prev.visits[by] === p.visits[by] ? ranks.get(prev.id) : i + 1);
+  });
+  return ranks;
+}
+
+// The heatmap (12/23): one warm colour, darker for fewer visitors in the last
+// 30 days, brighter for more. Square roots, so one very busy plot doesn't
+// make every other one look empty. Plots nobody visited stay grey.
+export const NO_VISITS_COLOR = '#4a4c44';
+const heat = (t) => `oklch(${(0.42 + 0.46 * t).toFixed(3)} ${(0.09 + 0.09 * t).toFixed(3)} ${(40 + 45 * t).toFixed(1)})`;
+export const HEAT_SCALE = [0, 0.25, 0.5, 0.75, 1].map(heat); // the legend's gradient
+
+export function heatColor(plot, max) {
+  const n = plot.visits?.recent ?? 0;
+  if (!n || !max) return NO_VISITS_COLOR;
+  return heat(Math.sqrt(n) / Math.sqrt(max));
+}
+
+export const maxRecent = (plots) => Math.max(0, ...plots.map((p) => p.visits?.recent ?? 0));

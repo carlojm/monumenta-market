@@ -43,3 +43,27 @@ test('every page ends with the footer; on desktop\'s map view, just below the pa
   await expect(page.getByRole('contentinfo')).toBeVisible();
   await page.context().close();
 });
+
+for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+  test(`Terms and Privacy, from the footer and About (${size})`, async ({ browser }) => {
+    const page = await pageAs(browser, server, null, options);
+    await page.goto('/about');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    for (const [link, heading, path] of [['Terms', 'Terms of Service', '/terms'], ['Privacy', 'Privacy policy', '/privacy']]) {
+      await page.getByRole('contentinfo').getByRole('link', { name: link, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      const main = page.getByRole('main');
+      await expect(main.getByRole('heading', { level: 2, name: heading })).toBeVisible();
+      await expect(main.getByText(/^Last updated: /)).toBeVisible();
+      await expect(main.getByRole('link', { name: 'CC BY 4.0' }), 'the license credit').toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+      await expect(main.getByRole('link', { name: 'Report a problem' }).first()).toHaveAttribute('href', '/report');
+      await expect(main, 'the age line').toContainText('13');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, 'no sideways scroll').toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `test-results/${link.toLowerCase()}-${size}.png`, fullPage: true });
+      await expectNoProblems(page);
+    }
+    await page.context().close();
+  });
+}

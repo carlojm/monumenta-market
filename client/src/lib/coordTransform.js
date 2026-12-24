@@ -33,3 +33,23 @@ export function plotCenter(x, z, isGuild) {
   const offset = isGuild ? GUILD_DRAW_OFFSET : 0;
   return { x: x + offset - ORIGIN.x + size / 2, z: z + offset - ORIGIN.z + size / 2 };
 }
+
+// A block position (a player's, 12/23) as CSS percentages of the map image.
+export function blockPercent(x, z) {
+  return { left: `${((x - ORIGIN.x) / IMG_WIDTH) * 100}%`, top: `${((z - ORIGIN.z) / IMG_HEIGHT) * 100}%` };
+}
+
+// A block position in blocks from the map image's top-left (the Locate
+// line's ends, 12/23).
+export const blockOffset = (x, z) => ({ x: x - ORIGIN.x, z: z - ORIGIN.z });
+
+// The plot a block is in (its drawn square), or null: a path, the plaza, the
+// beach. Follow mode (12/24); the server counts visits the same way
+// (server/lib/plotVisits.js).
+export function plotAt(plots, x, z) {
+  return plots.find((p) => {
+    const size = p.is_guild ? GUILD_PLOT_SIZE : PLOT_SIZE;
+    const offset = p.is_guild ? GUILD_DRAW_OFFSET : 0;
+    return x >= p.x + offset && x < p.x + offset + size && z >= p.z + offset && z < p.z + offset + size;
+  }) ?? null;
+}

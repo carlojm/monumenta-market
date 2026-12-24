@@ -45,3 +45,23 @@
   font-weight: 600;
   color: var(--text);
 }
+
+/* Terms and Privacy (LegalPage.jsx) share this page's column. */
+.about-page__muted {
+  color: var(--text-muted);
+}
+
+.about-page h4 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.about-page hr {
+  margin-block: 2rem 1rem;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.about-page ol {
+  padding-inline-start: 1.25rem;
+}

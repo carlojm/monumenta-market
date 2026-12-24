@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { ListFilter, X } from 'lucide-react';
 import TagPicker from './TagPicker';
 import {
-  FILTER_TYPES, QUICK_FILTERS, STATUS_OPTIONS, TAG_MODES, ZONE_GROUPS, ZONE_MODES, filterLabel, hasChoices, isActive,
+  FILTER_TYPES, QUICK_FILTERS, STATUS_GROUPS, STATUS_MODES, TAG_MODES, ZONE_GROUPS, ZONE_MODES, filterLabel, hasChoices,
+  isActive,
 } from '../lib/filters';
 import { useDismiss } from '../lib/useDismiss';
 import './Toolbar.css';
@@ -112,17 +113,13 @@ export function FilterChips({ filters, catalog, zones, openId, onOpen, onChange,
       {open && (
         <div className="filters__popup" role="dialog" aria-label={`${open.type} filter`} ref={dismissRef}>
           <div className="filters__popup-head">
-            {open.type === 'status' ? (
-              <span className="filters__popup-title">Status is any of</span>
-            ) : (
-              <div className="toolbar__directions filters__modes">
-                {(open.type === 'tags' ? TAG_MODES : ZONE_MODES).map((m) => (
-                  <button key={m.key} type="button" aria-pressed={open.mode === m.key} onClick={() => update({ mode: m.key })}>
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="toolbar__directions filters__modes">
+              {({ tags: TAG_MODES, status: STATUS_MODES, zone: ZONE_MODES })[open.type].map((m) => (
+                <button key={m.key} type="button" aria-pressed={open.mode === m.key} onClick={() => update({ mode: m.key })}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <button type="button" className="filters__remove" onClick={close} aria-label="Close" title="Close">
               <X size={16} aria-hidden="true" />
             </button>
@@ -130,9 +127,10 @@ export function FilterChips({ filters, catalog, zones, openId, onOpen, onChange,
           {open.type === 'tags' && (
             <TagPicker catalog={catalog} value={open.tagIds} onChange={(tagIds) => update({ tagIds })} />
           )}
-          {open.type === 'status' && (
-            <OptionList options={STATUS_OPTIONS} values={open.values} onChange={(values) => update({ values })} />
-          )}
+          {/* Status (12/24): activity, lock, then vacant / not reported, a group per row. */}
+          {open.type === 'status' && STATUS_GROUPS.map((group) => (
+            <OptionList key={group[0].key} options={group} values={open.values} onChange={(values) => update({ values })} />
+          ))}
           {open.type === 'zone' && (
             <OptionList options={[...ZONE_GROUPS, ...zones.map((z) => ({ key: z, label: z }))]} values={open.values}
               onChange={(values) => update({ values })} />

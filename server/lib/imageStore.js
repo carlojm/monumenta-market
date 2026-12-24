@@ -19,8 +19,9 @@ export const urlFor = (name) => (TEST_MODE ? `/test-uploads/${name}` : `${R2_PUB
 
 export async function putFile(name, body, contentType) {
   if (TEST_MODE) {
-    fs.mkdirSync(TEST_UPLOADS, { recursive: true });
-    fs.writeFileSync(path.join(TEST_UPLOADS, name), body);
+    const file = path.join(TEST_UPLOADS, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true }); // names can have a folder (map/)
+    fs.writeFileSync(file, body);
     return;
   }
   await r2.send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: PREFIX + name, Body: body, ContentType: contentType }));

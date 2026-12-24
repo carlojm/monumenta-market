@@ -41,6 +41,12 @@ html {
   --border: #2c2e24;
   --accent: #8fbfa0;
   --accent-contrast: #0f110b;
+  /* You (12/24): your map pin. */
+  --you: #e0453a;
+  /* Follow mode's controls (12/24): the heatmap's gold (lib/visits.js, a
+     step below its brightest), with dark text; brighter on hover. */
+  --follow: oklch(0.82 0.16 80);
+  --follow-hover: oklch(0.88 0.18 85);
   --link: #7bb0e0;
   --link-visited: #b09be0;
   --code-bg: #1c1f16;
@@ -152,7 +158,7 @@ a:focus-visible,
   border: 0;
 }
 
-input[type="text"], input[type="password"], input[type="search"], textarea {
+input[type="text"], input[type="password"], input[type="search"], input[type="email"], textarea {
   background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);

@@ -64,9 +64,13 @@ const byAccount = (req) => (req.account ? `account:${req.account.id}` : ipKeyGen
 const tooOften = (wait) => `You're doing that too often. Please wait ${wait} and try again.`;
 const write = (name, options) => limit(name, { message: tooOften, ...options });
 
-// Reports don't need an account, so they're the easiest to spam: counted by IP.
-export const reports = write('report', { minutes: 60, max: 20 });
-export const comments = write('comment', { minutes: 10, max: 10, keyGenerator: byAccount });
+// Status reports (12/23: was 20 an hour by IP, which testers on one network
+// shared): by account when signed in, by IP otherwise. Only this in-memory
+// counter sees the account; the report itself is never tied to one. The
+// browser's 30-minute cooldown per shop stops repeats on one shop.
+export const reports = write('report', { minutes: 10, max: 20, keyGenerator: byAccount });
+export const problems = write('problem', { minutes: 60, max: 5 }); // Report a problem: no account, by IP
+export const comments = write('comment', { minutes: 10, max: 20, keyGenerator: byAccount }); // was 10 (12/23)
 export const votes = write('vote', { minutes: 10, max: 60, keyGenerator: byAccount });
 export const tagSuggestions = write('tag suggestion', { minutes: 60, max: 10, keyGenerator: byAccount });
 export const uploads = write('upload', { minutes: 60, max: 30, keyGenerator: byAccount });

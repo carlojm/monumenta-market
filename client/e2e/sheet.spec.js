@@ -2,7 +2,7 @@
 // strip at the top, whatever its content, with a drag handle that closes it.
 
 import { expect, test } from '@playwright/test';
-import { PHONE, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+import { PHONE, expectNoProblems, pageAs, serverForFile, showAll } from './helpers.js';
 
 const server = serverForFile();
 const sheetBox = (page) => page.locator('dialog.plot-detail__dialog').boundingBox();
@@ -30,6 +30,7 @@ test('the same size for a long shop and an empty plot: a strip at the top, down 
 test('a short drag on the handle snaps back; a long one closes the card', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/');
+  await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const sheet = page.locator('dialog.plot-detail__dialog');
   await expect(sheet).toBeVisible();
@@ -78,6 +79,7 @@ async function swipe(page, x, from, to) {
 test('pulling down on the card at its top closes it; scrolling it is left alone', async ({ browser }) => {
   const page = await pageAs(browser, server, 'Tester', PHONE); // logged in: a comment box
   await page.goto('/');
+  await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const sheet = page.locator('dialog.plot-detail__dialog');
   await expect(sheet).toBeVisible();

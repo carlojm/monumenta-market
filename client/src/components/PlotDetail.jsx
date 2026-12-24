@@ -12,6 +12,8 @@ import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
 import MiniMap from './MiniMap';
+import { FollowControls } from './FollowMode';
+import { duration, todayLine } from '../lib/visits';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
@@ -800,6 +802,8 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   // (phones): a bottom sheet dialog over the page.
   const content = (
       <>
+        {/* Following (12/24): the refresh and End follow, pinned top left. */}
+        {!editing && <FollowControls over />}
         {/* Notion-style: a banner edge to edge at the top (the screenshots, or
             the shop's color), the shop's icon overlapping its bottom edge, the
             name below. Until the full page loads, the list's count keeps the
@@ -808,13 +812,12 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
           <ShopGallery images={detail || !shop ? shop?.images ?? [] : null} expected={plot.shop?.image_count ?? 0}
             color={bannerColor} />
         )}
-        {/* Over the banner's bottom edge: the shop's icon and, on a phone,
-            the mini-map beside it (12/21: desktop's card sits beside the big
-            map). */}
-        {!editing && (shop?.icon || !inline) && (
+        {/* Over the banner's bottom edge: the shop's icon and the mini-map
+            beside it (12/22: on desktop too). */}
+        {!editing && (
           <div className="plot-detail__badges">
             {shop?.icon && <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />}
-            {!inline && <MiniMap plot={plot} plots={plots} />}
+            <MiniMap plot={plot} plots={plots} />
           </div>
         )}
 
@@ -938,6 +941,9 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
                 <dd>{shop.palette}</dd>
               </>
             )}
+          </dl>
+          {/* Status and the report form, between lines (12/22). */}
+          <dl className="plot-detail__meta plot-detail__meta--status">
             <dt>Status</dt>
             <dd className="plot-detail__status">
               {/* A vacant plot has no shop to report on: no history, no report form. */}
@@ -968,6 +974,22 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
               {shop && <ReportForm plotId={plot.id} weeklyLock={shop.weekly_lock} onReported={handleReported}
                 onUndone={handleReportUndone} />}
             </dd>
+            {/* Foot traffic (12/23), from Dynmap: only once someone has
+                visited. Without the shop's own people. */}
+            {plot.visits && (
+              <>
+                <dt>Visitors</dt>
+                <dd className="plot-detail__visits">
+                  <span>{todayLine(plot.visits)}</span>
+                  <span className="plot-detail__muted">
+                    {plot.visits.recent} in the last 30 days, {plot.visits.total} all time
+                  </span>
+                  {plot.visits.recent_seconds > 0 && (
+                    <span className="plot-detail__muted">{duration(plot.visits.recent_seconds)} spent here in the last 30 days</span>
+                  )}
+                </dd>
+              </>
+            )}
           </dl>
           {/* The shop's own words, under a line (12/21: the card lacked a
               "middle" between the facts above and the page's content). */}

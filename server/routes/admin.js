@@ -10,6 +10,8 @@
 //                                a comment.delete entry whose comment is still hidden has `restorable`
 //   GET /heads                   the player-head check's progress: {job} (null if none ran since the server started)
 //   POST /heads/check            check every player shop's head with Mojang, in the background (7.35); 409 if running
+//   GET /map-image               the Dynmap image job's progress and the current image: {job, image}
+//   POST /map-image/refresh      fetch the Dynmap tiles now, in the background (12/23); 409 if running
 
 import express from 'express';
 import db from '../db/init.js';
@@ -18,6 +20,7 @@ import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
 import { undoCheck } from '../lib/revisions.js';
 import { headJob, startHeadJob } from '../lib/heads.js';
+import { mapImage, mapJob, startMapJob } from '../lib/dynmapMap.js';
 
 // requireAdmin goes on each route, not router.use(): this router is mounted at
 // /api/admin, which also has moderator routes (comments, images) in index.js.
@@ -108,14 +111,14 @@ router.delete('/accounts/:id/ban', requireAdmin, (req, res) => {
 const LOG_KINDS = {
   edits: ['revision.%', 'shop.%', 'image.%'],
   comments: ['comment.%'],
-  staff: ['account.%', 'tag.%', 'heads.%'],
+  staff: ['account.%', 'tag.%', 'heads.%', 'problem.%'],
 };
 const modLogPage = db.prepare(`
   SELECT m.id, m.action, m.target, m.details, m.revision_id, m.data, m.created_at,
     COALESCE(a.name, m.actor_name) AS actor,
     (m.account_id IS NULL AND m.actor_name IS NOT NULL) AS actor_deleted
   FROM mod_log m LEFT JOIN accounts a ON a.id = m.account_id
-  WHERE (@all = 1 OR m.action LIKE @p1 OR m.action LIKE @p2 OR m.action LIKE @p3)
+  WHERE (@all = 1 OR m.action LIKE @p1 OR m.action LIKE @p2 OR m.action LIKE @p3 OR m.action LIKE @p4)
     AND (@q = '' OR COALESCE(a.name, m.actor_name) LIKE @like OR m.target LIKE @like
       OR m.details LIKE @like OR m.data LIKE @like)
   ORDER BY m.created_at DESC, m.id DESC
@@ -248,9 +251,9 @@ function undoFor(entry, data, viewer) {
 router.get('/modlog', requireModerator, (req, res) => {
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   const patterns = LOG_KINDS[req.query.kind] ?? [];
-  const [p1, p2, p3] = [...patterns, '', '', ''];
+  const [p1, p2, p3, p4] = [...patterns, '', '', '', ''];
   const q = String(req.query.q ?? '').trim().slice(0, 100);
-  const rows = modLogPage.all({ all: patterns.length ? 0 : 1, p1, p2, p3, q, like: `%${q}%`, limit: PAGE + 1, offset });
+  const rows = modLogPage.all({ all: patterns.length ? 0 : 1, p1, p2, p3, p4, q, like: `%${q}%`, limit: PAGE + 1, offset });
   const entries = rows.slice(0, PAGE).map((e) => {
     const data = e.data == null ? null : JSON.parse(e.data);
     // A deleted comment that's still hidden can be restored from its entry.
@@ -267,6 +270,16 @@ router.get('/heads', requireAdmin, (req, res) => res.json({ job: headJob() }));
 router.post('/heads/check', requireAdmin, (req, res) => {
   const job = startHeadJob(req.account);
   if (!job) return res.status(409).json({ error: 'A head check is already running.' });
+  res.status(202).json({ job });
+});
+
+// --- The Dynmap map image (12/23, admin Tools) ---
+
+router.get('/map-image', requireAdmin, (req, res) => res.json({ job: mapJob(), image: mapImage() }));
+
+router.post('/map-image/refresh', requireAdmin, (req, res) => {
+  const job = startMapJob();
+  if (!job) return res.status(409).json({ error: 'The map image is already being made.' });
   res.status(202).json({ job });
 });
 

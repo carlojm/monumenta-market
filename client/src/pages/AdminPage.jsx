@@ -10,6 +10,9 @@ import AdminModLog from './AdminModLog';
 import AdminTags from './AdminTags';
 import AdminTools from './AdminTools';
 import AdminReview from './AdminReview';
+import AdminProblems from './AdminProblems';
+import { problemsResource } from '../lib/problems';
+import { useResource } from '../lib/resource';
 import { loadReview } from '../lib/review';
 
 // The number on the Needs review tab, once the queue has loaded.
@@ -17,6 +20,12 @@ function ReviewCount({ promise, reviewed }) {
   const data = use(promise);
   if (data.error) return null;
   return ` (${data.list.filter((e) => e.can_review && !reviewed.includes(e.id)).length})`;
+}
+
+// The number on the Problems tab: open reports, once loaded.
+function ProblemCount() {
+  const { data } = useResource(problemsResource);
+  return data ? ` (${data.open.length})` : null;
 }
 
 // The tabs, for staff. Needs review comes first and opens by default: it's
@@ -40,6 +49,7 @@ function StaffArea({ account }) {
         </button>
         <button onClick={() => setTab('plots')} aria-pressed={tab === 'plots'}>Plots</button>
         <button onClick={() => setTab('comments')} aria-pressed={tab === 'comments'}>Comments</button>
+        <button onClick={() => setTab('problems')} aria-pressed={tab === 'problems'}>Problems<ProblemCount /></button>
         <button onClick={() => setTab('tags')} aria-pressed={tab === 'tags'}>Tags</button>
         {/* Accounts (making moderators) and Tools (jobs over every shop) are for admins only. */}
         {account.role === 'admin' && (
@@ -58,6 +68,7 @@ function StaffArea({ account }) {
       )}
       {tab === 'plots' && <AdminPlotEditor />}
       {tab === 'comments' && <AdminComments />}
+      {tab === 'problems' && <AdminProblems />}
       {tab === 'tags' && <AdminTags />}
       {tab === 'accounts' && account.role === 'admin' && <AdminAccounts />}
       {tab === 'tools' && account.role === 'admin' && <AdminTools />}

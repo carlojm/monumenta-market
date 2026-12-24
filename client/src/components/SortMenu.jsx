@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import { ArrowDownUp, Check } from 'lucide-react';
 import { SORTS } from '../lib/sort';
 import { useDismiss } from '../lib/useDismiss';
@@ -26,12 +26,16 @@ function SortMenu({ sort, onChange, searching }) {
       {open && (
         <div className="toolbar__menu" role="menu" ref={dismissRef}>
           <p className="toolbar__menu-heading">Sort by</p>
-          {options.map((s) => (
-            <button key={s.key} type="button" role="menuitemradio" aria-checked={s.key === sort.key}
-              className="toolbar__menu-item" onClick={() => onChange({ key: s.key, reversed: false })}>
-              <Check size={14} aria-hidden="true" className="toolbar__check" />
-              {s.label}
-            </button>
+          {options.map((s, i) => (
+            <Fragment key={s.key}>
+              {/* A line between groups (12/24). */}
+              {i > 0 && options[i - 1].group !== s.group && <div className="toolbar__menu-divider" role="separator" />}
+              <button type="button" role="menuitemradio" aria-checked={s.key === sort.key}
+                className="toolbar__menu-item" onClick={() => onChange({ key: s.key, reversed: false })}>
+                <Check size={14} aria-hidden="true" className="toolbar__check" />
+                {s.label}
+              </button>
+            </Fragment>
           ))}
           {current.directions && (
             <div className="toolbar__directions">

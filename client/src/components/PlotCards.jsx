@@ -1,8 +1,10 @@
 import { Star } from 'lucide-react';
-import { memo } from 'react';
+import { memo, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
+import { shortDuration } from '../lib/visits';
 import './PlotCards.css';
 import './TagChips.css';
 
@@ -41,15 +43,45 @@ const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
 
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
-const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, onSelectPlot }) {
+// A leaderboard card's numbers (12/24), in fixed-width columns so they line
+// up down the list: visitors in the period it's ranked by (labelled with the
+// period), the time spent then, and (Recent) today's visitors. `by`:
+// 'recent' or 'total'. Nothing for a plot nobody has visited (it's at the
+// bottom of the board).
+function VisitStats({ visits: v, by }) {
+  if (!v) return null;
+  const stats = by === 'total'
+    ? [['All time', v.total], ['Time', shortDuration(v.total_seconds)]]
+    : [['30 days', v.recent], ['Time', shortDuration(v.recent_seconds)], ['Today', v.today]];
+  return (
+    <dl className="plot-card__stats">
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{typeof value === 'number' ? value.toLocaleString('en') : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// "Lime, plot 1" (sorted by Zone and plot, 12/24): the plot's number is the
+// end of its id.
+const placeLine = (plot) => `${plot.zone}, plot ${plot.id.split('-').at(-1)}`;
+
+const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, board, rank,
+  showPlace, onSelectPlot }) {
   const { shop, latest_report: report } = plot;
   const { title, owner } = names(shop);
   const listing = !dimmed && (searchTags || filterTags);
   const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
   const hasMatch = snippet || context || about || tags.length > 0;
   return (
-    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}`}>
+    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}${board ? ' plot-card--board' : ''}`}>
       {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
+      {/* Its place on the leaderboard (12/24): a badge on the top edge, beside
+          where the star goes. Read first, before the name. */}
+      {board && rank && <span className="plot-card__rank"><span className="visually-hidden">Rank </span>#{rank}</span>}
       <div className="plot-card__body">
         <div className="plot-card__row">
           {shop?.icon && (
@@ -75,12 +107,15 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
               </p>
             )}
           </div>
-          {shop && (report || shop.last_edit_at) && (
+          {/* A leaderboard (12/24): its numbers in place of the status. */}
+          {board ? <VisitStats visits={plot.visits} by={board.by} /> : ((shop && (report || shop.last_edit_at)) || showPlace) && (
             <div className="plot-card__status">
-              {report && (
+              {shop && report && (
                 <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
               )}
-              {shop.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
+              {/* Sorted by Zone and plot (12/24): where it is, in place of the last edit. */}
+              {showPlace ? <p className="plot-card__age">{placeLine(plot)}</p>
+                : shop?.last_edit_at && <p className="plot-card__age">Edited {timeAgo(shop.last_edit_at)}</p>}
             </div>
           )}
         </div>
@@ -117,23 +152,45 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
 // - either way, the shop's category tags and any tags found, marked;
 // - neither: no box.
 // `starred`: the starred plot ids (starred from the shop's page).
-function PlotCards({ rows, searchResults, tagMatches, tagFiltering, starred, onSelectPlot }) {
+// The first FIRST_CARDS, then a "Show all" button (12/23), so the footer
+// is in reach. `all` lives in App: on desktop, opening a card moves this list
+// under the map (a new copy), and it must stay open there.
+const FIRST_CARDS = 40;
+
+// `board`: while sorted by a visit leaderboard, { by: 'recent' | 'total',
+// ranks: plot id -> place }; null otherwise.
+// `showPlace`: sorted by Zone and plot, so each card says where it is.
+function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
+  const listRef = useRef(null);
+  const shown = all ? rows : rows.slice(0, FIRST_CARDS);
+  // Focus moves to the first card that wasn't there before, so keyboard and
+  // screen reader users carry on from where they were. flushSync draws the
+  // new cards first, so there's a button to focus.
+  const showAll = () => {
+    flushSync(onShowAll);
+    listRef.current?.children[FIRST_CARDS]?.querySelector('.plot-card__open')?.focus();
+  };
   return (
-    <ul className="plot-cards" aria-label="Shops">
-      {rows.map((plot) => {
-        const snippet = searchResults?.snippets[plot.id];
-        const tagMatch = tagMatches?.[plot.id];
-        const context = snippet ? null : tagMatch?.context;
-        const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
-        return (
-          <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot}
-            dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
-            starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
-            searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
-            filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
-        );
-      })}
-    </ul>
+    <>
+      <ul className="plot-cards" aria-label="Shops" ref={listRef}>
+        {shown.map((plot) => {
+          const snippet = searchResults?.snippets[plot.id];
+          const tagMatch = tagMatches?.[plot.id];
+          const context = snippet ? null : tagMatch?.context;
+          const about = tagFiltering && !searchResults && !context ? plot.shop?.description : null;
+          return (
+            <PlotCard key={plot.id} plot={plot} onSelectPlot={onSelectPlot} board={board} rank={board?.ranks.get(plot.id)} showPlace={showPlace}
+              dimmed={!!searchResults && !searchResults.matchedIds.has(plot.id)}
+              starred={starred.has(plot.id)} snippet={snippet} context={context} about={about}
+              searchTags={searchResults ? searchResults.tagIds[plot.id] ?? null : null}
+              filterTags={tagFiltering ? tagMatch?.ids ?? EMPTY : null} />
+          );
+        })}
+      </ul>
+      {shown.length < rows.length && (
+        <button type="button" className="plot-cards__all" onClick={showAll}>Show all ({rows.length})</button>
+      )}
+    </>
   );
 }
 

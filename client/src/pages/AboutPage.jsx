@@ -62,7 +62,7 @@ function AboutPage() {
         <h3>Tips for keeping it current</h3>
         <ul className="about-page__tips">
           <Tip icon={Eye}>
-            Just visited a shop? <strong>Report</strong> what it looks like now (active, locked, vacant, etc.) from its card.
+            Just visited a shop? <strong>Report</strong> what it looks like now (active, locked, WIP, etc.) from its card.
             More reports help future visitors figure out how active a shop really is.
           </Tip>
           <Tip icon={MessageSquare}>
@@ -92,12 +92,15 @@ function AboutPage() {
         </p>
         <p>
           The site keeps your Minecraft name and ID, a scrambled, one-way copy of your password, and a history of your comments and
-          edits. <strong>IP addresses and any other information are not stored.</strong> Deleting your account turns your comments and edit
+          edits. <strong>IP addresses are not stored.</strong> Deleting your account turns your comments and edit
           attributions anonymous. Votes on comments are not shown publicly.
         </p>
         <p>
           Your Minecraft username will be shown next to your comments and edits. If you are a shop owner, you will
           automatically receive permission to freely edit your own shop and review edits suggested by others.
+        </p>
+        <p>
+          For the details, see the <Link to="/privacy">Privacy policy</Link> and <Link to="/terms">Terms of Service</Link>.
         </p>
 
         <h3>Support</h3>

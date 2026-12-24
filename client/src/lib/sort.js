@@ -7,13 +7,19 @@
 import { displayName } from './plots';
 import { parseUtc } from './reports';
 
+// `group`: the menu puts a line between groups (12/24): by time, by visits,
+// by name or place.
 export const SORTS = [
-  { key: 'best', label: 'Best match', searchOnly: true },
-  { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'] },
-  { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'] },
-  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'] },
-  { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'] },
-  { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'] },
+  { key: 'best', label: 'Best match', searchOnly: true, group: 'time' },
+  { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'], group: 'time' },
+  { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'], group: 'time' },
+  { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'], group: 'time' },
+  // The visit leaderboards (12/24): visitors in the last 30 days (all time
+  // breaks ties), or all time (the last 30 days break ties).
+  { key: 'visits', label: 'Recent visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  { key: 'lifetime', label: 'Lifetime visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'], group: 'place' },
+  { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'], group: 'place' },
 ];
 
 export const defaultSort = (searching) => (searching ? { key: 'best' } : { key: 'latest', reversed: false });
@@ -33,6 +39,8 @@ const compareBy = {
   edited: (a, b) => parseUtc(b.shop.last_edit_at) - parseUtc(a.shop.last_edit_at),
   name: (a, b) => displayName(a.shop).localeCompare(displayName(b.shop), undefined, { sensitivity: 'base' }),
   plot: (a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id, undefined, { numeric: true }),
+  visits: (a, b) => b.visits.recent - a.visits.recent || b.visits.total - a.visits.total,
+  lifetime: (a, b) => b.visits.total - a.visits.total || b.visits.recent - a.visits.recent,
 };
 const hasValue = {
   latest: (p) => !!p.shop && lastUpdate(p) !== null,
@@ -40,6 +48,8 @@ const hasValue = {
   edited: (p) => !!p.shop?.last_edit_at,
   name: (p) => !!p.shop,
   plot: () => true,
+  visits: (p) => !!p.visits,
+  lifetime: (p) => !!p.visits,
 };
 
 function sortGroup(list, sort) {

@@ -116,10 +116,15 @@ test('a deleted account shows as no name', async () => {
   const id = (await edit(as, 'Player2', P, { palette: 'From Player2' })).body.id;
   await as('ShopOwner').post(`/api/revisions/${id}/approve`, {});
   assert.equal((await history(P)).changes[0].author, 'Player2');
+  // A comment Player2 marked outdated stays outdated after (12/23).
+  const c = (await as('Tester').post(`/api/plots/${P}/comments`, { body: 'Sells slime' })).body.id;
+  assert.equal((await as('Player2').post(`/api/comments/${c}/vote`, { vote: 'outdated' })).status, 200);
   const r = await as('Player2').delete('/api/auth/me', { confirm_name: 'Player2' });
   assert.equal(r.status, 200, show(r));
   const [entry] = (await history(P)).changes;
   assert.ok(entry.id === id && entry.author === null && entry.reviewer === 'ShopOwner', JSON.stringify(entry));
+  const comment = (await as(null).get(`/api/plots/${P}`)).body.shop.comments.find((x) => x.id === c);
+  assert.equal(comment.accuracy, 'outdated', 'the vote stays, without a name');
 });
 
 test('edits to the current shop carry their version, for Restore', async () => {

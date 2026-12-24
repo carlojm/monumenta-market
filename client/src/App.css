@@ -1093,3 +1093,11 @@
   margin-block-start: 0.5rem;
   accent-color: var(--accent);
 }
+
+/* Admin → Problems (AdminProblems.jsx): the comment list's look, and the
+   resolved ones folded at the end. */
+.admin-problems__resolved summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  padding-block: 0.5rem; /* 36px+ to tap, keeping its marker (list-item) */
+}

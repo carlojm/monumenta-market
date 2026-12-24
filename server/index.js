@@ -1,6 +1,7 @@
 import { TEST_MODE } from './lib/env.js'; // first: settings (.env, or test mode)
 import crypto from 'node:crypto';
 import express from 'express';
+import sharp from 'sharp';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -11,6 +12,9 @@ import { R2_PUBLIC_URL } from './lib/r2.js';
 import { requireModerator } from './middleware/adminAuth.js';
 import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
+import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
+import { NAME, boostLivePlayers, refreshLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
+import { startPlotVisits, visitsByPlot } from './lib/plotVisits.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
@@ -29,6 +33,7 @@ import adminRoutes from './routes/admin.js';
 import adminTagRoutes from './routes/adminTags.js';
 import revisionRoutes from './routes/revisions.js';
 import motdRoutes from './routes/motd.js';
+import problemRoutes from './routes/problems.js';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
 import imageRoutes from './routes/images.js';
@@ -81,6 +86,7 @@ app.use('/api/admin', adminTagRoutes); // tag management (moderators and admins)
 app.use('/api', revisionRoutes); // page revisions: suggest, review, publish
 app.use('/api', imageRoutes); // shop images: upload and review
 app.use('/api', motdRoutes); // a shop's MOTD (7.31)
+app.use('/api', problemRoutes); // Report a problem (12/23)
 // The tests' stand-in for the image host (lib/imageStore.js).
 if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 
@@ -167,6 +173,36 @@ function shopWithDetails(shop, account) {
 
 // --- Public API ---
 
+// The Dynmap map image for the map's Xaero | Dynmap switch (12/23): {image}
+// (null until the first daily run).
+app.get('/api/map-image', (req, res) => res.json({ image: mapImage() }));
+
+// Players on the market island right now (12/23, lib/livePlayers.js):
+// {players: [{name, x, z}], at}. ?live=1 (the Locate popup) polls Dynmap
+// faster for the next 30 seconds.
+app.get('/api/players', async (req, res) => {
+  if (req.query.live === '1') boostLivePlayers();
+  // Follow mode's refresh (12/24): a read now (shared within 2 seconds).
+  if (req.query.refresh === '1') await refreshLivePlayers();
+  res.json(livePlayers());
+});
+
+// A player's 16 x 16 face, through this server (visitors never contact
+// Dynmap). When Dynmap has none (or doesn't answer), a plain grey face, so
+// the map never shows a broken image; it's cached for less time.
+const NO_FACE = await sharp({ create: { width: 16, height: 16, channels: 3, background: { r: 128, g: 128, b: 120 } } })
+  .png().toBuffer();
+app.get('/api/players/face/:name', async (req, res) => {
+  if (!NAME.test(req.params.name)) return res.status(404).end();
+  let png = null;
+  try {
+    png = await faceOf(req.params.name);
+  } catch {
+    // Dynmap didn't answer: the grey face for now
+  }
+  res.set({ 'Content-Type': 'image/png', 'Cache-Control': `public, max-age=${png ? 3600 : 300}` }).send(png ?? NO_FACE);
+});
+
 app.get('/api/plots', (req, res) => {
   const rows = db.prepare(`
     SELECT p.*,
@@ -183,6 +219,7 @@ app.get('/api/plots', (req, res) => {
     ORDER BY p.id
   `).all();
   const shopTags = tagsByShop(); // one query for every shop's tags
+  const visits = visitsByPlot(); // foot traffic (12/23)
 
   res.json(rows.map((r) => ({
     id: r.id,
@@ -190,6 +227,7 @@ app.get('/api/plots', (req, res) => {
     x: r.x,
     z: r.z,
     is_guild: !!r.is_guild,
+    visits: visits.get(r.id) ?? null, // {today, recent, total, recent_seconds, total_seconds}, without owners
     shop: r.shop_id ? {
       id: r.shop_id,
       ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, r[f]])),
@@ -549,6 +587,9 @@ if (process.env.VERIFY_PORT) startVerifyServer(Number(process.env.VERIFY_PORT));
 
 // Nightly database backup to R2, on the live site only.
 if (process.env.NODE_ENV === 'production') scheduleBackups(db);
+if (process.env.NODE_ENV === 'production') scheduleMapImage();
+startPlotVisits(); // counts on each poll, so it's set up first
+startLivePlayers(); // off in tests unless DYNMAP_URL points at a fake
 
 // Image uploads nobody reviewed in 30 days are deleted, daily.
 scheduleImageCleanup();
