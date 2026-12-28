@@ -13,6 +13,12 @@
   vector-effect: non-scaling-stroke;
 }
 
+.island rect {
+  /* The ripple scales each square from its own middle. */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 .island__plot--active {
   fill: var(--accent);
   stroke: none;

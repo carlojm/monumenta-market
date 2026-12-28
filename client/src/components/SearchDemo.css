@@ -1,29 +1,12 @@
 /* The lander's search demo (SearchDemo.jsx). It plays when an example is
-   picked: the space under the box opens, then each step waits for its time
-   (--t-tags, --t-pick, --t-results, set from the component). With reduced
-   motion, it opens straight to the finished demo. */
+   picked: the space under the box opens (AutoHeight.jsx), then each step
+   waits for its time (--t-tags, --t-pick, --t-results, set from the
+   component). With reduced motion, it opens straight to the finished demo. */
 .search-demo {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
-}
-
-/* The space that opens: a one-row grid whose row grows from 0fr (nothing)
-   to 1fr (its content's height). Animating a grid row can reach the
-   content's natural height, which height: auto can't. The inner wrapper
-   clips while it grows; its padding (taken back by the margin) leaves room
-   for the chip's ring. */
-.search-demo__open {
-  display: grid;
-  grid-template-rows: 1fr;
-}
-
-.search-demo__open > div {
-  min-height: 0;
-  overflow: hidden;
-  padding: 3px;
-  margin: -3px;
 }
 
 .search-demo__stage {
@@ -113,8 +96,17 @@
   font-weight: 400;
 }
 
-.search-demo__try button[aria-pressed='true'] {
-  border-color: var(--accent);
+.search-demo__try button {
+  position: relative;
+}
+
+/* The picked chip's gold border (SearchDemo.jsx slides it between chips). */
+.search-demo__pick {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 /* The animation. "both" holds each step's first frame until its delay is
@@ -125,10 +117,6 @@
    the real card fades in. The card's own parts are what fade, so the
    skeleton has the card's exact size. */
 @media (prefers-reduced-motion: no-preference) {
-  .search-demo__open {
-    animation: search-demo-open 0.35s ease-out both;
-  }
-
   .search-demo__stage {
     animation: search-demo-show 0.3s ease-out both;
   }
@@ -176,11 +164,6 @@
   .search-demo__results > li > * {
     animation: search-demo-rise 0.3s ease-out var(--at) both;
   }
-}
-
-@keyframes search-demo-open {
-  from { grid-template-rows: 0fr; }
-  to { grid-template-rows: 1fr; }
 }
 
 @keyframes search-demo-pulse {

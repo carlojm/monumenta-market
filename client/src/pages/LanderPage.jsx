@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
+import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import EchoText from '../components/EchoText';
 import Footer from '../components/Footer';
 import IslandSquares from '../components/IslandSquares';
@@ -45,21 +46,33 @@ function LanderSearch() {
         <Search size={20} aria-hidden="true" className="lander__search-icon" />
         <label htmlFor="lander-q" className="visually-hidden">Search shops</label>
         <input id="lander-q" name="q" type="search" placeholder="search shops" autoComplete="off" enterKeyHint="search" />
-        <button type="submit" className="lander__search-go" aria-label="Search" title="Search">
+        <m.button type="submit" className="lander__search-go" aria-label="Search" title="Search" whileTap={{ scale: 0.92 }}>
           <ArrowRight size={20} aria-hidden="true" />
-        </button>
+        </m.button>
       </form>
       <div className="lander__try">
         <p id="lander-try">try:</p>
         <ul aria-labelledby="lander-try">
           {tries.map((t) => (
-            <li key={t}><button type="button" onClick={() => go(t)}>{t}</button></li>
+            <li key={t}><m.button type="button" onClick={() => go(t)} whileTap={{ scale: 0.95 }}>{t}</m.button></li>
           ))}
         </ul>
       </div>
     </div>
   );
 }
+
+const loadMotionFeatures = () => import('../lib/motionFeatures').then((mod) => mod.default);
+
+// Each section fades up as it scrolls into view, once (motion's
+// whileInView: it watches with an IntersectionObserver for us). With reduced
+// motion, MotionConfig below drops the movement and keeps the fade.
+const REVEAL = {
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.25 },
+  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+};
 
 // The map section (12/28): the abstract island from the real plots, gold for
 // Active by the latest report. The counts come from the plots, so the first
@@ -71,7 +84,7 @@ function LanderMap() {
     ? `Map of the market island: ${plots.length} plots, ${active} reported active`
     : 'Map of the market island';
   return (
-    <section className="lander__section" aria-labelledby="lander-map-title">
+    <m.section className="lander__section" aria-labelledby="lander-map-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-map-title">Every plot on the island</h2>
         <p>
@@ -83,7 +96,7 @@ function LanderMap() {
       <div className="lander__section-visual">
         <IslandSquares plots={plots} label={label} />
       </div>
-    </section>
+    </m.section>
   );
 }
 
@@ -92,7 +105,7 @@ function LanderMap() {
 // stacked on phones, where the demo needs the width.
 function LanderSearchDemo() {
   return (
-    <section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-search-title">
+    <m.section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-search-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-search-title">Fuzzy search</h2>
         <p>
@@ -103,7 +116,7 @@ function LanderSearchDemo() {
       <div className="lander__section-visual">
         <SearchDemo />
       </div>
-    </section>
+    </m.section>
   );
 }
 
@@ -123,29 +136,35 @@ function LanderReport() {
   const [tested, setTested] = useState(false);
   const stale = tested ? leastRecentlyChecked(plots) : null;
   return (
-    <section className="lander__section lander__section--demo" aria-labelledby="lander-report-title">
+    <m.section className="lander__section lander__section--demo" aria-labelledby="lander-report-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-report-title">Report your own findings</h2>
         <p>
           When you visit a shop, leave a quick status report on its page. If you find a locked shop, you can use the
           past reports to figure out if this is a one-off closing or if the shop has been inactive for a long time.
         </p>
-        {/* Read out when it changes. */}
+        {/* Read out when it changes. The old line fades out, then the new
+            one fades in and up (mode="wait": one after the other). */}
         <div aria-live="polite">
-          {stale ? (
-            <p className="lander__section-aside lander__section-aside--new">
-              Least recently checked: <Link to={`/plot/${stale.id}`}>{stale.id}</Link>,{' '}
-              {timeAgo(stale.latest_report.created_at)}. Want to update it?
-            </p>
-          ) : (
-            <p className="lander__section-aside">Test the report feature in this demo</p>
-          )}
+          <AnimatePresence mode="wait" initial={false}>
+            {stale ? (
+              <m.p key="stale" className="lander__section-aside"
+                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+                Least recently checked: <Link to={`/plot/${stale.id}`}>{stale.id}</Link>,{' '}
+                {timeAgo(stale.latest_report.created_at)}. Want to update it?
+              </m.p>
+            ) : (
+              <m.p key="invite" className="lander__section-aside" exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+                Test the report feature in this demo
+              </m.p>
+            )}
+          </AnimatePresence>
         </div>
       </div>
       <div className="lander__section-visual">
         <ReportDemo onReport={() => setTested(true)} />
       </div>
-    </section>
+    </m.section>
   );
 }
 
@@ -191,7 +210,12 @@ function LanderPage() {
   // Picked once when the page opens (a state initializer, not an effect), so
   // it changes on every visit but not while you're here.
   const [art] = useState(pickArt);
+  // LazyMotion: the m.* components below are small, and motion's features
+  // (lib/motionFeatures.js) download separately, only for this page.
+  // MotionConfig: every animation follows the system's reduce-motion setting.
   return (
+    <LazyMotion features={loadMotionFeatures} strict>
+    <MotionConfig reducedMotion="user">
     <div className="lander">
       <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
@@ -236,6 +260,8 @@ function LanderPage() {
       </main>
       <Footer />
     </div>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
 

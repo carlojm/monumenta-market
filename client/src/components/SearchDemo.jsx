@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
+import { m } from 'motion/react';
+import AutoHeight from './AutoHeight';
 import { PlotCard } from './PlotCards';
 import { filterMatches } from '../lib/filters';
 import { displayName, isReportedActive } from '../lib/plots';
@@ -77,14 +79,18 @@ function SearchDemo() {
   return (
     <div className="search-demo">
       <div className="search-demo__try">
-        <p id="search-demo-try">try:</p>
+        <p id="search-demo-try">demo:</p>
         <ul aria-labelledby="search-demo-try">
           {examples.map((q) => (
             <li key={q}>
-              <button type="button" aria-pressed={q === query}
+              <m.button type="button" aria-pressed={q === query} whileTap={{ scale: 0.95 }}
                 onClick={() => setShown((s) => ({ query: q, run: s.run + 1 }))}>
+                {/* The gold border: one element (layoutId) that slides from
+                    chip to chip as the pick changes. */}
+                {q === query && <m.span layoutId="search-demo-pick" className="search-demo__pick" aria-hidden="true"
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
                 {q}
-              </button>
+              </m.button>
             </li>
           ))}
         </ul>
@@ -102,40 +108,39 @@ function SearchDemo() {
           </span>
         )}
       </div>
-      {/* Read out when a run starts. The opening is only on the first pick;
-          after that the parts inside just replay. */}
+      {/* Read out when a run starts. The space opens on the first pick, then
+          follows each example's height (AutoHeight), moving the page below
+          smoothly; the parts inside replay. */}
       <div aria-live="polite">
         {result && (
-          <div className="search-demo__open">
-            <div>
-              <div key={run} className="search-demo__stage"
-                style={{ '--t-tags': `${t.tags}s`, '--t-pick': `${t.pick}s`, '--t-results': `${t.results}s` }}>
-                <div className="search-demo__tags">
-                  <span className="search-demo__label">Filter by tag:</span>
-                  <span
-                    className={`tag-chip search-demo__chip${result.tag.color ? '' : ' tag-chip--plain'}`}
-                    style={result.tag.color ? { '--tag-color': result.tag.color } : undefined}
-                  >
-                    + {result.tag.name}
-                    {/* The alias it matched, as on the real chip ("White"). */}
-                    {result.term !== result.tag.name && <span className="search-demo__alias">{result.term}</span>}
-                  </span>
-                </div>
-                {/* The real cards, as pictures (preview: nothing opens). The
-                    match box: where the tag is in the shop's text, else its
-                    About, like the list with a tag filter on. */}
-                <ul className="plot-cards search-demo__results">
-                  {result.shops.map((plot) => {
-                    const { ids, context } = result.matches[plot.id];
-                    return (
-                      <PlotCard key={plot.id} plot={plot} preview starred={false} context={shortLead(context)}
-                        about={context ? null : plot.shop.description} filterTags={ids} />
-                    );
-                  })}
-                </ul>
+          <AutoHeight from0>
+            <div key={run} className="search-demo__stage"
+              style={{ '--t-tags': `${t.tags}s`, '--t-pick': `${t.pick}s`, '--t-results': `${t.results}s` }}>
+              <div className="search-demo__tags">
+                <span className="search-demo__label">Filter by tag:</span>
+                <span
+                  className={`tag-chip search-demo__chip${result.tag.color ? '' : ' tag-chip--plain'}`}
+                  style={result.tag.color ? { '--tag-color': result.tag.color } : undefined}
+                >
+                  + {result.tag.name}
+                  {/* The alias it matched, as on the real chip ("White"). */}
+                  {result.term !== result.tag.name && <span className="search-demo__alias">{result.term}</span>}
+                </span>
               </div>
+              {/* The real cards, as pictures (preview: nothing opens). The
+                  match box: where the tag is in the shop's text, else its
+                  About, like the list with a tag filter on. */}
+              <ul className="plot-cards search-demo__results">
+                {result.shops.map((plot) => {
+                  const { ids, context } = result.matches[plot.id];
+                  return (
+                    <PlotCard key={plot.id} plot={plot} preview starred={false} context={shortLead(context)}
+                      about={context ? null : plot.shop.description} filterTags={ids} />
+                  );
+                })}
+              </ul>
             </div>
-          </div>
+          </AutoHeight>
         )}
       </div>
     </div>

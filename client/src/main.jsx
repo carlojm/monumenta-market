@@ -7,7 +7,7 @@ import AccountPage from './pages/AccountPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.jsx';
 import ReportPage from './pages/ReportPage.jsx';
-import LanderPage from './pages/LanderPage.jsx';
+import LazyLanderPage from './pages/LazyLanderPage.jsx';
 import AccountProvider from './components/AccountProvider.jsx';
 import './index.css';
 import './App.css';
@@ -39,7 +39,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/report" element={<ReportPage />} />
           {/* The landing page while it's built (12/28): unlinked, moves to / later. */}
-          <Route path="/lander" element={<LanderPage />} />
+          <Route path="/lander" element={<LazyLanderPage />} />
         </Routes>
       </AccountProvider>
     </BrowserRouter>

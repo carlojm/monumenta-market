@@ -2,13 +2,26 @@
    a card. The chips, button and muted text are the plot page's own
    (PlotDetail.css). */
 .report-demo {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--sheet-bg);
+}
+
+.report-demo__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The status line: the old and new text stacked in one grid cell while
+   they cross-fade (ReportDemo.jsx). */
+.report-demo__now-line {
+  display: grid;
+}
+
+.report-demo__now {
+  grid-area: 1 / 1;
 }
 
 .report-demo__head {

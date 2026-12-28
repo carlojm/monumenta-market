@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
+import AutoHeight from './AutoHeight';
 import StatusLabel from './StatusLabel';
 import { ACTIVITY_LABELS, LOCKS, cardNames, reportLabel } from '../lib/plots';
 import { plotDetailResource, plotsResource, useResource } from '../lib/resource';
@@ -51,71 +53,108 @@ function DemoCard({ plot, onReport }) {
 
   const toggle = (current, value, set) => set(current === value ? null : value);
   const report = () => {
-    setMine((m) => [{ activity, lock, created_at: new Date().toISOString() }, ...m]);
+    setMine((list) => [{ activity, lock, created_at: new Date().toISOString() }, ...list]);
     setActivity(null);
     setLock(null);
     onReport?.();
   };
 
+  // What shows under the chips: the Report button once a lock is picked, a
+  // hint if only an activity is, else nothing.
+  const next = lock ? 'submit' : activity ? 'hint' : null;
+  const tap = { scale: 0.95 };
+
   return (
     <div className="report-demo">
-      <div className="report-demo__head">
-        <img src={plot.shop.icon} alt="" width={40} height={40} />
-        <p className="report-demo__name">
-          {title}
-          {owner && <span className="plot-detail__muted">{owner}</span>}
-        </p>
-        {/* Its plot, so it's clearly not the shop the section links to. */}
-        <span className="report-demo__plot plot-detail__muted">{plot.id}</span>
-      </div>
-      <div className="report-demo__status">
-        {/* role="status": the new status is read out after each report. */}
-        <p role="status">
-          {latest ? (
-            <>
-              <StatusLabel report={latest} />{' '}
-              <span className="plot-detail__muted">{timeAgo(latest.created_at)}</span>
-            </>
-          ) : <span className="plot-detail__muted">No reports yet</span>}
-        </p>
-        {reports.length > 1 && (
-          <ul className="report-demo__history">
-            {reportRuns(reports).slice(0, HISTORY_LINES).map((r, i) => (
-              <li key={i}>
-                <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {/* The real form's parts and words (PlotDetail.jsx ReportForm), but its
-          prompt says it's a test. */}
-      <div className="plot-detail__report-form">
-        <span className="plot-detail__muted">Test the report feature</span>
-        <div className="plot-detail__chips" role="group" aria-label="Activity">
-          {ACTIVITIES.map((a) => (
-            <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(activity, a, setActivity)}>
-              {ACTIVITY_LABELS[a]}
-            </button>
-          ))}
+      {/* The card's height follows what's in it (AutoHeight), so a new
+          history line or the Report button eases the card open. */}
+      <AutoHeight>
+        <div className="report-demo__inner">
+          <div className="report-demo__head">
+            <img src={plot.shop.icon} alt="" width={40} height={40} />
+            <p className="report-demo__name">
+              {title}
+              {owner && <span className="plot-detail__muted">{owner}</span>}
+            </p>
+            {/* Its plot, so it's clearly not the shop the section links to. */}
+            <span className="report-demo__plot plot-detail__muted">{plot.id}</span>
+          </div>
+          <div className="report-demo__status">
+            {/* role="status": the new status is read out after each report.
+                The old and new cross-fade in the same spot (CSS stacks them),
+                so the line never empties and the card doesn't jump. */}
+            <p role="status" className="report-demo__now-line">
+              <AnimatePresence initial={false}>
+                <m.span key={latest?.created_at ?? 'none'} className="report-demo__now"
+                  initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.2 }}>
+                  {latest ? (
+                    <>
+                      <StatusLabel report={latest} />{' '}
+                      <span className="plot-detail__muted">{timeAgo(latest.created_at)}</span>
+                    </>
+                  ) : <span className="plot-detail__muted">No reports yet</span>}
+                </m.span>
+              </AnimatePresence>
+            </p>
+            {reports.length > 1 && (
+              <ul className="report-demo__history">
+                {/* A new line slides in at the top and the rest move down
+                    (layout); the one pushed past the last fades out. A run's
+                    key is its oldest time, which a repeat doesn't change, so
+                    a repeat updates its line ("×2") instead of adding one. */}
+                <AnimatePresence initial={false}>
+                  {reportRuns(reports).slice(0, HISTORY_LINES).map((r) => (
+                    <m.li key={`${r.activity}-${r.lock}-${r.times.at(-1)}`} layout
+                      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+                      <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
+                    </m.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
+          </div>
+          {/* The real form's parts and words (PlotDetail.jsx ReportForm), but
+              its prompt says it's a test. */}
+          <div className="plot-detail__report-form">
+            <span className="plot-detail__muted">Test the report feature</span>
+            <div className="plot-detail__chips" role="group" aria-label="Activity">
+              {ACTIVITIES.map((a) => (
+                <m.button key={a} type="button" aria-pressed={activity === a} whileTap={tap}
+                  onClick={() => toggle(activity, a, setActivity)}>
+                  {ACTIVITY_LABELS[a]}
+                </m.button>
+              ))}
+            </div>
+            <div className="plot-detail__chips" role="group" aria-label="Lock">
+              {LOCKS.map((l) => (
+                <m.button key={l} type="button" aria-pressed={lock === l} whileTap={tap}
+                  onClick={() => toggle(lock, l, setLock)}>
+                  {l === 'locked' ? 'Locked' : 'Unlocked'}
+                </m.button>
+              ))}
+            </div>
+            {/* They ease in but leave at once (no exit): on Report, the
+                button going and the new history line arriving then change
+                the card's height together, in one move. */}
+            <AnimatePresence initial={false}>
+              {next === 'submit' && (
+                <m.button key="submit" type="button" className="plot-detail__submit" onClick={report} whileTap={tap}
+                  initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
+                  {`Report ${reportLabel({ activity, lock })}`}
+                </m.button>
+              )}
+              {next === 'hint' && (
+                <m.span key="hint" className="plot-detail__muted"
+                  initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15 }}>
+                  Also pick locked or unlocked.
+                </m.span>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
-        <div className="plot-detail__chips" role="group" aria-label="Lock">
-          {LOCKS.map((l) => (
-            <button key={l} type="button" aria-pressed={lock === l} onClick={() => toggle(lock, l, setLock)}>
-              {l === 'locked' ? 'Locked' : 'Unlocked'}
-            </button>
-          ))}
-        </div>
-        {(activity || lock) && (
-          lock ? (
-            <button type="button" className="plot-detail__submit" onClick={report}>
-              {`Report ${reportLabel({ activity, lock })}`}
-            </button>
-          ) : (
-            <span className="plot-detail__muted">Also pick locked or unlocked.</span>
-          )
-        )}
-      </div>
+      </AutoHeight>
     </div>
   );
 }
