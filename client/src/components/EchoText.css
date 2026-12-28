@@ -77,9 +77,71 @@
   .echo--scroll .echo__front { animation-name: echo-front-drift; }
 }
 
+/* Ambient (12/28): the line plays in once and stays still (it's the text
+   people read); the ghost breathes and drifts by itself (transform), and
+   scrolling pushes it further (translate), two properties so the motions
+   add up. */
+@keyframes echo-breathe {
+  from { transform: translateX(5%) scale(1.02); opacity: 0.24; }
+  to { transform: translateX(-5%) scale(1.07); opacity: 0.36; }
+}
+@keyframes echo-scroll-push {
+  from { translate: 14% 0; }
+  to { translate: -14% 0; }
+}
+.echo--ambient .echo__front { animation: echo-front-in 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+.echo--ambient .echo__ghost { animation: echo-breathe 9s ease-in-out infinite alternate; }
+@supports (animation-timeline: view()) {
+  .echo--ambient .echo__ghost {
+    animation: echo-breathe 9s ease-in-out infinite alternate, echo-scroll-push linear both;
+    animation-timeline: auto, view();
+  }
+}
+
+/* The flare (12/28): four circles of telescoping sizes (soft glows) along
+   a slight diagonal. They share one cycle but travel
+   different distances, some the other way, which reads as parallax, like
+   a lens flare's ghosts. Each circle's spot, travel and look come from
+   custom properties, so one keyframe drives all five. Screen blending
+   brightens what's behind. */
+.echo--flare {
+  padding-block: 4rem;
+}
+
+.echo__flare {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.echo__flare > span {
+  position: absolute;
+  width: var(--size);
+  aspect-ratio: 1;
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklch, var(--accent) var(--strength), transparent), transparent 68%);
+  mix-blend-mode: screen;
+  animation: echo-flare 14s ease-in-out infinite alternate;
+}
+
+/* Subtle (12/28): four soft glows, faint. */
+.echo__flare > span:nth-child(1) { --size: 8rem; --x: 0rem; --y: 0rem; --dx: 2.5rem; --strength: 22%; }
+.echo__flare > span:nth-child(2) { --size: 1.5rem; --x: 7rem; --y: 2rem; --dx: -9rem; --strength: 40%; }
+.echo__flare > span:nth-child(3) { --size: 3rem; --x: -5rem; --y: -1.5rem; --dx: 4.5rem; --strength: 18%; }
+.echo__flare > span:nth-child(4) { --size: 0.75rem; --x: 10rem; --y: 2.75rem; --dx: -12rem; --strength: 45%; }
+
+@keyframes echo-flare {
+  from { translate: calc(var(--x) - var(--dx)) var(--y); opacity: 0.5; }
+  50% { opacity: 0.85; }
+  to { translate: calc(var(--x) + var(--dx)) var(--y); opacity: 0.5; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .echo__ghost,
-  .echo__front {
+  .echo__front,
+  .echo__flare {
     animation: none;
   }
 }

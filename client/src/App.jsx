@@ -31,8 +31,12 @@ function App() {
   // the search uses: it catches up once typing pauses (SEARCH_PAUSE_MS), so a
   // slow computer doesn't redo the whole list and map for every letter.
   // Emptying the box applies at once.
-  const [query, setQuery] = useState('');
-  const [searchText, setSearchText] = useState('');
+  // A search handed over by the lander's search bar (12/28) arrives in the
+  // navigation state and starts both, so the results show right away.
+  const location = useLocation();
+  const handedSearch = location.state?.search ?? '';
+  const [query, setQuery] = useState(handedSearch);
+  const [searchText, setSearchText] = useState(handedSearch);
   const [pickedSort, setPickedSort] = useState(null); // the sort the player picked (see `sort`)
   const typingTimer = useRef(null);
   // Typing a search goes back to Best match (12/21), even after a sort was
@@ -55,7 +59,6 @@ function App() {
   // has no tag, so closing goes to "/" instead of leaving the site.
   // Switching from one open card to another replaces the history entry, so
   // Back always closes the card instead of stepping through cards.
-  const location = useLocation();
   const fromApp = !!location.state?.fromApp;
   // What's new (7.33) is its own address, /new, so it can be shared and
   // survives a refresh. A shop opened from it still has its one address,
