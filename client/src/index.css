@@ -35,28 +35,35 @@ html {
 }
 
 :root {
-  --bg: #0e100b; /* was #13150f (12/20: trying darker) */
-  --text: #d8d6c9;
-  --text-muted: #8b8a7c;
-  --border: #2c2e24;
-  --accent: #8fbfa0;
-  --accent-contrast: #0f110b;
+  /* Gold on near-black (12/28, the lander direction). The neutrals are
+     warm, not olive like before, so they sit well next to the gold.
+     Contrast: muted text is 5.2:1 on sheets and 4.9:1 on code-bg. */
+  --bg: #070605; /* was #0e100b (olive) */
+  --text: #ece6da;
+  --text-muted: #8d877c;
+  --border: #2b2823;
+  /* The accent: the heatmap's gold (lib/visits.js, a step below its
+     brightest), with dark text on it (10.9:1). Was mint #8fbfa0. */
+  --accent: oklch(0.82 0.16 80);
+  --accent-hover: oklch(0.88 0.18 85);
+  --accent-contrast: #120d05;
+  /* Pending and warnings: orange, so they don't read as the accent. */
+  --warn: oklch(0.76 0.12 50);
   /* You (12/24): your map pin. */
   --you: #e0453a;
-  /* Follow mode's controls (12/24): the heatmap's gold (lib/visits.js, a
-     step below its brightest), with dark text; brighter on hover. */
-  --follow: oklch(0.82 0.16 80);
-  --follow-hover: oklch(0.88 0.18 85);
+  /* Follow mode's controls (12/24): the accent. */
+  --follow: var(--accent);
+  --follow-hover: var(--accent-hover);
   --link: #7bb0e0;
   --link-visited: #b09be0;
-  --code-bg: #1c1f16;
-  --sheet-bg: #191c13;
-  --footer-bg: #080906; /* was #0c0d09 */
+  --code-bg: #1b1915;
+  --sheet-bg: #14120f;
+  --footer-bg: #020201;
 
   /* Scrollbars (Modern Web Guidance: adapt scrollbar to contrast
-     preferences): quiet, but the thumb keeps 3:1 against the page (3.5)
-     and the card (3.3), as WCAG 1.4.11 asks. */
-  --scrollbar-thumb: #6b6e61;
+     preferences): quiet, but the thumb keeps 3:1 against the page (3.7)
+     and the card (3.4), as WCAG 1.4.11 asks. */
+  --scrollbar-thumb: #6e685d;
   --scrollbar-track: transparent;
 
   /* Corner radius scale (from unslop): bigger things get rounder corners.
@@ -182,7 +189,7 @@ hr {
 /* Asked for more contrast: a brighter thumb (7.7:1). */
 @media (prefers-contrast: more) {
   :root {
-    --scrollbar-thumb: #a9a89a;
+    --scrollbar-thumb: #aaa398;
   }
 }
 

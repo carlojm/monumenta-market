@@ -821,7 +821,7 @@
 }
 
 .admin-editor__hint--warn {
-  color: #e0b87a;
+  color: var(--warn);
 }
 
 .admin-editor__actions button:disabled {

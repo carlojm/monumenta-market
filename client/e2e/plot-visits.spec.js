@@ -123,7 +123,7 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
   const visited = await colorOf('corridors-1');
   expect(visited).not.toBe(before);
   expect(visited).toMatch(/^oklch/);
-  expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a4c44');
+  expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a463f');
   expect(Math.abs((await legend.boundingBox()).width - keyWidth), 'both keys about the same size').toBeLessThan(40);
   // The quick switch by the options button follows, and works too.
   const quick = page.getByRole('group', { name: 'Mode', exact: true });

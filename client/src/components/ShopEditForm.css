@@ -200,10 +200,10 @@
 .shop-edit__warning {
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border-left: 2px solid #e0b87a;
+  border-left: 2px solid var(--warn);
   border-radius: var(--radius-sm);
-  background: rgba(224, 184, 122, 0.1);
-  color: #e0b87a;
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
 }
 
 

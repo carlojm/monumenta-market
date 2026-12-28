@@ -94,13 +94,13 @@
 }
 
 /* A starred shop: a star over the card's top-left corner, in the star
-   button's amber. Only a sign: clicks go through to the card. */
+   button's gold. Only a sign: clicks go through to the card. */
 .plot-card__star {
   position: absolute;
   top: -0.45rem;
   left: -0.45rem;
   z-index: 1;
-  color: #e0b87a;
+  color: var(--accent);
   /* A ring in the page's color cuts it out of the card's border. */
   filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg));
   pointer-events: none;
