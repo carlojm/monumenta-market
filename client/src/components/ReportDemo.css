@@ -1,0 +1,54 @@
+/* The lander's report demo (ReportDemo.jsx): a slice of the plot page, on
+   a card. The chips, button and muted text are the plot page's own
+   (PlotDetail.css). */
+.report-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+}
+
+.report-demo__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.report-demo__head img {
+  flex: none;
+  border-radius: 4px;
+  image-rendering: pixelated; /* a Minecraft head: keep its pixels sharp */
+}
+
+.report-demo__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-weight: 600;
+}
+
+.report-demo__name .plot-detail__muted {
+  font-weight: 400;
+}
+
+.report-demo__plot {
+  align-self: flex-start;
+}
+
+.report-demo__status p {
+  margin: 0;
+}
+
+/* Like the plot page's History list, always open. */
+.report-demo__history {
+  margin: 0.5rem 0 0;
+  padding: 0.25rem 0 0 0.75rem;
+  list-style: none;
+  font-size: 0.875rem;
+  border-left: 1px solid var(--border);
+}

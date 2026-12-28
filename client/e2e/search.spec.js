@@ -52,6 +52,20 @@ test('a matching tag is offered, and picking it filters; the × clears only the 
   await expectNoProblems(page);
 });
 
+test('a misspelled tag is still offered, as loosely as the search itself matches', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  const box = page.getByRole('textbox', { name: 'Search shops' });
+  const chips = page.locator('.search-tags').getByRole('button');
+  await box.fill('phrrys');
+  await expect(chips.first(), 'one letter missing').toContainText('Phyrrys, City of Fallen Stars');
+  await box.fill('arrara');
+  await expect(chips.first(), 'two letters wrong').toContainText('Aurora');
+  await box.fill('pots');
+  await expect(chips.first(), 'an exact alias still comes first').toContainText('Potions');
+  await expectNoProblems(page);
+});
+
 test('typing a search goes back to Best match, even after picking a sort', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/');

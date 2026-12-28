@@ -1,0 +1,218 @@
+/* The lander's search demo (SearchDemo.jsx). It plays when an example is
+   picked: the space under the box opens, then each step waits for its time
+   (--t-tags, --t-pick, --t-results, set from the component). With reduced
+   motion, it opens straight to the finished demo. */
+.search-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* The space that opens: a one-row grid whose row grows from 0fr (nothing)
+   to 1fr (its content's height). Animating a grid row can reach the
+   content's natural height, which height: auto can't. The inner wrapper
+   clips while it grows; its padding (taken back by the margin) leaves room
+   for the chip's ring. */
+.search-demo__open {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.search-demo__open > div {
+  min-height: 0;
+  overflow: hidden;
+  padding: 3px;
+  margin: -3px;
+}
+
+.search-demo__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* A picture of the search bar: the real one's border and surface, smaller. */
+.search-demo__box {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  color: var(--text-muted);
+}
+
+.search-demo__typed {
+  color: var(--text);
+  white-space: pre;
+}
+
+.search-demo__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.search-demo__label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* The match box: 2 lines, not the list's 4, to keep the demo short. */
+.search-demo .plot-card__line {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.search-demo__alias {
+  margin-left: 0.3rem;
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+.search-demo__results {
+  grid-template-columns: minmax(0, 1fr); /* one column, whatever the width */
+}
+
+/* The examples, which play when picked: like the "try:" line under the big
+   search bar. */
+.search-demo__try {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.search-demo__try p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.search-demo__try ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-demo__try button {
+  min-height: 28px;
+  padding: 0.125rem 0.5rem;
+  border-color: var(--dusk, var(--border));
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.search-demo__try button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+/* The animation. "both" holds each step's first frame until its delay is
+   up (so it starts hidden) and its last frame after.
+
+   The cards: until each one's turn, a skeleton (a grey stand-in, its
+   ::before) sits over it and pulses gently; then the skeleton fades out as
+   the real card fades in. The card's own parts are what fade, so the
+   skeleton has the card's exact size. */
+@media (prefers-reduced-motion: no-preference) {
+  .search-demo__open {
+    animation: search-demo-open 0.35s ease-out both;
+  }
+
+  .search-demo__stage {
+    animation: search-demo-show 0.3s ease-out both;
+  }
+
+  .search-demo__results > li {
+    --at: var(--t-results);
+  }
+
+  .search-demo__results > li:nth-child(2) {
+    --at: calc(var(--t-results) + 0.15s);
+  }
+
+  .search-demo__results > li:nth-child(3) {
+    --at: calc(var(--t-results) + 0.3s);
+  }
+
+  .search-demo__results > li::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    /* Two bars: the name, and a line of the match box. */
+    background:
+      linear-gradient(var(--border), var(--border)) 1rem 1rem / 40% 0.75rem no-repeat,
+      linear-gradient(var(--border), var(--border)) 1rem 3.25rem / 75% 0.625rem no-repeat,
+      var(--sheet-bg);
+    pointer-events: none;
+    animation: search-demo-pulse 0.9s ease-in-out infinite alternate, search-demo-gone 0.3s ease-out var(--at) forwards;
+  }
+
+  .search-demo__typed span {
+    animation: search-demo-show 1ms var(--delay) both;
+  }
+
+  .search-demo__tags {
+    animation: search-demo-rise 0.3s ease-out var(--t-tags) both;
+  }
+
+  .search-demo__chip {
+    animation: search-demo-pick 0.25s ease-out var(--t-pick) both;
+  }
+
+  .search-demo__results > li > * {
+    animation: search-demo-rise 0.3s ease-out var(--at) both;
+  }
+}
+
+@keyframes search-demo-open {
+  from { grid-template-rows: 0fr; }
+  to { grid-template-rows: 1fr; }
+}
+
+@keyframes search-demo-pulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* visibility too, so a gone skeleton can't sit over anything. */
+@keyframes search-demo-gone {
+  to { opacity: 0; visibility: hidden; }
+}
+
+/* With reduced motion the tag shows as picked straight away. */
+@media (prefers-reduced-motion: reduce) {
+  .search-demo__chip {
+    box-shadow: 0 0 0 2px var(--tag-color, var(--text));
+  }
+}
+
+@keyframes search-demo-show {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes search-demo-rise {
+  from { opacity: 0; transform: translateY(0.375rem); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Picked: a ring in the tag's color. (Only the ring: animating the chip's
+   color-mix() border ended on a broken color in Chrome, oklab(1 0 255),
+   which showed green.) */
+@keyframes search-demo-pick {
+  to { box-shadow: 0 0 0 2px var(--tag-color, var(--text)); }
+}

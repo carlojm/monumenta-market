@@ -4,8 +4,11 @@ import { ArrowRight, Search } from 'lucide-react';
 import EchoText from '../components/EchoText';
 import Footer from '../components/Footer';
 import IslandSquares from '../components/IslandSquares';
+import ReportDemo from '../components/ReportDemo';
+import SearchDemo from '../components/SearchDemo';
 import { isReportedActive } from '../lib/plots';
 import { plotsResource, useResource } from '../lib/resource';
+import { parseUtc, timeAgo } from '../lib/reports';
 import { SEARCH_SUGGESTIONS } from '../lib/searchSuggestions';
 import './LanderPage.css';
 
@@ -84,6 +87,68 @@ function LanderMap() {
   );
 }
 
+// The search section (12/28): the demo of a misspelled search finding its
+// tag. Mirrored from the map section (the demo on the left on wide screens);
+// stacked on phones, where the demo needs the width.
+function LanderSearchDemo() {
+  return (
+    <section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-search-title">
+      <div className="lander__section-text">
+        <h2 id="lander-search-title">Fuzzy search</h2>
+        <p>
+          Search by shop names, owner names, descriptions, keywords, and comments. Fuzzy search and tag
+          suggestions help you find all relevant shops.
+        </p>
+      </div>
+      <div className="lander__section-visual">
+        <SearchDemo />
+      </div>
+    </section>
+  );
+}
+
+// The shop that has gone longest without a report: the one whose latest
+// report is the oldest (shops never reported aren't counted). null before
+// the plots load.
+function leastRecentlyChecked(plots) {
+  return plots.filter((p) => p.shop && p.latest_report)
+    .reduce((oldest, p) => (!oldest || parseUtc(p.latest_report.created_at) < parseUtc(oldest.latest_report.created_at) ? p : oldest), null);
+}
+
+// The report section (12/28): the demo of the plot page's report form. Its
+// line first invites a test report; after one, it points to the shop most in
+// need of a real one (fading in, so it's noticed).
+function LanderReport() {
+  const plots = useResource(plotsResource).data;
+  const [tested, setTested] = useState(false);
+  const stale = tested ? leastRecentlyChecked(plots) : null;
+  return (
+    <section className="lander__section lander__section--demo" aria-labelledby="lander-report-title">
+      <div className="lander__section-text">
+        <h2 id="lander-report-title">Report your own findings</h2>
+        <p>
+          When you visit a shop, leave a quick status report on its page. If you find a locked shop, you can use the
+          past reports to figure out if this is a one-off closing or if the shop has been inactive for a long time.
+        </p>
+        {/* Read out when it changes. */}
+        <div aria-live="polite">
+          {stale ? (
+            <p className="lander__section-aside lander__section-aside--new">
+              Least recently checked: <Link to={`/plot/${stale.id}`}>{stale.id}</Link>,{' '}
+              {timeAgo(stale.latest_report.created_at)}. Want to update it?
+            </p>
+          ) : (
+            <p className="lander__section-aside">Test the report feature in this demo</p>
+          )}
+        </div>
+      </div>
+      <div className="lander__section-visual">
+        <ReportDemo onReport={() => setTested(true)} />
+      </div>
+    </section>
+  );
+}
+
 // A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
 // each cell's grey is its threshold. 3px cells, so the dots read as chunky
 // pixels like the screenshots' shader.
@@ -154,6 +219,8 @@ function LanderPage() {
       <main className="lander__main">
         <LanderSearch />
         <LanderMap />
+        <LanderSearchDemo />
+        <LanderReport />
         <div className="lander__spacer" aria-hidden="true" />
         <EchoText motion="scroll">look out for yourself!</EchoText>
         <div className="lander__spacer" aria-hidden="true" />

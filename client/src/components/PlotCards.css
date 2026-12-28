@@ -89,8 +89,13 @@
   margin-inline-start: 0.5rem;
 }
 
-.plot-card:hover .plot-card__body {
+.plot-card:not(.plot-card--preview):hover .plot-card__body {
   background: var(--code-bg);
+}
+
+/* A picture of a card (the lander's demo): nothing to click. */
+.plot-card--preview .plot-card__open {
+  cursor: default;
 }
 
 /* A starred shop: a star over the card's top-left corner, in the star

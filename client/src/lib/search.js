@@ -3,6 +3,10 @@ import Fuse from 'fuse.js';
 // Weights rank what a shop *sells* above what it's called, and both above where
 // it is, so "shifting" finds shops selling Shifting items before the shops in
 // the Shifting zone.
+// How loose a match may be (0 exact, 1 anything). Shared with the tag
+// suggestions (tagSuggestions.js), so both forgive the same typos.
+export const FUZZY_THRESHOLD = 0.35;
+
 const FUSE_OPTIONS = {
   keys: [
     { name: 'tag_terms', weight: 3 },
@@ -17,7 +21,7 @@ const FUSE_OPTIONS = {
     { name: 'id', weight: 0.5 },
     { name: 'zone', weight: 0.3 },
   ],
-  threshold: 0.35,
+  threshold: FUZZY_THRESHOLD,
   ignoreLocation: true,
   // By default Fuse favors matches in short fields, which made a 1-word zone
   // name outrank the same word in a long description.
