@@ -79,6 +79,12 @@ test('follow mode: start on the island, open where you stand, refresh, and stop 
   // Back closes the page rather than going back to the first shop.
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
+  // Back on the map, still following: the controls over its corner, even with the options closed.
+  await page.getByRole('button', { name: 'Map options' }).click();
+  const onMap = page.locator('.market-map .follow-controls__map');
+  await expect(onMap.getByRole('button', { name: 'End follow' })).toBeVisible();
+  await page.locator('.market-map').screenshot({ path: 'test-results/follow-map.png' });
+  await page.getByRole('button', { name: 'Map options' }).click();
 
   // Leaving the island ends it.
   players = [stand('SomeoneElse', second)];

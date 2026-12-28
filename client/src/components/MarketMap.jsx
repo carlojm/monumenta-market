@@ -3,7 +3,7 @@ import { Eye, EyeClosed, Footprints, NotebookPen, SlidersHorizontal } from 'luci
 import { useAccount } from '../lib/account';
 import { usePlayers } from '../lib/players';
 import PlayerHeads from './PlayerHeads';
-import { FollowStart } from './FollowMode';
+import { FollowControls, FollowStart } from './FollowMode';
 import { plotRect } from '../lib/coordTransform';
 import { XAERO_DATE, setMapSource, useMapImage } from '../lib/mapImage';
 import { timeAgo } from '../lib/reports';
@@ -118,6 +118,9 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot }) {
           );
         })}
         {showPlayers && <PlayerHeads players={live.players} me={account?.name} />}
+        {/* Following (12/28): its controls over the map's corner, unless a
+            shop page is open (it has its own, pinned). */}
+        {!selectedId && <FollowControls place="map" />}
       </div>
       <MapBoard heat={heat} showSquares={showSquares} onSquares={toggleSquares} showIcons={showIcons} onIcons={toggleIcons}
         showPlayers={showPlayers} onPlayers={togglePlayers} colorBy={colorBy} onColors={pickColors} live={live}

@@ -6,9 +6,11 @@ import './FollowMode.css';
 // Follow mode's controls (12/24, lib/follow.js).
 
 // While following: a refresh that reads your position now (then rests for
-// 15 seconds) and End follow, side by side in the heatmap's gold. `over`: on a shop page, pinned over the top
-// left of the card while it scrolls; otherwise in the map options.
-export function FollowControls({ over = false }) {
+// 15 seconds) and End follow, side by side in the heatmap's gold. `place`:
+// 'page', pinned over the top left of a shop page while it scrolls; 'map'
+// (12/28), over the top left of the big map, so it shows with the options
+// closed; otherwise in the map options.
+export function FollowControls({ place }) {
   const { following, cooling } = useFollow();
   if (!following) return null;
   const controls = (
@@ -20,7 +22,9 @@ export function FollowControls({ over = false }) {
       <button type="button" className="follow-controls__end" onClick={endFollow}>End follow</button>
     </div>
   );
-  return over ? <div className="follow-controls__pin">{controls}</div> : controls;
+  if (place === 'page') return <div className="follow-controls__pin">{controls}</div>;
+  if (place === 'map') return <div className="follow-controls__map">{controls}</div>;
+  return controls;
 }
 
 // In the map options, under Online: Start Follow Mode, for a signed-in
