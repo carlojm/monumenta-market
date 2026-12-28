@@ -3,5 +3,8 @@ claude.md
 bots.md
 .claude/
 
+stonktest/
+.vscode/
+
 # Test database (server/test/seed.js builds it)
 server/test/.cache/

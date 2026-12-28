@@ -112,6 +112,20 @@ test('Open Shop I\'m In opens once; End follow stops following; nobody signed in
   await expect(page).toHaveURL(/\/plot\/corridors-1$/);
   await page.getByRole('dialog').getByRole('button', { name: 'End follow' }).click();
   await expect(page.getByRole('button', { name: 'End follow' })).toHaveCount(0);
+
+  // Logging out ends it too (it follows the signed-in player).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Start Follow Mode' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'End follow' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('link', { name: 'Account: Tester' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('link', { name: 'Log in' }).waitFor();
+  await page.locator('.navbar__logo').click(); // home, without a reload
+  // Still following would pin End follow on any shop page.
+  await page.locator('.plot-card__open').first().click();
+  await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'End follow' })).toHaveCount(0);
   await expectNoProblems(page);
   await page.context().close();
 });
