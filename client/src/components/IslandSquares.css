@@ -1,0 +1,19 @@
+/* The abstract island (IslandSquares.jsx). Outlines keep one thin width at
+   any size (non-scaling-stroke). */
+.island {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.island__plot {
+  fill: none;
+  stroke: var(--plum, var(--text-muted)); /* plum on the lander */
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+.island__plot--active {
+  fill: var(--accent);
+  stroke: none;
+}

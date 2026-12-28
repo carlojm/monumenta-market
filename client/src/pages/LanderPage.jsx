@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
 import EchoText from '../components/EchoText';
 import Footer from '../components/Footer';
+import IslandSquares from '../components/IslandSquares';
+import { isReportedActive } from '../lib/plots';
+import { plotsResource, useResource } from '../lib/resource';
 import { SEARCH_SUGGESTIONS } from '../lib/searchSuggestions';
 import './LanderPage.css';
 
@@ -55,6 +58,67 @@ function LanderSearch() {
   );
 }
 
+// The map section (12/28): the abstract island from the real plots, gold for
+// Active by the latest report. The counts come from the plots, so the first
+// sentence shows once they've loaded.
+function LanderMap() {
+  const plots = useResource(plotsResource).data;
+  const active = plots.filter(isReportedActive).length;
+  const label = plots.length
+    ? `Map of the market island: ${plots.length} plots, ${active} reported active`
+    : 'Map of the market island';
+  return (
+    <section className="lander__section" aria-labelledby="lander-map-title">
+      <div className="lander__section-text">
+        <h2 id="lander-map-title">Every plot on the island</h2>
+        <p>
+          {plots.length > 0 && `There are ${plots.length} plots and ${active} of them currently active. `}
+          Use this site to record and look up information about every shop!
+        </p>
+        <Link to="/" className="lander__section-link">Open the map</Link>
+      </div>
+      <div className="lander__section-visual">
+        <IslandSquares plots={plots} label={label} />
+      </div>
+    </section>
+  );
+}
+
+// A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
+// each cell's grey is its threshold. 3px cells, so the dots read as chunky
+// pixels like the screenshots' shader.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const CELL = 3;
+const BAYER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL * 4}" height="${CELL * 4}" shape-rendering="crispEdges">${
+  BAYER.map((v, i) => {
+    const grey = Math.round(((v + 0.5) / 16) * 255);
+    return `<rect x="${(i % 4) * CELL}" y="${Math.floor(i / 4) * CELL}" width="${CELL}" height="${CELL}" fill="rgb(${grey},${grey},${grey})"/>`;
+  }).join('')}</svg>`;
+
+// The dither filter (12/28), for blurred glows: blur the shape, then keep a
+// solid accent pixel wherever its fade beats the Bayer threshold there and
+// drop it elsewhere, so a soft fade becomes a dot pattern. Used with CSS
+// `filter: url(#lander-dither)`.
+function DitherDefs() {
+  return (
+    <svg className="visually-hidden" aria-hidden="true" focusable="false">
+      <filter id="lander-dither" x="-30%" y="-30%" width="160%" height="160%" colorInterpolationFilters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="fade" />
+        <feImage href={`data:image/svg+xml,${encodeURIComponent(BAYER_SVG)}`} width={CELL * 4} height={CELL * 4} result="cell" />
+        <feTile in="cell" result="bayer" />
+        {/* The matrix's grey becomes alpha, so it can be taken from the fade's alpha. */}
+        <feColorMatrix in="bayer" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="threshold" />
+        <feComposite in="fade" in2="threshold" operator="arithmetic" k2="1" k3="-1" result="above" />
+        <feComponentTransfer in="above" result="dots">
+          <feFuncA type="linear" slope="1000" />
+        </feComponentTransfer>
+        <feFlood style={{ floodColor: 'var(--accent)' }} />
+        <feComposite in2="dots" operator="in" />
+      </filter>
+    </svg>
+  );
+}
+
 // The landing page, being built on an unlinked /lander (12/28) before it
 // moves to /. So far: the header (wordmark font in LanderPage.css), the
 // search bar and the echo text.
@@ -64,6 +128,7 @@ function LanderPage() {
   const [art] = useState(pickArt);
   return (
     <div className="lander">
+      <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
           image's bottom; wider screens put them in a row across the top. */}
       <header className="lander__header">
@@ -83,11 +148,12 @@ function LanderPage() {
           </div>
           <p className="lander__tagline">monumenta market directory</p>
         </div>
+        <EchoText motion="ambient" flare className="lander__echo">look out for yourself!</EchoText>
       </header>
 
       <main className="lander__main">
-        <EchoText motion="ambient" flare>look out for yourself!</EchoText>
         <LanderSearch />
+        <LanderMap />
         <div className="lander__spacer" aria-hidden="true" />
         <EchoText motion="scroll">look out for yourself!</EchoText>
         <div className="lander__spacer" aria-hidden="true" />

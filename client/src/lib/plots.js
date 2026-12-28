@@ -74,6 +74,9 @@ export function mapCategory(plot) {
 }
 
 
+// Active by its latest report, locked or not (the lander's gold squares).
+export const isReportedActive = (plot) => ['active', 'locked'].includes(mapCategory(plot));
+
 // A plot's step: its shop's score (none for an empty plot or no reports
 // that say anything; those stay the quiet grey).
 const stepOf = (plot) => (plot.shop ? scoreStep(plot.latest_report?.score) : null);
