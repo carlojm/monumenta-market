@@ -174,21 +174,37 @@ const HEAT = `linear-gradient(to right, ${HEAT_SCALE.join(', ')})`;
 const MODES = [['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]];
 const QUIET = MAP_CATEGORIES.find((c) => c.key === 'quiet').color;
 
+const KEYS = {
+  heat: ['Less', 'More', HEAT, 'No data', NO_VISITS_COLOR],
+  status: ['Inactive', 'Active', STEPS, 'Vacant', QUIET],
+};
+
+// A key word that takes the room of the longer of its two versions (the
+// other mode's word sits under it, invisible), so switching modes doesn't
+// move the scale or the swatch (12/28).
+function KeyWord({ word, other, className }) {
+  return (
+    <span className={`map-board__word ${className}`}>
+      <span>{word}</span>
+      <span className="map-board__word-room" aria-hidden="true">{other}</span>
+    </span>
+  );
+}
+
 function MapKey({ heat, off }) {
-  const [low, high, scale, none, noneColor] = heat
-    ? ['Less', 'More', HEAT, 'No data', NO_VISITS_COLOR]
-    : ['Inactive', 'Active', STEPS, 'Vacant', QUIET];
+  const [low, high, scale, none, noneColor] = heat ? KEYS.heat : KEYS.status;
+  const [otherLow, otherHigh, , otherNone] = heat ? KEYS.status : KEYS.heat;
   return (
     <ul className={`map-board__key${off ? ' map-board__key--off' : ''}`} aria-label="Map key">
       <li>
-        <span className="map-board__end">{low}</span>
+        <KeyWord word={low} other={otherLow} className="map-board__end map-board__end--low" />
         <span className="map-board__scale" style={{ background: scale }} aria-hidden="true" />
         <span className="visually-hidden"> to </span>
-        <span className="map-board__end">{high}</span>
+        <KeyWord word={high} other={otherHigh} className="map-board__end" />
       </li>
       <li>
         <span className="map-board__swatch" style={{ background: noneColor }} aria-hidden="true" />
-        <span className="map-board__none">{none}</span>
+        <KeyWord word={none} other={otherNone} className="map-board__none" />
       </li>
     </ul>
   );

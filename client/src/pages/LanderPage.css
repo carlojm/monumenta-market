@@ -1,0 +1,110 @@
+/* The landing page (LanderPage.jsx). Gold bars down both edges, from the
+   mockup (and Insert Credit's thick accent bars). The page is full width:
+   it lifts #root's 1600px cap (App.css), so the bars sit at the screen's
+   edges. */
+#root:has(.lander) {
+  max-width: none;
+}
+
+.lander {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  border-inline: 6px solid var(--accent);
+}
+
+.lander__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 2.5rem clamp(1.25rem, 4vw, 4rem) 0;
+}
+
+/* The random image with the motto running up its left side. */
+.lander__corner {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.lander__quote {
+  margin: 0;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.lander__art {
+  display: block;
+  width: clamp(7rem, 16vw, 16rem);
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/* The wordmark (12/28): Kdam Thmor Pro, which has one weight (no faux
+   bold), with a hard offset shadow in a deeper gold. */
+.lander__wordmark {
+  margin: 0 0 0 auto;
+  font-family: 'Kdam Thmor Pro', var(--sans);
+  font-size: clamp(4rem, 11vw, 9rem);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1;
+  color: var(--text);
+  text-shadow: 0.04em 0.04em 0 var(--link-visited);
+}
+
+.lander__main {
+  flex: 1;
+  padding-top: 4rem;
+}
+
+/* Test room so the scroll-driven echo has somewhere to travel. */
+.lander__spacer {
+  height: 60vh;
+}
+
+/* The wordmark fonts (12/28): Google Fonts under the SIL OFL (licenses next
+   to them in public/fonts/), trimmed to Latin with fontTools. */
+@font-face {
+  font-family: 'Kdam Thmor Pro';
+  src: url('/fonts/KdamThmorPro-Regular.woff') format('woff');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gemunu Libre';
+  src: url('/fonts/GemunuLibre-ExtraBold.woff') format('woff');
+  font-weight: 800;
+  font-display: swap;
+}
+
+/* Logo test: the runner-up wordmark, for comparison. */
+.lander__font-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.5rem 3rem;
+  padding: 1rem clamp(1.25rem, 4vw, 4rem);
+}
+
+.lander__font-name {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: end;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.lander__font-sample {
+  margin: 0;
+  font-family: 'Gemunu Libre', var(--sans);
+  font-weight: 800;
+  font-size: clamp(4rem, 11vw, 9rem);
+  line-height: 1;
+  color: var(--text);
+  text-shadow: 0.04em 0.04em 0 var(--link-visited);
+}

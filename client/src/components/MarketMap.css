@@ -154,6 +154,24 @@
   white-space: nowrap;
 }
 
+/* KeyWord: the word and the other mode's word share one grid cell; the
+   cell is as wide as the longer one. The low end hugs the scale. */
+.map-board__word {
+  display: inline-grid;
+}
+
+.map-board__word > * {
+  grid-area: 1 / 1;
+}
+
+.map-board__end--low {
+  justify-items: end;
+}
+
+.map-board__word-room {
+  visibility: hidden;
+}
+
 /* Phones: tighter gaps, for the same reason. */
 @media (max-width: 419px) {
   .map-board__bar,
