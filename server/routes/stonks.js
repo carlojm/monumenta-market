@@ -1,0 +1,34 @@
+// server/routes/stonks.js
+//
+// The Stonks page's data (12/29), mounted at /api. Read-only for now;
+// StonkCo's daily upload comes next.
+//   GET /stonks                                   every item: price, day and week change
+//   GET /stonks/:name?interval=1d&days=30         one item's chart (interval: 1h 4h 8h 1d 1w;
+//                                                 days: how far back, or all of it)
+
+import express from 'express';
+import { INTERVALS, itemChart, listItems } from '../lib/stonks.js';
+
+const router = express.Router();
+
+// The numbers change once a day, when StonkCo sends their trades, so
+// browsers may keep them a few minutes.
+const KEEP = 'public, max-age=300';
+
+router.get('/stonks', (req, res) => {
+  res.set('Cache-Control', KEEP).json(listItems());
+});
+
+router.get('/stonks/:name', (req, res) => {
+  const interval = req.query.interval ?? '1d';
+  if (!(interval in INTERVALS)) return res.status(400).json({ error: 'Unknown interval.' });
+  const days = req.query.days === undefined ? null : Number(req.query.days);
+  if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
+    return res.status(400).json({ error: 'days must be a whole number from 1 to 3650.' });
+  }
+  const chart = itemChart(req.params.name, interval, days);
+  if (!chart) return res.status(404).json({ error: 'No such item.' });
+  res.set('Cache-Control', KEEP).json(chart);
+});
+
+export default router;

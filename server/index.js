@@ -34,6 +34,7 @@ import adminTagRoutes from './routes/adminTags.js';
 import revisionRoutes from './routes/revisions.js';
 import motdRoutes from './routes/motd.js';
 import problemRoutes from './routes/problems.js';
+import stonkRoutes from './routes/stonks.js';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
 import imageRoutes from './routes/images.js';
@@ -87,6 +88,7 @@ app.use('/api', revisionRoutes); // page revisions: suggest, review, publish
 app.use('/api', imageRoutes); // shop images: upload and review
 app.use('/api', motdRoutes); // a shop's MOTD (7.31)
 app.use('/api', problemRoutes); // Report a problem (12/23)
+app.use('/api', stonkRoutes); // StonkCo's price charts (12/29)
 // The tests' stand-in for the image host (lib/imageStore.js).
 if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 
