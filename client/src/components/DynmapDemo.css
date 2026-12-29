@@ -8,18 +8,22 @@
   min-width: 0;
 }
 
-.dynmap-demo__head {
-  display: flex;
+/* The examples and pause in one row, pause at the far end. */
+.dynmap-demo__controls {
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 2rem;
 }
 
-.dynmap-demo__head p {
+.dynmap-demo__controls .dynmap-demo__pause {
+  margin-left: auto;
+}
+
+/* Under the map: the shop you're in, while following. Kept on the page
+   even when empty (it takes no room), so screen readers hear it change. */
+.dynmap-demo__status {
   margin: 0;
   font-size: 0.9375rem;
 }
+
 
 .dynmap-demo__muted {
   color: var(--text-muted);

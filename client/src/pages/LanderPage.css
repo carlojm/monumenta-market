@@ -488,6 +488,36 @@
   font-size: 0.875rem;
 }
 
+/* Shown only on wide screens (the map section's extra stats). */
+@media (max-width: 47.99rem) {
+  .lander__wide-only {
+    display: none;
+  }
+}
+
+/* --below (12/29): on phones, the section's small line (.lander__below)
+   goes under the demo instead of over it. The text's box steps aside
+   (display: contents) so its parts join the section's grid and that line
+   can be ordered last; the grid's own gap is dropped, the parts' margins
+   space them as before. */
+@media (max-width: 47.99rem) {
+  .lander__section--below {
+    row-gap: 0;
+  }
+
+  .lander__section--below .lander__section-text {
+    display: contents;
+  }
+
+  .lander__section--below .lander__section-visual {
+    margin-block: 0.25rem 1rem;
+  }
+
+  .lander__section--below .lander__below {
+    order: 1;
+  }
+}
+
 .lander__section-link {
   font-size: clamp(0.9rem, 1.4vw, 1rem);
   font-weight: 500;
@@ -541,7 +571,7 @@
    hairline and close to the footer. */
 .lander__closing {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
   width: var(--column);

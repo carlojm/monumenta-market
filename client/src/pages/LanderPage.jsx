@@ -115,6 +115,11 @@ const REVEAL = {
 function LanderMap() {
   const plots = useResource(plotsResource).data;
   const active = plots.filter(isReportedActive).length;
+  // More stats (12/29, wide screens): the shops by their latest report's
+  // lock, and the plots with no shop.
+  const vacant = plots.filter((p) => !p.shop).length;
+  const locked = plots.filter((p) => p.shop && p.latest_report?.lock === 'locked').length;
+  const unlocked = plots.filter((p) => p.shop && p.latest_report?.lock === 'unlocked').length;
   const label = plots.length
     ? `Map of the market island: ${plots.length} plots, ${active} reported active`
     : 'Map of the market island';
@@ -123,9 +128,16 @@ function LanderMap() {
       <div className="lander__section-text">
         <h2 id="lander-map-title">Every plot on the island</h2>
         <p>
-          {plots.length > 0 && `There are ${plots.length} plots and ${active} of them currently active. `}
+          {plots.length > 0 && `There are ${plots.length} plots and ${active} of them are currently active. `}
           Use this site to record and look up information about every shop!
         </p>
+        {/* Wide screens only, where the island is much taller than the text. */}
+        {plots.length > 0 && (
+          <p className="lander__wide-only">
+            More stats: {locked} plots are marked as locked. {unlocked} are marked as unlocked. {vacant} are marked
+            as vacant.
+          </p>
+        )}
         <Link to="/" className="lander__section-link">Open the map</Link>
       </div>
       <div className="lander__section-visual">
@@ -171,7 +183,7 @@ function LanderReport() {
   const [tested, setTested] = useState(false);
   const stale = tested ? leastRecentlyChecked(plots) : null;
   return (
-    <m.section className="lander__section lander__section--demo lander__section--wide" aria-labelledby="lander-report-title" {...REVEAL}>
+    <m.section className="lander__section lander__section--demo lander__section--wide lander__section--below" aria-labelledby="lander-report-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-report-title">Report your own findings</h2>
         <p>
@@ -180,7 +192,7 @@ function LanderReport() {
         </p>
         {/* Read out when it changes. The old line fades out, then the new
             one fades in and up (mode="wait": one after the other). */}
-        <div aria-live="polite">
+        <div aria-live="polite" className="lander__below">
           <AnimatePresence mode="wait" initial={false}>
             {stale ? (
               <m.p key="stale" className="lander__section-aside"
@@ -206,14 +218,14 @@ function LanderReport() {
 // Comments (12/28): the newest few, on the left (the sections zig-zag).
 function LanderComments() {
   return (
-    <m.section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-comments-title" {...REVEAL}>
+    <m.section className="lander__section lander__section--demo lander__section--flip lander__section--below" aria-labelledby="lander-comments-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-comments-title">Leave messages</h2>
         <p>
           Does this shop differ from its description? Have a tip for future visitors? Just have something nice to
           say? Use the comment section to leave a quick note.
         </p>
-        <p className="lander__section-aside">
+        <p className="lander__section-aside lander__below">
           See all recent comments and edits on the <Link to="/new">What's new</Link> page
         </p>
       </div>
@@ -278,7 +290,8 @@ function LanderDynmap() {
   );
 }
 
-// The closing (12/28): another screenshot beside a last word on accounts,
+// The closing (12/28): a last word on accounts beside another screenshot
+// (on the right, 12/29, so the zig-zag carries on),
 // with the two ways in. Side by side on every screen, like the mockup.
 // The second button is your account once you're logged in, else Log in
 // (it says Account while that's loading, so Log in doesn't flash).
@@ -286,7 +299,6 @@ function LanderClosing({ art }) {
   const { account } = useAccount();
   return (
     <m.section className="lander__closing" aria-labelledby="lander-closing-title" {...REVEAL}>
-      <img className="lander__closing-art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
       <div className="lander__closing-body">
         <h2 id="lander-closing-title">Get started</h2>
         <p>
@@ -298,6 +310,7 @@ function LanderClosing({ art }) {
           <Link to="/account" className="lander__cta">{account === null ? 'Log in' : 'Account'}</Link>
         </div>
       </div>
+      <img className="lander__closing-art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
     </m.section>
   );
 }

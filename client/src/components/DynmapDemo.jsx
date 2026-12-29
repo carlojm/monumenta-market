@@ -158,7 +158,8 @@ function DynmapDemo() {
 
   return (
     <m.div className="dynmap-demo" onViewportEnter={() => setInView(true)} onViewportLeave={() => setInView(false)}>
-      <div className="search-demo__try">
+      {/* One row: the examples, then pause at the far end. */}
+      <div className="search-demo__try dynmap-demo__controls">
         <span className="search-demo__arrow" aria-hidden="true">&gt;</span>
         <ul aria-label="Dynmap examples">
           {/* Locate names the shop it will ring next; each press moves the
@@ -176,13 +177,6 @@ function DynmapDemo() {
             </m.button>
           </li>
         </ul>
-      </div>
-      <div className="dynmap-demo__head">
-        {/* Read out when you walk into another shop, while following. */}
-        <p aria-live="polite">
-          {follow && (here ? <>{hereName} <span className="dynmap-demo__plot">{here.id}</span></>
-            : <span className="dynmap-demo__muted">Not in a shop</span>)}
-        </p>
         {!reduced && (
           <button type="button" className="dynmap-demo__pause" onClick={() => setPaused(!paused)}
             aria-label={paused ? 'Play players' : 'Pause players'} title={paused ? 'Play players' : 'Pause players'}>
@@ -217,6 +211,11 @@ function DynmapDemo() {
         <circle data-walker="2" cx={start[2].x} cy={start[2].z} r={1.75} className="dynmap-demo__player" />
         <circle data-walker="0" cx={start[0].x} cy={start[0].z} r={2.75} className="dynmap-demo__you" />
       </svg>
+      {/* Read out when you walk into another shop, while following. */}
+      <p className="dynmap-demo__status" aria-live="polite">
+        {follow && (here ? <>{hereName} <span className="dynmap-demo__plot">{here.id}</span></>
+          : <span className="dynmap-demo__muted">Not in a shop</span>)}
+      </p>
     </m.div>
   );
 }

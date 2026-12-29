@@ -51,7 +51,9 @@ function DemoCard({ plot, onReport }) {
   const latest = mine[0] ?? plot.latest_report;
   const { title, owner } = cardNames(plot.shop);
 
-  const toggle = (current, value, set) => set(current === value ? null : value);
+  // From the latest value (12/29), not this render's, in case two taps land
+  // before a re-render.
+  const toggle = (value, set) => set((current) => (current === value ? null : value));
   const report = () => {
     setMine((list) => [{ activity, lock, created_at: new Date().toISOString() }, ...list]);
     setActivity(null);
@@ -131,18 +133,16 @@ function DemoCard({ plot, onReport }) {
             <span className="plot-detail__muted">Test the report feature</span>
             <div className="plot-detail__chips" role="group" aria-label="Activity">
               {ACTIVITIES.map((a) => (
-                <m.button key={a} type="button" aria-pressed={activity === a} whileTap={tap}
-                  onClick={() => toggle(activity, a, setActivity)}>
+                <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(a, setActivity)}>
                   {ACTIVITY_LABELS[a]}
-                </m.button>
+                </button>
               ))}
             </div>
             <div className="plot-detail__chips" role="group" aria-label="Lock">
               {LOCKS.map((l) => (
-                <m.button key={l} type="button" aria-pressed={lock === l} whileTap={tap}
-                  onClick={() => toggle(lock, l, setLock)}>
+                <button key={l} type="button" aria-pressed={lock === l} onClick={() => toggle(l, setLock)}>
                   {l === 'locked' ? 'Locked' : 'Unlocked'}
-                </m.button>
+                </button>
               ))}
             </div>
             {/* They ease in but leave at once (no exit): on Report, the
