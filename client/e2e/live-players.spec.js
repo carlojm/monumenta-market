@@ -37,7 +37,7 @@ test('heads on the map, yours in a pin on top; Online names them; the Players bu
   const page = await pageAs(browser, server, 'Tester', DESKTOP);
   const reads = [];
   page.on('request', (r) => { if (r.url().includes('/api/players?') || r.url().endsWith('/api/players')) reads.push(r.url()); });
-  await page.goto('/');
+  await page.goto('/market');
   const heads = page.locator('.market-map .player-heads__head');
   await expect(heads).toHaveCount(2);
   await expect(page.locator('.market-map .player-heads')).toHaveAttribute('aria-hidden', 'true');
@@ -127,7 +127,7 @@ test('nobody on the island', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   // The server's next read (every 0.5s here).
   await expect.poll(async () => (await server.as(null).get('/api/players')).body.players.length).toBe(0);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.locator('.map-board__online')).toHaveText('None');
 });

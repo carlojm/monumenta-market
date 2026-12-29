@@ -15,7 +15,7 @@ const WORDS = ['p', 'po', 'pot', 'potion', 'po', '', 'ore', 'frost', ''];
 
 async function measure(browser, options, label) {
   const page = await pageAs(browser, server, null, options);
-  await page.goto('/');
+  await page.goto('/market');
   await page.locator('[data-plot-id]').first().waitFor();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN });

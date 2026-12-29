@@ -10,7 +10,7 @@ import SortMenu from './components/SortMenu';
 import ShowMenu from './components/ShowMenu';
 import WhatsNew from './components/WhatsNew';
 import LayoutSwitch from './components/LayoutSwitch';
-import { readLayout, saveLayout } from './lib/layout';
+import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
 import { FilterButton, FilterChips } from './components/Filters';
 import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './lib/filters';
@@ -69,8 +69,10 @@ function App() {
   const feedView = location.pathname === '/new' || (!!plotId && location.state?.view === 'new');
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   // List | Both | Map (12/29): which panels show. Read once from this
-  // browser (the state initializer), saved again on each pick.
-  const [layout, setLayout] = useState(readLayout);
+  // browser (the state initializer), saved again on each pick. A lander
+  // link can pick one for this visit (the navigation state, like its
+  // search); that isn't saved, so the player's own pick stays.
+  const [layout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
   const pickLayout = (next) => {
     setLayout(next);
     saveLayout(next);
@@ -86,7 +88,7 @@ function App() {
       state: { fromApp: plotId ? fromApp : true, ...(feedView && { view: 'new' }) },
     });
   }, [plotId, fromApp, navigate, feedView]);
-  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/', { replace: true }));
+  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/market', { replace: true }));
 
   // Desktop: the card replaces the list, so start the card at the top of its
   // pane and put the list back where it was on "Back", with focus back on
@@ -176,7 +178,7 @@ function App() {
   // the layout switch is alone at the top and never moves.
   const tabs = (
     <nav className="view-switch" aria-label="View">
-      <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+      <Link to="/market" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
       <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
     </nav>
   );

@@ -22,7 +22,7 @@ const boxOf = async (locator) => {
 
 test('desktop: Both by default; List hides the map; Map hides the list', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
   await expect(layoutButton(page, 'Both')).toHaveAttribute('aria-pressed', 'true');
   await expect(layoutButton(page, 'List')).toHaveAttribute('aria-pressed', 'false');
@@ -48,7 +48,7 @@ test('desktop: Both by default; List hides the map; Map hides the list', async (
 
 test('the pick is remembered after a reload', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await pick(page, 'List');
   await page.reload();
   await expect(layoutButton(page, 'List')).toHaveAttribute('aria-pressed', 'true');
@@ -58,7 +58,7 @@ test('the pick is remembered after a reload', async ({ browser }) => {
 
 test('List: a card opens beside the list, and closing it brings the list back', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await pick(page, 'List');
   const first = page.locator('.plot-card__open').first();
   const id = await first.getAttribute('data-plot-id');
@@ -76,7 +76,7 @@ test('List: a card opens beside the list, and closing it brings the list back', 
 
 test('Map: a card opens under the settings; the map and settings stay put', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await pick(page, 'Map');
   const map = page.locator('.market-map');
   const settings = page.getByRole('region', { name: 'Map settings' });
@@ -97,7 +97,7 @@ test('Map: a card opens under the settings; the map and settings stay put', asyn
 
 test('a setting changed in Map shows in Both too', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.market-map__plot').first()).toBeVisible();
   await pick(page, 'Map');
   await page.getByRole('region', { name: 'Map settings' }).getByRole('button', { name: 'Plot overlay' }).click();
@@ -111,7 +111,7 @@ test('a setting changed in Map shows in Both too', async ({ browser }) => {
 
 test('phones: the switch never moves; the tabs stay with the list; the settings sit under the map', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
   const group = page.getByRole('group', { name: 'Layout' });
   const at = await boxOf(group);

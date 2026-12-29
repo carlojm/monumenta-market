@@ -36,7 +36,7 @@ function LogInForm({ onForgot }) {
     try {
       const { account } = await postJson('/api/auth/login', { name, password });
       setAccount(account);
-      navigate('/');
+      navigate('/market'); // signed in: on to the market (the lander is /)
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -101,7 +101,7 @@ function LinkAccountForm({ resetting }) {
     try {
       const { account } = await postJson('/api/auth/claim', { code, password });
       setAccount(account);
-      navigate('/');
+      navigate('/market');
     } catch (err) {
       setError(err.message);
       setBusy(false);

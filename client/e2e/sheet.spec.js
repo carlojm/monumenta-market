@@ -29,7 +29,7 @@ test('the same size for a long shop and an empty plot: a strip at the top, down 
 
 test('a short drag on the handle snaps back; a long one closes the card', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const sheet = page.locator('dialog.plot-detail__dialog');
@@ -51,7 +51,7 @@ test('a short drag on the handle snaps back; a long one closes the card', async 
   await page.mouse.move(x, y + 250, { steps: 10 });
   await page.mouse.up();
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/market$/);
   await expectNoProblems(page);
   await page.context().close();
 });
@@ -78,7 +78,7 @@ async function swipe(page, x, from, to) {
 
 test('pulling down on the card at its top closes it; scrolling it is left alone', async ({ browser }) => {
   const page = await pageAs(browser, server, 'Tester', PHONE); // logged in: a comment box
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const sheet = page.locator('dialog.plot-detail__dialog');
@@ -107,14 +107,14 @@ test('pulling down on the card at its top closes it; scrolling it is left alone'
   await sheet.evaluate((el) => { el.scrollTop = 0; });
   await swipe(page, x, box.y + 300, box.y + 600);
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/market$/);
   await expectNoProblems(page);
   await page.context().close();
 });
 
 test('the page behind is held still while the card is open, and back where it was after', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   const target = page.locator('.plot-card__open').nth(20);
   await target.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);

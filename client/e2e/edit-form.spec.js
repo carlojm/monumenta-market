@@ -155,7 +155,7 @@ test('leaving with unsaved changes asks first', async () => {
   await expect(dialog.getByText('Discard your unsaved edit?'), 'Close asks too').toBeVisible();
   await dialog.locator('.plot-detail__notice').getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator('dialog')).toHaveCount(0);
-  expect(new URL(page.url()).pathname).toBe('/');
+  expect(new URL(page.url()).pathname).toBe('/market');
 
   await page.goto('/plot/corridors-1');
   await edit.click();

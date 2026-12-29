@@ -19,7 +19,7 @@ async function unstar(id) {
 
 test('starring a shop on its card pins its row to the top, and it stays after a reload', async ({ browser }) => {
   page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(rows()).toHaveCount(40);
   await showAll(page);
   await expect(rows()).toHaveCount(168);
@@ -55,7 +55,7 @@ test('the card has the same star, and the keyboard works it', async () => {
 });
 
 test('"Only starred shops" shows just the starred ones', async () => {
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('menuitem', { name: /Only starred shops/ }).click();
   await expect(page.locator('.filters__chip')).toHaveCount(1);
@@ -75,7 +75,7 @@ test('"Only starred shops" shows just the starred ones', async () => {
 });
 
 test('vacant plots have no star', async () => {
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page); // vacant plots come last, after the first 40
   const vacant = page.locator('.plot-card--vacant').first();
   await expect(vacant).toBeVisible();

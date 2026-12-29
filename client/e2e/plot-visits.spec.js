@@ -60,7 +60,7 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
   const others = (await server.as(null).get('/api/plots')).body.filter((p) => p.shop && !p.visits).slice(0, 2).map((p) => p.id);
   addVisits(...others);
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const sortBy = async (name) => {
     // The menu stays open after a pick (its directions are in it).
     if (!(await page.getByRole('menu').isVisible())) await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
@@ -105,7 +105,7 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
 
 test('the heatmap: Visitors recolours the squares, with its own key, and is remembered', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const square = (id) => page.locator(`.market-map__plot[aria-label$="(${id})"]`);
   const colorOf = (id) => square(id).evaluate((el) => el.style.getPropertyValue('--plot-color'));
   const before = await colorOf('corridors-1');
@@ -160,7 +160,7 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
 // share one line at common widths, in both modes (it wrapped at 390).
 test('the key stays on one line on phones', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   const oneLine = () => page.evaluate(() => {
     const tops = [...document.querySelectorAll('.map-board__key li, .map-board__quick')]
       .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });

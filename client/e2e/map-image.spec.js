@@ -23,7 +23,7 @@ function addDynmapImage() {
 
 test('no switch until there is a Dynmap image', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.market-map__image')).toBeVisible();
   await page.getByRole('button', { name: 'Map options' }).click();
   await expect(page.getByRole('group', { name: 'Map image' })).toHaveCount(0);
@@ -34,7 +34,7 @@ test('no switch until there is a Dynmap image', async ({ browser }) => {
 test('Xaero by default; Dynmap changes the map and the mini-map, and is remembered', async ({ browser }) => {
   addDynmapImage();
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Map options' }).click();
   const choice = page.getByRole('group', { name: 'Map image' });
   const map = page.locator('.market-map__image');

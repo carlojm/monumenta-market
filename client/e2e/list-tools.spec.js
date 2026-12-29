@@ -14,7 +14,7 @@ test('quick filters: only active, only unlocked; listed first in the menu', asyn
   await report('lime-2', 'active', 'locked');
   await report('lime-4', 'inactive', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const rows = page.locator('.plot-card__open');
   await showAll(page);
   await expect(rows).toHaveCount(168);
@@ -39,7 +39,7 @@ test('quick filters: only active, only unlocked; listed first in the menu', asyn
 
 test('zone filter: any guild zone, and "is none of"', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Zone' }).click();
   const popup = page.locator('.filters__popup');
@@ -60,7 +60,7 @@ test('status filter: all of Active and Locked, and "is none of"', async ({ brows
   await report('cyan-3', 'active', 'locked');
   await report('cyan-4', 'active', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Status' }).click();
   const popup = page.locator('.filters__popup');
@@ -97,7 +97,7 @@ test('status filter: all of Active and Locked, and "is none of"', async ({ brows
 test('the default sort is Last update: a page edit or a report, whichever is newer', async ({ browser }) => {
   await report('cyan-1', 'active', 'unlocked');
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toHaveAttribute('data-plot-id', 'cyan-1');
   await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
   const sorts = page.getByRole('menuitemradio');
@@ -118,7 +118,7 @@ test('the default sort is Last update: a page edit or a report, whichever is new
 test('Status shows a padlock and the activity; screen readers hear both', async ({ browser }) => {
   await report('cyan-2', 'active', 'locked');
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const row = page.locator('.plot-card', { has: page.locator('[data-plot-id="cyan-2"]') });
   const label = row.locator('.status-label');
   await expect(label.locator('svg')).toHaveClass(/lucide-lock(?!-open)/);
@@ -129,7 +129,7 @@ test('Status shows a padlock and the activity; screen readers hear both', async 
 
 test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner alone', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   const card = (id) => page.locator('.plot-card', { has: page.locator(`[data-plot-id="${id}"]`) });
   await expect(card('eastguild-3').locator('.plot-card__open')).toHaveText('[TCL] Stonkco');
@@ -151,7 +151,7 @@ test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner
 
 test('Show all: the first 40, then the rest; focus carries on; a new search starts again', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const rows = page.locator('.plot-card__open');
   await expect(rows).toHaveCount(40);
   const button = page.getByRole('button', { name: 'Show all (168)' });

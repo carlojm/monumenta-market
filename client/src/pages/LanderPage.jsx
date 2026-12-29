@@ -64,13 +64,13 @@ const pickTries = () => {
   return pool.slice(0, TRY_COUNT);
 };
 
-// The big search bar (12/28). Searching opens the shop list with the search
-// already in its box (App reads it from the navigation state); a suggestion
-// searches at once. The input isn't controlled: the form reads it on submit.
+// The big search bar (12/28). Searching opens the market in the List
+// layout (12/29) with the search already in its box (App reads both from
+// the navigation state); a suggestion searches at once. The input isn't controlled: the form reads it on submit.
 function LanderSearch() {
   const navigate = useNavigate();
   const [tries] = useState(pickTries);
-  const go = (search) => navigate('/', { state: { search } });
+  const go = (search) => navigate('/market', { state: { search, layout: 'list' } });
   const submit = (e) => {
     e.preventDefault();
     go(String(new FormData(e.currentTarget).get('q') ?? '').trim());
@@ -138,7 +138,7 @@ function LanderMap() {
             as vacant.
           </p>
         )}
-        <Link to="/" className="lander__section-link">Open the map</Link>
+        <Link to="/market" state={{ layout: 'both' }} className="lander__section-link">Open the map</Link>
       </div>
       <div className="lander__section-visual">
         <IslandSquares plots={plots} label={label} />
@@ -226,7 +226,7 @@ function LanderComments() {
           say? Use the comment section to leave a quick note.
         </p>
         <p className="lander__section-aside lander__below">
-          See all recent comments and edits on the <Link to="/new">What's new</Link> page
+          See all recent comments and edits on the <Link to="/new" state={{ layout: 'list' }}>What's new</Link> page
         </p>
       </div>
       <div className="lander__section-visual">
@@ -306,7 +306,7 @@ function LanderClosing({ art }) {
           reports without an account.
         </p>
         <div className="lander__closing-actions">
-          <Link to="/" className="lander__cta lander__cta--primary">Open the market</Link>
+          <Link to="/market" state={{ layout: 'both' }} className="lander__cta lander__cta--primary">Open the market</Link>
           <Link to="/account" className="lander__cta">{account === null ? 'Log in' : 'Account'}</Link>
         </div>
       </div>
@@ -402,10 +402,10 @@ function LanderPage() {
           image's bottom; wider screens put them in a row across the top. */}
       <header className="lander__header">
         <img className="lander__art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
-        {/* map goes to the shop list and map at / until the lander takes / over. */}
+        {/* map: the market in the Map layout (12/29). */}
         <nav className="lander__nav" aria-label="Main">
           <ul>
-            <li><Link to="/">map</Link></li>
+            <li><Link to="/market" state={{ layout: 'map' }}>map</Link></li>
             <li><Link to="/about">info</Link></li>
             <li><Link to="/account">account</Link></li>
           </ul>

@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import App from './App.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import AccountPage from './pages/AccountPage.jsx';
@@ -29,7 +29,10 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AccountProvider>
         <Routes>
-          <Route path="/" element={<App />} />
+          {/* The landing page is the front door (12/29); the market has its
+              own address. Shop links stay short (/plot/:id), and so does /new. */}
+          <Route path="/" element={<LazyLanderPage />} />
+          <Route path="/market" element={<App />} />
           <Route path="/plot/:plotId" element={<App />} />
           <Route path="/new" element={<App />} />
           <Route path="/account" element={<AccountPage />} />
@@ -38,8 +41,8 @@ createRoot(document.getElementById('root')).render(
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/report" element={<ReportPage />} />
-          {/* The landing page while it's built (12/28): unlinked, moves to / later. */}
-          <Route path="/lander" element={<LazyLanderPage />} />
+          {/* Its address while it was built; anyone with the old link lands on it. */}
+          <Route path="/lander" element={<Navigate to="/" replace />} />
         </Routes>
       </AccountProvider>
     </BrowserRouter>
