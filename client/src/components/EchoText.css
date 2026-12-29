@@ -121,7 +121,7 @@
   aspect-ratio: 1;
   margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklch, var(--accent) var(--strength), transparent), transparent 68%);
+  background: radial-gradient(circle, color-mix(in oklch, var(--flare-color, var(--accent)) var(--strength), transparent), transparent 68%);
   mix-blend-mode: screen;
   animation: echo-flare 14s ease-in-out infinite alternate;
 }

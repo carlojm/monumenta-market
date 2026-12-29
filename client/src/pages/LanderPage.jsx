@@ -26,6 +26,32 @@ const pickArt = () => {
   return [ART[first], ART[second]];
 };
 
+// The header's lyric (12/28 trial): short lines from "Enemy" (Imagine
+// Dragons and JID), where "look out for yourself" comes from, like the
+// sister sites' names. One shows per visit, on wide screens only. Plain
+// text: lowercase, no quote marks, only the song's own ! and commas.
+const LYRICS = [
+  'look out for yourself!',
+  'i wake up to the sounds of the silence that allows',
+  'for my mind to run around with my ear up to the ground',
+  'i\'m searching to behold the stories that are told',
+  'tell you you\'re the greatest',
+  'but once you turn, they hate us',
+  'oh, the misery!',
+  'everybody wants to be my enemy!',
+  'spare the sympathy!',
+  'your words up on the wall as you\'re praying for my fall',
+  'i stack it in my mind, and I\'m waiting for the time',
+  'i\'m staying where nobody \'posed to be',
+  'Ready to go whenever, just let me know',  
+  'the road is long, so put the pedal into the floor',  
+  'the enemy on my trail, my energy unavailable',
+  'they wanna plot on my trot to the top',  
+  'i\'ve been outta shape, thinking out the box',
+  'i\'m an astronaut, I blasted off the planet rock'  
+];
+const pickLyric = () => LYRICS[Math.floor(Math.random() * LYRICS.length)];
+
 // Four different suggestions, picked at random (a partial shuffle).
 const TRY_COUNT = 4;
 const pickTries = () => {
@@ -217,15 +243,16 @@ function LanderStonks() {
   );
 }
 
-// An echo line between sections (12/28), animated like the top one: its
-// line plays in, but only once it scrolls into view (it waits, paused, till
-// then), and its glow breathes and drifts as you scroll.
+// An echo line between sections (12/28), animated like the top one, flare
+// and all: its line plays in, but only once it scrolls into view (it waits,
+// paused, till then), and its glow breathes and drifts as you scroll. The
+// glow and flare take the side bars' sky color (LanderPage.css).
 function LanderEcho({ children }) {
   const [seen, setSeen] = useState(false);
   return (
     <m.div className={seen ? 'lander__between lander__between--seen' : 'lander__between'}
       viewport={{ once: true, amount: 0.6 }} onViewportEnter={() => setSeen(true)}>
-      <EchoText motion="ambient">{children}</EchoText>
+      <EchoText motion="ambient" flare>{children}</EchoText>
     </m.div>
   );
 }
@@ -319,6 +346,7 @@ function LanderPage() {
   // Picked once when the page opens (a state initializer, not an effect), so
   // it changes on every visit but not while you're here.
   const [[art, closingArt]] = useState(pickArt);
+  const [lyric] = useState(pickLyric);
   // LazyMotion: the m.* components below are small, and motion's features
   // (lib/motionFeatures.js) download separately, only for this page.
   // MotionConfig: every animation follows the system's reduce-motion setting.
@@ -339,6 +367,7 @@ function LanderPage() {
             <li><Link to="/account">account</Link></li>
           </ul>
         </nav>
+        <p className="lander__lyric">{lyric}</p>
         <div className="lander__logo">
           <div className="lander__logo-mark">
             <span className="lander__logo-echo" aria-hidden="true">lofy</span>
@@ -356,7 +385,7 @@ function LanderPage() {
         <LanderEcho>find out for yourself!</LanderEcho>
         <LanderReport />
         <LanderComments />
-        <LanderEcho>look out for others!</LanderEcho>
+        <LanderEcho>look out for more!</LanderEcho>
         <LanderStonks />
         <LanderClosing art={closingArt} />
       </main>

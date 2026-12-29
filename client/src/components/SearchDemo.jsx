@@ -79,8 +79,9 @@ function SearchDemo() {
   return (
     <div className="search-demo">
       <div className="search-demo__try">
-        <p id="search-demo-try">demo:</p>
-        <ul aria-labelledby="search-demo-try">
+        {/* A pointer into the chips (12/28: in place of a "demo:" label). */}
+        <span className="search-demo__arrow" aria-hidden="true">&gt;</span>
+        <ul aria-label="Example searches">
           {examples.map((q) => (
             <li key={q}>
               <m.button type="button" aria-pressed={q === query} whileTap={{ scale: 0.95 }}
@@ -89,7 +90,8 @@ function SearchDemo() {
                     chip to chip as the pick changes. */}
                 {q === query && <m.span layoutId="search-demo-pick" className="search-demo__pick" aria-hidden="true"
                   transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-                {q}
+                {/* The "?" (12/28) is only on the chip; the demo types the word. */}
+                {q}<span className="search-demo__ask" aria-hidden="true">?</span>
               </m.button>
             </li>
           ))}

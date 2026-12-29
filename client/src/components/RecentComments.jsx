@@ -1,3 +1,4 @@
+import { MessageSquare } from 'lucide-react';
 import { m } from 'motion/react';
 import { feedFor } from '../lib/feed';
 import { cardNames } from '../lib/plots';
@@ -36,11 +37,16 @@ function RecentComments() {
       {recent.map((e, i) => (
         <m.li key={e.comment.id} className="recent-comments__card" variants={CARD} custom={i}>
           <figure>
-            <blockquote><p>{e.comment.body}</p></blockquote>
+            {/* What's new's comment symbol, each card's in another of the
+                lander's colors (RecentComments.css). */}
+            <div className="recent-comments__body">
+              <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" className="recent-comments__icon" />
+              <blockquote><p>{e.comment.body}</p></blockquote>
+            </div>
             <figcaption>
               <span>
                 {cardNames(byId.get(e.plot_id)?.shop).title}{' '}
-                <span className="recent-comments__muted">{e.plot_id}</span>
+                <span className="recent-comments__plot">{e.plot_id}</span>
               </span>
               <span className="recent-comments__muted">{timeAgo(e.comment.created_at)}</span>
             </figcaption>

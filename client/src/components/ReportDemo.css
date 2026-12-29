@@ -49,8 +49,20 @@
   font-weight: 400;
 }
 
+/* Statuses in the lander's colors (12/28), like the map: Active gold,
+   Inactive plum, WIP copper; an open padlock gold, a shut one plum. The
+   words' plum is lightened to read as text (4.5:1); the padlock is an icon,
+   so plain plum is enough (3:1). */
+.report-demo .status-label[data-activity='active'] { color: var(--accent); }
+.report-demo .status-label[data-activity='wip'] { color: var(--copper); }
+.report-demo .status-label[data-activity='inactive'] { color: color-mix(in oklch, var(--plum), white 30%); }
+.report-demo .status-label[data-lock='unlocked'] .status-label__lock { color: var(--accent); }
+.report-demo .status-label[data-lock='locked'] .status-label__lock { color: var(--plum); }
+
 .report-demo__plot {
   align-self: flex-start;
+  color: var(--copper, var(--text-muted)); /* plot codes are copper on the lander */
+  font-size: 0.875rem;
 }
 
 .report-demo__status p {

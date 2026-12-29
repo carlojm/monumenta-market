@@ -53,7 +53,7 @@
 }
 
 .stonk-chart__grid line {
-  stroke: var(--border);
+  stroke: var(--card-border, var(--border)); /* dusk-tinted, like the card */
 }
 
 .stonk-chart__grid text {

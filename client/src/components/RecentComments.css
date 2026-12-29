@@ -20,9 +20,28 @@
   margin: 0;
 }
 
-.recent-comments__card blockquote {
-  margin: 0 0 0.75rem;
+/* The symbol beside the comment, on its first line. */
+.recent-comments__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin-bottom: 0.75rem;
 }
+
+.recent-comments__card blockquote {
+  min-width: 0;
+  margin: 0;
+}
+
+.recent-comments__icon {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--copper, var(--text-muted));
+}
+
+/* Copper, plum and bronze in turn (each over 4:1 on the card). */
+.recent-comments__card:nth-child(3n + 2) .recent-comments__icon { color: var(--plum, var(--text-muted)); }
+.recent-comments__card:nth-child(3n) .recent-comments__icon { color: var(--link-visited, var(--text-muted)); }
 
 /* Long comments stop at three lines. overflow-wrap: a long link can't
    push the card wider than the column. */
@@ -51,4 +70,10 @@
 
 .recent-comments__muted {
   color: var(--text-muted);
+}
+
+/* Plot codes are copper across the lander's demos (12/28): where a
+   shop is, in one color. */
+.recent-comments__plot {
+  color: var(--copper, var(--text-muted));
 }

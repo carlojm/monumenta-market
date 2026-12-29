@@ -110,11 +110,12 @@
 
 .lander__header {
   --pad: 1.25rem; /* the column's margin on phones (--column) */
-  /* The image's size, which the wordmark's size follows on wide screens
-     (below), so the two line up. Phones: as tall as the logo, subtitle and
-     links stacked beside it. */
+  /* One layout on every screen (12/28): the image, and beside it the
+     wordmark, subtitle and links stacked to the image's height. The
+     wordmark and links are sized from the image, so the stack keeps that
+     height as the image grows on wide screens. */
   --art: 7.5rem;
-  --mark: 4rem;
+  --mark: calc(var(--art) * 0.53);
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-areas:
@@ -129,16 +130,32 @@
 
 @media (min-width: 48rem) {
   .lander__header {
+    --art: clamp(9rem, 14vw, 12rem);
     grid-template-columns: auto 1fr auto;
-    grid-template-rows: auto 1fr;
     grid-template-areas:
-      "art nav logo"
-      "art echo logo";
-    column-gap: 2rem;
-    --art: clamp(10rem, 16vw, 16rem);
-    /* The wordmark's box is about 1em (trimmed on top, tail room below),
-       plus the subtitle and its gap: about the image's height in all. */
-    --mark: calc(var(--art) - 2rem);
+      "art lyric logo"
+      "art lyric nav"
+      "echo echo echo";
+    column-gap: 1.5rem;
+  }
+}
+
+/* The lyric (12/28 trial): wide screens only, small, in the space between
+   the image and the logo, level with the image's top. */
+.lander__lyric {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .lander__lyric {
+    display: block;
+    grid-area: lyric;
+    align-self: start;
+    margin: 0;
+    text-box: trim-start cap alphabetic; /* letters' tops on the image's top */
+    font-size: 0.875rem;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
   }
 }
 
@@ -151,8 +168,8 @@
 }
 
 /* Main links, lowercase, with the wordmark's shadow. Text-colored
-   (not link gold), gold on hover. Phones: under the wordmark, level with
-   the image's bottom. Wider: a big row along the top. */
+   (not link gold), gold on hover. Under the wordmark, level with the
+   image's bottom, sized from the image (--art). */
 .lander__nav {
   grid-area: nav;
   align-self: end;
@@ -170,7 +187,7 @@
 .lander__nav a,
 .lander__nav a:visited {
   display: inline-block;
-  font-size: 1.2rem;
+  font-size: calc(var(--art) * 0.16);
   font-weight: 500;
   line-height: 1;
   color: var(--text);
@@ -183,17 +200,8 @@
 }
 
 @media (min-width: 48rem) {
-  .lander__nav {
-    align-self: start;
-    justify-self: start;
-    padding-top: 0.5rem;
-  }
   .lander__nav ul {
-    gap: clamp(1.5rem, 3vw, 3rem);
-  }
-  .lander__nav a,
-  .lander__nav a:visited {
-    font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+    gap: 1.25rem;
   }
 }
 
@@ -235,24 +243,18 @@
   user-select: none;
 }
 
-/* The echo line (12/28): phones, a full-width row under the image and logo,
-   reaching the screen edges past the header's padding; wider screens, the
-   middle column between the image and the logo, under the links. */
+/* The echo line (12/28): a full-width row under the image and logo; on
+   phones it reaches the screen edges past the column's margin. */
 .lander__echo.echo {
   grid-area: echo;
   margin-inline: calc(var(--pad) * -1);
   padding-block: 1.75rem 0;
 }
 
-/* Wider screens: at the column's bottom, so the line sits level with the
-   image's bottom edge (the box keeps a little room under it). */
 @media (min-width: 48rem) {
   .lander__echo.echo {
-    align-self: end;
-    justify-self: center;
-    margin-inline: 0;
-    padding-block: 1rem 0;
-    margin-bottom: -2rem; /* the line sits a little above the image bottom */
+    margin-inline: auto; /* the echo's phone-sized box, centered */
+    padding-block: 2rem 0;
   }
 }
 
@@ -432,18 +434,31 @@
     grid-template-columns: 1fr minmax(0, 24rem);
   }
 
-  .lander__section--flip {
-    grid-template-columns: minmax(0, 24rem) 1fr;
-  }
-
   .lander__section--flip .lander__section-visual {
     order: -1;
   }
 
-  /* The StonkCo chart: wider, so it reads as a chart, not a thumbnail. */
+  /* The wider demos (the report card, the StonkCo chart), so they read as
+     the real thing, not thumbnails. */
   .lander__section--wide {
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
     gap: 3rem;
+  }
+
+  /* Demo on the left (12/28 trial): just as wide, with the text set
+     against the column's right edge, so both sides of the zig-zag meet a
+     hard edge. */
+  .lander__section--flip {
+    grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  .lander__section--flip .lander__section-text {
+    text-align: right;
+  }
+
+  .lander__section--flip .lander__section-text p {
+    margin-left: auto;
   }
 }
 
@@ -496,19 +511,24 @@
    they read as a beat between sections, not a section. Their glow takes
    the side bars' drifting sky color (the top echo stays gold). */
 .lander__between {
-  margin-top: calc(var(--section-gap) / 2);
+  margin-top: calc(var(--section-gap) / 3);
 }
 
 .lander__between .echo__ghost {
   color: var(--sky);
+  opacity: 0.6; /* the sky colors are darker than gold: more, to show */
+}
+
+.lander__between .echo__flare {
+  --flare-color: var(--sky);
 }
 
 .lander__between .echo {
-  padding-block: 1rem;
+  padding-block: 2rem; /* room for the flare's biggest glow */
 }
 
 .lander__between + .lander__section {
-  margin-top: calc(var(--section-gap) / 2);
+  margin-top: calc(var(--section-gap) / 3);
 }
 
 /* Waiting to scroll into view: the line holds at its first frame (hidden). */

@@ -77,7 +77,7 @@ function DemoCard({ plot, onReport }) {
               {owner && <span className="plot-detail__muted">{owner}</span>}
             </p>
             {/* Its plot, so it's clearly not the shop the section links to. */}
-            <span className="report-demo__plot plot-detail__muted">{plot.id}</span>
+            <span className="report-demo__plot">{plot.id}</span>
           </div>
           <div className="report-demo__status">
             {/* role="status": the new status is read out after each report.
@@ -90,7 +90,7 @@ function DemoCard({ plot, onReport }) {
                   transition={{ duration: 0.2 }}>
                   {latest ? (
                     <>
-                      <StatusLabel report={latest} />{' '}
+                      <StatusLabel report={latest} plain />{' '}
                       <span className="plot-detail__muted">{timeAgo(latest.created_at)}</span>
                     </>
                   ) : <span className="plot-detail__muted">No reports yet</span>}
@@ -116,7 +116,7 @@ function DemoCard({ plot, onReport }) {
                           initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
                           exit={{ opacity: 0, height: 0 }}
                           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-                          <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
+                          <StatusLabel report={r} plain /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
                         </m.li>
                       ))}
                     </AnimatePresence>

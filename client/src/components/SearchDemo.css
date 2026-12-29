@@ -70,10 +70,15 @@
   gap: 0.5rem;
 }
 
-.search-demo__try p {
-  margin: 0;
+/* The ">" before the chips, in the lander's copper (12/28). The "?" after
+   each word is the chip's own color. */
+.search-demo__arrow {
+  color: var(--copper, var(--text-muted));
+}
+
+.search-demo__arrow {
+  font-family: var(--mono);
   font-size: 0.875rem;
-  color: var(--text-muted);
 }
 
 .search-demo__try ul {
@@ -138,12 +143,14 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    border: 1px solid var(--border);
+    border: 1px solid var(--card-border, var(--border));
     border-radius: var(--radius-card);
-    /* Two bars: the name, and a line of the match box. */
+    /* Two bars: the name, and a line of the match box, in a dim plum
+       (12/28), the lander's color for things not there yet. */
+    --bar: color-mix(in oklch, var(--plum, var(--border)) 35%, var(--sheet-bg));
     background:
-      linear-gradient(var(--border), var(--border)) 1rem 1rem / 40% 0.75rem no-repeat,
-      linear-gradient(var(--border), var(--border)) 1rem 3.25rem / 75% 0.625rem no-repeat,
+      linear-gradient(var(--bar), var(--bar)) 1rem 1rem / 40% 0.75rem no-repeat,
+      linear-gradient(var(--bar), var(--bar)) 1rem 3.25rem / 75% 0.625rem no-repeat,
       var(--sheet-bg);
     pointer-events: none;
     animation: search-demo-pulse 0.9s ease-in-out infinite alternate, search-demo-gone 0.3s ease-out var(--at) forwards;
