@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import './AboutPage.css';
+import PageTitle from '../components/PageTitle';
 
 // Terms and Privacy (12/23): adapted from the 37signals policies
 // (github.com/basecamp/policies, CC BY 4.0, which asks for the credit line at
@@ -15,6 +16,7 @@ const Report = () => <Link to="/report">Report a problem</Link>;
 function LegalPage({ title, children }) {
   return (
     <div className="page">
+      <PageTitle name={title} />
       <Navbar />
       <main className="about-page">
         <h2>{title}</h2>

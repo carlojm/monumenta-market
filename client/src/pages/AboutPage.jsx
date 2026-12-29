@@ -5,6 +5,7 @@ import {
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import './AboutPage.css';
+import PageTitle from '../components/PageTitle';
 
 // A tip, with its icon in a muted column on the left (the same icons as the
 // buttons it talks about, where there is one).
@@ -22,6 +23,7 @@ function Tip({ icon: Icon, children }) {
 function AboutPage() {
   return (
     <div className="page">
+      <PageTitle name="About" />
       <Navbar />
       <main className="about-page">
         <h2>About</h2>

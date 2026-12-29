@@ -18,6 +18,7 @@ import { plotsResource, useResource } from '../lib/resource';
 import { parseUtc, timeAgo } from '../lib/reports';
 import { SEARCH_SUGGESTIONS } from '../lib/searchSuggestions';
 import './LanderPage.css';
+import PageTitle from '../components/PageTitle';
 
 // Two different ones: the header's and the closing's.
 const pickArt = () => {
@@ -369,6 +370,7 @@ function LanderPage() {
     <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
     <div className="lander" ref={startNextPageAtTop}>
+      <PageTitle />
       <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
           image's bottom; wider screens put them in a row across the top. */}

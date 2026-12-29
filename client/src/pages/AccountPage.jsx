@@ -9,6 +9,7 @@ import { useAccount } from '../lib/account';
 import { formatDate, timeAgo } from '../lib/reports';
 import { displayName } from '../lib/plots';
 import './AccountPage.css';
+import PageTitle from '../components/PageTitle';
 
 async function postJson(url, body) {
   const res = await fetch(url, {
@@ -381,6 +382,7 @@ function AccountPage() {
 
   return (
     <div className="page">
+      <PageTitle name="Account" />
       <Navbar />
       <main className={`account-page${account ? ' account-page--wide' : ''}`}>
         {account === undefined ? null : account ? (

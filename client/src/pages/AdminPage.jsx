@@ -14,6 +14,7 @@ import AdminProblems from './AdminProblems';
 import { problemsResource } from '../lib/problems';
 import { useResource } from '../lib/resource';
 import { loadReview } from '../lib/review';
+import PageTitle from '../components/PageTitle';
 
 // The number on the Needs review tab, once the queue has loaded.
 function ReviewCount({ promise, reviewed }) {
@@ -85,6 +86,7 @@ function AdminPage() {
 
   return (
     <div className="page">
+      <PageTitle name="Admin" />
       <Navbar />
       <div className="admin-page">
         {account === undefined ? null : !account ? (

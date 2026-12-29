@@ -21,6 +21,8 @@ import { defaultSort, sortPlots } from './lib/sort';
 import { VISIT_SORTS, visitRanks } from './lib/visits';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery';
 import { plotsResource, tagsResource, useResource } from './lib/resource';
+import PageTitle from './components/PageTitle';
+import { displayName } from './lib/plots';
 
 // How long typing has to pause before the search runs (see `searchText`).
 const SEARCH_PAUSE_MS = 260;
@@ -247,6 +249,7 @@ function App() {
   return (
     <>
       <div className="app">
+        <PageTitle name={selectedPlot ? displayName(selectedPlot.shop) : feedView ? "What's new" : 'Market'} />
         <Navbar />
         <main className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
           <div className="app-main__top">
