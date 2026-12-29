@@ -178,6 +178,27 @@
   min-width: 0;
 }
 
+/* The row above the panels (12/29): Shops | What's new on the left, the
+   layout switch (LayoutSwitch.css) on the right. Wraps if they don't fit. */
+.app-main__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.app-main__bar .view-switch {
+  margin: 0;
+}
+
+.app-main__bar .layout-switch {
+  margin-inline-start: auto;
+}
+
+.app-main__top .app-error {
+  margin-block: 0 0.75rem;
+}
+
 /* Search stacked above the list. */
 .app-main__list-body {
   display: flex;
@@ -214,6 +235,16 @@
     max-width: min(100%, calc(60svh * 0.875));
   }
 
+  /* The row above the panels spans both columns (12/29). */
+  .app-main__top {
+    grid-column: 1 / -1;
+  }
+
+  /* One panel showing (List or Map, no card): it takes the whole width. */
+  .app-main.app-main--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .app-error {
     grid-column: 1 / -1;
   }
@@ -233,7 +264,7 @@
   .app-main {
     flex: 1;
     min-height: 0;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr); /* the bar, then the panels */
     align-items: stretch;
     padding-bottom: 0;
   }

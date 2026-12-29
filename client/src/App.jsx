@@ -9,6 +9,8 @@ import PlotDetail from './components/PlotDetail';
 import SortMenu from './components/SortMenu';
 import ShowMenu from './components/ShowMenu';
 import WhatsNew from './components/WhatsNew';
+import LayoutSwitch from './components/LayoutSwitch';
+import { readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
 import { FilterButton, FilterChips } from './components/Filters';
 import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './lib/filters';
@@ -66,6 +68,13 @@ function App() {
   // (state.view), so it stays there and closing goes back to /new.
   const feedView = location.pathname === '/new' || (!!plotId && location.state?.view === 'new');
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  // List | Both | Map (12/29): which panels show. Read once from this
+  // browser (the state initializer), saved again on each pick.
+  const [layout, setLayout] = useState(readLayout);
+  const pickLayout = (next) => {
+    setLayout(next);
+    saveLayout(next);
+  };
   const listScroll = useRef(0);
   // The list's own scroll area, in the right column on desktop (App.css).
   const rowsScroller = () => document.querySelector('.app-main__list .app-main__rows');
@@ -164,11 +173,6 @@ function App() {
   const list = (
     <div className="app-main__list-body">
       <div className="app-main__search">
-        {/* Shops or What's new: the same search and filters, a different list. */}
-        <nav className="view-switch" aria-label="View">
-          <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
-          <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
-        </nav>
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
           <FilterButton filters={filters} onAdd={addFilter} />
@@ -194,31 +198,57 @@ function App() {
     </div>
   );
 
+  // Which panels show (12/29). On desktop there are two columns: the left
+  // one holds the map, the right one the list; with a card open, the card
+  // takes the right column and the list moves to the left one, under the
+  // map (or alone there in List). Map hides the list; List hides the map.
+  // A column with nothing in it isn't drawn, and the other one gets the
+  // whole width (app-main--single, App.css). Phones stack what shows.
+  const showMap = layout !== 'list';
+  const showList = layout !== 'map';
+  const leftList = cardOpenOnDesktop && showList;
+  const hasLeft = showMap || leftList;
+  const hasRight = cardOpenOnDesktop || showList;
+
   return (
     <>
       <div className="app">
         <Navbar />
-        <main className="app-main">
-          {error && <p className="app-error">{error}</p>}
-          {/* On desktop these become two columns; on phones they stack.
-              With a card open on desktop, the card takes the right column and
-              the search + table move under the map so you can keep browsing. */}
-          <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
-            <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
-            {cardOpenOnDesktop && list}
-          </section>
-          <section className="app-main__list">
-            {cardOpenOnDesktop ? (
-              // A new wrapper per card (its key), so cardShown runs for each one.
-              <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
-                <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
-                  openedInApp={fromApp} />
-              </div>
-            ) : (
-              // Its own wrapper, so listBack runs when the list comes back.
-              <div className="app-main__list-wrap" ref={listBack}>{list}</div>
-            )}
-          </section>
+        <main className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
+          <div className="app-main__top">
+            {error && <p className="app-error">{error}</p>}
+            <div className="app-main__bar">
+              {/* Shops or What's new: the same search and filters, a different
+                  list, so it's only here while the list is. */}
+              {showList && (
+                <nav className="view-switch" aria-label="View">
+                  <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+                  <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
+                </nav>
+              )}
+              <LayoutSwitch layout={layout} onChange={pickLayout} stacked={!isDesktop} />
+            </div>
+          </div>
+          {hasLeft && (
+            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}`}>
+              {showMap && <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />}
+              {leftList && list}
+            </section>
+          )}
+          {hasRight && (
+            <section className="app-main__list">
+              {cardOpenOnDesktop ? (
+                // A new wrapper per card (its key), so cardShown runs for each one.
+                <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
+                  <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
+                    openedInApp={fromApp} />
+                </div>
+              ) : (
+                // Its own wrapper, so listBack runs when the list comes back.
+                <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+              )}
+            </section>
+          )}
           {/* Phones: the card is a bottom sheet over the page. */}
           {!isDesktop && (
             <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />
