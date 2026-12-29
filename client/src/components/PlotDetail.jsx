@@ -803,7 +803,7 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
   const content = (
       <>
         {/* Following (12/24): the refresh and End follow, pinned top left. */}
-        {!editing && <FollowControls over />}
+        {!editing && <FollowControls place="page" />}
         {/* Notion-style: a banner edge to edge at the top (the screenshots, or
             the shop's color), the shop's icon overlapping its bottom edge, the
             name below. Until the full page loads, the list's count keeps the
@@ -929,7 +929,8 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
             {categoryTags.length > 0 && (
               <>
                 <dt>{categoryTags.length > 1 ? 'Categories' : 'Category'}</dt>
-                <dd><TagChips tags={categoryTags} /></dd>
+                {/* Plain words (12/29): the label says they're categories. */}
+                <dd>{categoryTags.map((t) => t.name).join(', ')}</dd>
               </>
             )}
             {/* One row (12/22), worded like the mini-map popup. */}
@@ -1007,7 +1008,8 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
 
           {shop ? (
             <>
-              <hr />
+              {/* No line above: the tabs' own underline is this section's
+                  line (12/29), so there aren't two. */}
               {/* Tabs (Modern Web Guidance): selection on activation, since
                   History loads when opened; arrow keys move between them. */}
               <div className="plot-detail__tabs" role="tablist" aria-label="Comments and history" onKeyDown={moveBetweenTabs}>

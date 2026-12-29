@@ -9,7 +9,7 @@ const server = serverForFile();
 
 test('typing searches; clearing shows everything again', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const rows = page.locator('.plot-card__open');
   await showAll(page);
   await expect(rows).toHaveCount(168);
@@ -37,7 +37,7 @@ test('typing searches; clearing shows everything again', async ({ browser }) => 
 
 test('a matching tag is offered, and picking it filters; the × clears only the text', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const box = page.getByRole('textbox', { name: 'Search shops' });
   await expect(page.getByRole('button', { name: 'Clear search' }), 'nothing to clear yet').toHaveCount(0);
   await box.fill('giveaway');
@@ -52,9 +52,23 @@ test('a matching tag is offered, and picking it filters; the × clears only the 
   await expectNoProblems(page);
 });
 
+test('a misspelled tag is still offered, as loosely as the search itself matches', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/market');
+  const box = page.getByRole('textbox', { name: 'Search shops' });
+  const chips = page.locator('.search-tags').getByRole('button');
+  await box.fill('phrrys');
+  await expect(chips.first(), 'one letter missing').toContainText('Phyrrys, City of Fallen Stars');
+  await box.fill('arrara');
+  await expect(chips.first(), 'two letters wrong').toContainText('Aurora');
+  await box.fill('pots');
+  await expect(chips.first(), 'an exact alias still comes first').toContainText('Potions');
+  await expectNoProblems(page);
+});
+
 test('typing a search goes back to Best match, even after picking a sort', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const box = page.getByRole('textbox', { name: 'Search shops' });
   const sortButton = page.locator('.toolbar__menu-wrap').filter({ has: page.locator('.toolbar__label--wide') }).locator('.toolbar__button');
   await box.fill('potion');
@@ -70,7 +84,7 @@ test('the match box under a card: none, the About with only a tag filter, where 
   const rental = (await server.as(null).get('/api/tags')).body.tags.find((t) => t.name === 'Rental');
   await edit(server.as, 'ModTester', 'corridors-1', { tag_ids: [rental.id] });
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
   await expect(page.locator('.plot-card__match'), 'nothing narrows the list: no boxes').toHaveCount(0);
@@ -98,7 +112,7 @@ test('the match box under a card: none, the About with only a tag filter, where 
 
 test('desktop: the columns and the map keep their size and place when a card opens', async ({ browser }) => {
   const page = await pageAs(browser, server, null, { viewport: { width: 1366, height: 800 } });
-  await page.goto('/');
+  await page.goto('/market');
   const boxes = () => Promise.all(['.market-map', '.app-main__map', '.app-main__list'].map((s) => page.locator(s).boundingBox()));
   const [map, left, right] = await boxes();
   expect(Math.abs((map.x + map.width / 2) - (left.x + left.width / 2)), 'the map is centered in its column').toBeLessThan(1);
@@ -112,7 +126,7 @@ test('desktop: the columns and the map keep their size and place when a card ope
 
 test('whole words rank first: "lime" puts the Lime plots before the Slime shop', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByPlaceholder('Search shops').fill('lime');
   const rows = page.locator('.plot-card__open');
   // The search lands a moment after typing (useDeferredValue); until then the
@@ -131,7 +145,7 @@ test('whole words rank first: "lime" puts the Lime plots before the Slime shop',
 
 test('words found together rank first, and the snippet shows them from the About text', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByPlaceholder('Search shops').fill('ephemeral enhancement');
   await expect(page.locator('.plot-card--dimmed').first()).toBeVisible();
   const ids = await page.locator('.plot-card__open').evaluateAll((els) => els.map((el) => el.dataset.plotId));
@@ -146,7 +160,7 @@ test('words found together rank first, and the snippet shows them from the About
 test('"Last page edit" sorts by the shop page\'s last change', async ({ browser }) => {
   await edit(server.as, 'ModTester', 'corridors-3', { description: 'Just edited.' });
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
   await page.getByRole('menuitemradio', { name: 'Last page edit' }).click();
   const first = page.locator('.plot-card__open').first();
@@ -158,7 +172,7 @@ test('"Last page edit" sorts by the shop page\'s last change', async ({ browser 
 
 test('phones: the name and status share a row; the match box hangs under the card', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByPlaceholder('Search shops').fill('slime');
   const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
   await expect(card.locator('.plot-card__match')).toBeVisible();
@@ -177,10 +191,10 @@ const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
 test('iPhones get maximum-scale=1, so tapping a field doesn\'t zoom; other phones don\'t', async ({ browser }) => {
   const viewport = (page) => page.locator('meta[name="viewport"]').getAttribute('content');
   const iphone = await pageAs(browser, server, null, { ...PHONE, userAgent: IPHONE_UA });
-  await iphone.goto('/');
+  await iphone.goto('/market');
   expect(await viewport(iphone)).toContain('maximum-scale=1');
   const android = await pageAs(browser, server, null, PHONE);
-  await android.goto('/');
+  await android.goto('/market');
   expect(await viewport(android)).not.toContain('maximum-scale');
   await expectNoProblems(iphone);
   await expectNoProblems(android);
@@ -191,7 +205,7 @@ test('a search that finds a tag marks it among the shop\'s categories, not as a 
   const id = (name) => tags.find((t) => t.name === name).id;
   await edit(server.as, 'ModTester', 'corridors-1', { tag_ids: [id('Rental'), id('Potions')] });
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const box = page.getByPlaceholder('Search shops');
   const card = page.locator('.plot-card', { has: page.locator('[data-plot-id="corridors-1"]') });
   const chips = card.getByRole('list', { name: 'Tags' }).getByRole('listitem');

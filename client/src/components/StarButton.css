@@ -1,4 +1,4 @@
-/* The star toggle (StarButton.jsx): quiet until starred, then amber, the
+/* The star toggle (StarButton.jsx): quiet until starred, then gold, the
    site's color for things that stand out (like the move and close notes). */
 .star-button {
   display: inline-flex;
@@ -12,6 +12,7 @@
   background: none;
   color: var(--text-muted);
   flex-shrink: 0;
+  box-shadow: none;
 }
 
 .star-button:hover {
@@ -20,7 +21,7 @@
 }
 
 .star-button[aria-pressed='true'] {
-  color: #e0b87a;
+  color: var(--accent);
 }
 
 @media (pointer: coarse) {

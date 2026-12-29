@@ -1,0 +1,90 @@
+/* The lander's StonkCo chart (StonkChart.jsx), on the same card surface as
+   the report demo. */
+.stonk-chart {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+}
+
+.stonk-chart__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* The 16px game sprite, doubled with sharp pixels. */
+.stonk-chart__head img {
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.stonk-chart__name,
+.stonk-chart__price {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.stonk-chart__name {
+  flex: 1;
+}
+
+.stonk-chart__price {
+  font-variant-numeric: tabular-nums;
+}
+
+.stonk-chart__muted {
+  color: var(--text-muted);
+}
+
+/* A little more room than a space between a label and its muted part
+   ("Pulsating Gold  30 days", "30.32  +8.6%"). */
+.stonk-chart__head .stonk-chart__muted {
+  margin-inline-start: 0.25rem;
+}
+
+.stonk-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.stonk-chart__grid line {
+  stroke: var(--border); /* dusk-tinted, like the card */
+}
+
+.stonk-chart__grid text {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each candle grows from its own middle. */
+.stonk-chart__up,
+.stonk-chart__down {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Up days: solid gold. Down days: hollow, outlined in the lander's
+   copper (the shape tells them apart, not only the color). */
+.stonk-chart__up line,
+.stonk-chart__up rect {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+
+.stonk-chart__down line,
+.stonk-chart__down rect {
+  stroke: var(--copper, var(--text-muted));
+  fill: var(--sheet-bg);
+}
+
+.stonk-chart__svg line,
+.stonk-chart__svg rect {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}

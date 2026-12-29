@@ -151,6 +151,7 @@
   background: none;
   font-size: 0.8rem;
   color: var(--text);
+  box-shadow: none;
 }
 
 .filters__chip-label {
@@ -185,6 +186,7 @@
   border: none;
   font-size: 0.78rem;
   color: var(--text-muted);
+  box-shadow: none;
 }
 
 .filters__clear:hover {
@@ -300,6 +302,7 @@
 .search-tags__chip {
   font-family: inherit;
   cursor: pointer;
+  box-shadow: none; /* a tag, not a control: no offset shadow (12/29) */
 }
 
 .search-tags__chip:hover {

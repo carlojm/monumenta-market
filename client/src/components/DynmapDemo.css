@@ -1,0 +1,127 @@
+/* The lander's Dynmap demo (DynmapDemo.jsx): example chips (the search
+   demo's), a header line, then a slice of the island, borderless like the
+   map section's island. */
+.dynmap-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* The examples and pause in one row, pause at the far end. */
+.dynmap-demo__controls {
+  align-items: center;
+}
+
+.dynmap-demo__controls .dynmap-demo__pause {
+  margin-left: auto;
+  /* The chips' rule (.search-demo__try button) also matches this button
+     and is more specific than .dynmap-demo__pause, so its side padding
+     pushed the icon off center. This rule outranks it. */
+  min-height: 0;
+  padding: 0;
+}
+
+/* Under the map: the shop you're in, while following. Kept on the page
+   even when empty, so screen readers hear it change, and always one line
+   tall (12/29), so turning follow on or off doesn't move what's below. */
+.dynmap-demo__status {
+  margin: 0;
+  min-block-size: 1lh;
+  font-size: 0.9375rem;
+}
+
+
+.dynmap-demo__muted {
+  color: var(--text-muted);
+}
+
+.dynmap-demo__plot {
+  color: var(--copper, var(--text-muted)); /* plot codes are copper on the lander */
+}
+
+/* Pause: a quiet round icon button, 32px (over the 24px minimum). */
+.dynmap-demo__pause {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dynmap-demo__pause:hover {
+  color: var(--text);
+}
+
+.dynmap-demo__map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The island, like the map section's (IslandSquares.css), a little
+   quieter so the players and the line read over it. */
+.dynmap-demo__square {
+  fill: none;
+  stroke: var(--plum, var(--text-muted));
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+.dynmap-demo__square--active {
+  fill: color-mix(in oklch, var(--accent) 55%, var(--bg));
+  stroke: none;
+}
+
+/* The shop you're standing in, while following: full gold. */
+.dynmap-demo__square--here {
+  fill: var(--accent);
+  stroke: none;
+}
+
+/* Players: light dots; you: a bigger white one with a gold edge, on top. */
+.dynmap-demo__player {
+  fill: var(--text-muted);
+}
+
+.dynmap-demo__you {
+  fill: var(--text);
+  stroke: var(--accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The ring round the shop to locate, and the line from you to it: gold,
+   then copper, like a shop's ring and your line on the real map. */
+.dynmap-demo__ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The group that grows the ring in, from the ring's own middle. */
+.dynmap-demo__ring-grow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Moving on to the next shop, the ring glides there (cx and cy are CSS
+   properties in current browsers; elsewhere it jumps). */
+@media (prefers-reduced-motion: no-preference) {
+  .dynmap-demo__ring {
+    transition: cx 0.5s cubic-bezier(0.22, 1, 0.36, 1), cy 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.dynmap-demo__route {
+  stroke: var(--copper, var(--accent));
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}

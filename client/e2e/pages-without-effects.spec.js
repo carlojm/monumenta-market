@@ -145,7 +145,7 @@ test("the plot editor uses the card form's labels, guild fields only on guild pl
 
 test('the toolbar menus close on a click outside and on Escape', async ({ browser }) => {
   page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const sortButton = page.locator('.toolbar__menu-wrap').filter({ has: page.locator('.toolbar__label--narrow', { hasText: 'Sort' }) }).locator('.toolbar__button');
   await sortButton.click();
   await expect(page.getByRole('menu')).toBeVisible();

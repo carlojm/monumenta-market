@@ -1,7 +1,8 @@
 import { Star } from 'lucide-react';
-import { memo, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
+import { rollIn } from '../lib/rollIn';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
 import { shortDuration } from '../lib/visits';
@@ -34,6 +35,8 @@ function boxTags(shop, found) {
 // `searchTags` / `filterTags`: the shop's tag ids the search / a tag filter
 // found (Sets), or null when there's no search / filter. The box shows when
 // either is on.
+// `preview` (12/28, the lander's search demo): a picture of a card, so the
+// name is plain text, not a button, nothing opens, and no status.
 // memo: while searching, a card whose props didn't change isn't redrawn.
 // "1h", "2d": timeAgo without "ago", after the MOTD's closing quote.
 // MOTDs longer than this (of 40) get the smaller size.
@@ -69,15 +72,15 @@ function VisitStats({ visits: v, by }) {
 // end of its id.
 const placeLine = (plot) => `${plot.zone}, plot ${plot.id.split('-').at(-1)}`;
 
-const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, board, rank,
-  showPlace, onSelectPlot }) {
+export const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, context, about, searchTags, filterTags, board, rank,
+  showPlace, onSelectPlot, preview }) {
   const { shop, latest_report: report } = plot;
   const { title, owner } = names(shop);
   const listing = !dimmed && (searchTags || filterTags);
   const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
   const hasMatch = snippet || context || about || tags.length > 0;
   return (
-    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}${board ? ' plot-card--board' : ''}`}>
+    <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}${board ? ' plot-card--board' : ''}${preview ? ' plot-card--preview' : ''}`}>
       {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
       {/* Its place on the leaderboard (12/24): a badge on the top edge, beside
           where the star goes. Read first, before the name. */}
@@ -91,10 +94,12 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
           <div className="plot-card__names">
             {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
             <p className="plot-card__title">
-              <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
-                {title}
-                {shop && starred && <span className="visually-hidden">, starred</span>}
-              </button>
+              {preview ? <span className="plot-card__open">{title}</span> : (
+                <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
+                  {title}
+                  {shop && starred && <span className="visually-hidden">, starred</span>}
+                </button>
+              )}
               {owner && <span className="plot-card__owner">{owner}</span>}
             </p>
             {/* The MOTD (7.31) while it shows, under the name: in quotes (the
@@ -108,7 +113,8 @@ const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet, contex
             )}
           </div>
           {/* A leaderboard (12/24): its numbers in place of the status. */}
-          {board ? <VisitStats visits={plot.visits} by={board.by} /> : ((shop && (report || shop.last_edit_at)) || showPlace) && (
+          {/* Not in a preview: the status is noise there (12/28). */}
+          {preview ? null : board ? <VisitStats visits={plot.visits} by={board.by} /> : ((shop && (report || shop.last_edit_at)) || showPlace) && (
             <div className="plot-card__status">
               {shop && report && (
                 <p><StatusLabel report={report} /> <span className="plot-card__age">{timeAgo(report.created_at)}</span></p>
@@ -162,6 +168,15 @@ const FIRST_CARDS = 40;
 // `showPlace`: sorted by Zone and plot, so each card says where it is.
 function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
   const listRef = useRef(null);
+  // The list itself, for Show all's focus, and its roll-in (lib/rollIn.js).
+  const attachList = useCallback((list) => {
+    listRef.current = list;
+    const stop = rollIn(list);
+    return () => {
+      stop();
+      listRef.current = null;
+    };
+  }, []);
   const shown = all ? rows : rows.slice(0, FIRST_CARDS);
   // Focus moves to the first card that wasn't there before, so keyboard and
   // screen reader users carry on from where they were. flushSync draws the
@@ -172,7 +187,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
   };
   return (
     <>
-      <ul className="plot-cards" aria-label="Shops" ref={listRef}>
+      <ul className="plot-cards" aria-label="Shops" ref={attachList}>
         {shown.map((plot) => {
           const snippet = searchResults?.snippets[plot.id];
           const tagMatch = tagMatches?.[plot.id];

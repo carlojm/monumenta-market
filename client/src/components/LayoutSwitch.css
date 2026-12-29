@@ -1,0 +1,62 @@
+/* List | Both | Map (LayoutSwitch.jsx): joined buttons in one outline, the
+   picked one on a raised step, like Shops | What's new beside it. */
+.layout-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  box-shadow: 2px 2px 0 var(--lift-color);
+  border-radius: var(--radius-control);
+}
+
+/* Hovered, or a button in it focused: the group's shadow turns gold. */
+.layout-switch:hover,
+.layout-switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
+}
+
+.layout-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  touch-action: manipulation;
+  box-shadow: none;
+}
+
+.layout-switch button:hover {
+  color: var(--text);
+}
+
+.layout-switch button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
+}
+
+@media (pointer: coarse) {
+  .layout-switch button {
+    min-block-size: var(--tap-target);
+  }
+}
+
+/* Phones (App.css's 900px desktop line): there's no room beside Shops |
+   What's new, so the switch takes its own row, the whole width, three
+   equal buttons. */
+@media (max-width: 899.98px) {
+  .layout-switch {
+    display: flex;
+    flex-basis: 100%;
+  }
+
+  .layout-switch button {
+    flex: 1;
+    justify-content: center;
+  }
+}

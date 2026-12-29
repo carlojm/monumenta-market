@@ -154,6 +154,24 @@
   white-space: nowrap;
 }
 
+/* KeyWord: the word and the other mode's word share one grid cell; the
+   cell is as wide as the longer one. The low end hugs the scale. */
+.map-board__word {
+  display: inline-grid;
+}
+
+.map-board__word > * {
+  grid-area: 1 / 1;
+}
+
+.map-board__end--low {
+  justify-items: end;
+}
+
+.map-board__word-room {
+  visibility: hidden;
+}
+
 /* Phones: tighter gaps, for the same reason. */
 @media (max-width: 419px) {
   .map-board__bar,
@@ -197,7 +215,7 @@
   padding: 0;
   color: var(--text-muted);
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
 }
 
@@ -276,8 +294,9 @@
    a tick when on. */
 .map-board__switch {
   display: inline-flex;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-chip);
+  box-shadow: 2px 2px 0 var(--lift-color);
 }
 
 .map-board__switch button,
@@ -297,8 +316,17 @@
   color: var(--text-muted);
 }
 
+.map-board__switch:hover,
+.map-board__switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
+}
+
+.map-board__switch button {
+  box-shadow: none; /* the switch's outline has it */
+}
+
 .map-board__switch button + button {
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--control-border);
 }
 
 .map-board__switch button[aria-pressed='true'],
@@ -314,7 +342,7 @@
 .map-board__toggle {
   min-width: 0;
   padding-inline: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-chip);
   min-block-size: 32px;
 }
@@ -362,4 +390,12 @@
   .map-board__panel {
     transition: none;
   }
+}
+
+/* The settings on their own (MapSettings withKey, 12/29, the Map layout):
+   the board's look, the key then the settings between their lines, but
+   the column's full width and no room above (it's the top of its column). */
+.map-board.map-settings {
+  max-width: none;
+  padding-block-start: 0;
 }

@@ -224,7 +224,7 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await page.context().close();
 
   page = await pageAs(browser, server, 'ModTester', DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   const row = page.locator('.plot-card').filter({ has: page.locator(`[data-plot-id="${P}"]`) });
   await expect(row).toBeVisible();
@@ -236,7 +236,7 @@ test('icons: the owner suggests one, a moderator approves it, and it shows in th
   await item.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.locator('.plot-detail__shop-icon')).toBeVisible();
 
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   const icon = row.locator('img.plot-card__icon');
   await expect(icon).toBeVisible();

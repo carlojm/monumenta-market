@@ -10,8 +10,8 @@ const server = serverForFile();
 for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   test(`the navbar links to About (${size})`, async ({ browser }) => {
     const page = await pageAs(browser, server, null, options);
-    await page.goto('/');
-    await page.locator('.navbar').getByRole('link', { name: 'About' }).click();
+    await page.goto('/market');
+    await page.locator('.navbar').getByRole('link', { name: 'info' }).click();
     await expect(page).toHaveURL(/\/about$/);
     await expect(page.getByRole('heading', { level: 2, name: 'About' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Link a new account' })).toHaveAttribute('href', '/account?tab=link');
@@ -24,7 +24,7 @@ for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
 
 test('every page ends with the footer; on desktop\'s map view, just below the panes', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  for (const path of ['/', '/new']) {
+  for (const path of ['/market', '/new']) {
     await page.goto(path);
     const footer = page.getByRole('contentinfo');
     await expect(footer, path).toContainText('This is a fan project not affiliated with Team Monumenta, Mojang or Minecraft.');

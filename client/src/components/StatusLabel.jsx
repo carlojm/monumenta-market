@@ -27,16 +27,20 @@ function lockColor(activity, lock, score) {
 // activity ("Active"). Screen readers get the words: "Active, locked".
 // Either part may be missing. With a score (a shop's current status), the
 // words take its step's color (12/21: how reliably it has been open lately).
-function StatusLabel({ report }) {
+// plain (12/28, the lander's demo): none of these colors; data-activity and
+// data-lock say what it shows, so the page can color it its own way.
+function StatusLabel({ report, plain = false }) {
   if (!report) return null;
   const { activity, lock } = report;
   const Icon = lock === 'locked' ? Lock : LockOpen;
   // "Unclear" with no score (nothing else reported) reads red (12/21).
-  const color = scoreStep(report.score)?.text ?? (report.score === null && activity === 'unclear' ? RED : undefined);
+  const color = plain ? undefined
+    : scoreStep(report.score)?.text ?? (report.score === null && activity === 'unclear' ? RED : undefined);
   return (
-    <span className="status-label" style={color ? { color } : undefined}>
+    <span className="status-label" style={color ? { color } : undefined} data-activity={activity ?? undefined} data-lock={lock ?? undefined}>
       {lock && (
-        <Icon size="0.95em" aria-hidden="true" className="status-label__lock" style={{ color: lockColor(activity, lock, report.score) }} />
+        <Icon size="0.95em" aria-hidden="true" className="status-label__lock"
+          style={plain ? undefined : { color: lockColor(activity, lock, report.score) }} />
       )}
       {activity ? ACTIVITY_LABELS[activity] : lock === 'locked' ? 'Locked' : 'Unlocked'}
       {activity && lock && <span className="visually-hidden">, {lock}</span>}

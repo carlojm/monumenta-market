@@ -1,3 +1,6 @@
+import Fuse from 'fuse.js';
+import { FUZZY_THRESHOLD } from './search';
+
 // Tags suggested from a shop's own text (description + stock): any tag whose
 // name or alias appears there as a whole word (a trailing "s" is fine).
 //
@@ -54,9 +57,26 @@ export function findTerm(text, tag) {
   return first;
 }
 
+// Typo matches for the search bar's tags, using the main search's own
+// engine and looseness (Fuse, FUZZY_THRESHOLD), so a misspelling that finds
+// shops also finds their tag: "phrrys" -> Phyrrys, "arrara" -> Aurora. One
+// index per tag list, kept until the list changes (WeakMap: forgotten along
+// with the old list).
+const fuzzyIndexes = new WeakMap();
+function fuzzyIndex(tags) {
+  let index = fuzzyIndexes.get(tags);
+  if (!index) {
+    const entries = tags.flatMap((tag) => [tag.name, ...tag.aliases].map((term) => ({ tag, term })));
+    index = new Fuse(entries, { keys: ['term'], threshold: FUZZY_THRESHOLD, ignoreLocation: true, includeScore: true });
+    fuzzyIndexes.set(tags, index);
+  }
+  return index;
+}
+
 // Tags for what's typed in the search bar: [{ tag, term }], best first. An exact
 // name or alias, then ones starting with the text, then a word starting with
-// it, then containing it. `term` is the alias that matched (or the name).
+// it, then containing it. If none of those, (12/28) the ones the main search
+// would call a fuzzy match. `term` is the alias that matched (or the name).
 export function tagsForQuery(query, tags, skipIds = [], limit = 5) {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
@@ -79,5 +99,13 @@ export function tagsForQuery(query, tags, skipIds = [], limit = 5) {
     if (best) found.push({ tag, ...best });
   }
   found.sort((a, b) => a.rank - b.rank || (a.term === a.tag.name ? -1 : 0) - (b.term === b.tag.name ? -1 : 0));
-  return found.slice(0, limit);
+  if (found.length) return found.slice(0, limit);
+
+  // Typo matches only when nothing matched as typed, so they never crowd
+  // out a real match. Fuse lists the best first; keep each tag's best term.
+  const fuzzy = new Map();
+  for (const { item } of fuzzyIndex(tags).search(q)) {
+    if (!skip.has(item.tag.id) && !fuzzy.has(item.tag.id)) fuzzy.set(item.tag.id, item);
+  }
+  return [...fuzzy.values()].slice(0, limit);
 }

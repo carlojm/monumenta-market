@@ -1,0 +1,20 @@
+/* The roll-in (lib/rollIn.js, 12/29). A new item waits hidden (roll-wait)
+   for a frame or two, then fades up after its own delay, which rollIn.js
+   sets from how far down the screen it is. Only with motion allowed;
+   rollIn.js does nothing otherwise. */
+@media (prefers-reduced-motion: no-preference) {
+  .roll-wait {
+    opacity: 0;
+  }
+
+  .roll-in {
+    animation: roll-in-item 0.35s cubic-bezier(0.22, 1, 0.36, 1) var(--roll-delay, 0ms) both;
+  }
+}
+
+@keyframes roll-in-item {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

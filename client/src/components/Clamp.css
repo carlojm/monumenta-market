@@ -22,6 +22,7 @@
   font: inherit;
   color: var(--text-muted);
   cursor: pointer;
+  box-shadow: none;
 }
 
 .clamp__more:hover {

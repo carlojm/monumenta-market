@@ -32,7 +32,7 @@ test('follow mode: start on the island, open where you stand, refresh, and stop 
   await serverSees(1);
   const page = await pageAs(browser, server, 'Tester', PHONE);
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Map options' }).click(); // Follow is the options' last row
   const start = page.getByRole('button', { name: 'Start Follow Mode' });
   await expect(start, 'not on the island').toBeDisabled();
@@ -78,7 +78,13 @@ test('follow mode: start on the island, open where you stand, refresh, and stop 
 
   // Back closes the page rather than going back to the first shop.
   await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/market$/);
+  // Back on the map, still following: the controls over its corner, even with the options closed.
+  await page.getByRole('button', { name: 'Map options' }).click();
+  const onMap = page.locator('.market-map .follow-controls__map');
+  await expect(onMap.getByRole('button', { name: 'End follow' })).toBeVisible();
+  await page.locator('.market-map').screenshot({ path: 'test-results/follow-map.png' });
+  await page.getByRole('button', { name: 'Map options' }).click();
 
   // Leaving the island ends it.
   players = [stand('SomeoneElse', second)];
@@ -94,14 +100,14 @@ test('Open Shop I\'m In opens once; End follow stops following; nobody signed in
   players = [stand('Tester', plots.find((p) => p.id === 'corridors-1'))];
   await serverSees(1);
   const anon = await pageAs(browser, server, null, PHONE);
-  await anon.goto('/');
+  await anon.goto('/market');
   await expect(anon.locator('.map-board')).toBeVisible();
   await anon.getByRole('button', { name: 'Map options' }).click();
   await expect(anon.getByRole('button', { name: 'Start Follow Mode' })).toHaveCount(0);
   await anon.context().close();
 
   const page = await pageAs(browser, server, 'Tester', PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   await page.getByRole('button', { name: 'Map options' }).click();
   // Open Shop I'm In: once, no following.
   await page.getByRole('button', { name: "Open Shop I'm In" }).click();
@@ -111,6 +117,22 @@ test('Open Shop I\'m In opens once; End follow stops following; nobody signed in
   await page.getByRole('button', { name: 'Start Follow Mode' }).click();
   await expect(page).toHaveURL(/\/plot\/corridors-1$/);
   await page.getByRole('dialog').getByRole('button', { name: 'End follow' }).click();
+  await expect(page.getByRole('button', { name: 'End follow' })).toHaveCount(0);
+
+  // Logging out ends it too (it follows the signed-in player).
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Start Follow Mode' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'End follow' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('link', { name: 'Account: Tester' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  // Logging out lands on the lander (12/29); back to the market from it,
+  // without a reload.
+  await page.getByRole('link', { name: 'Log in' }).waitFor();
+  await page.getByRole('link', { name: 'Open the market' }).click();
+  // Still following would pin End follow on any shop page.
+  await page.locator('.plot-card__open').first().click();
+  await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'End follow' })).toHaveCount(0);
   await expectNoProblems(page);
   await page.context().close();

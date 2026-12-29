@@ -24,7 +24,7 @@ async function wheelOver(page, locator, dy = 1200) {
 
 test('no card: the wheel over the list scrolls only the list', async ({ browser }) => {
   const page = await pageAs(browser, server, null, LAPTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
   const search = page.getByPlaceholder('Search shops');
   const searchTop = (await search.boundingBox()).y;
@@ -50,7 +50,7 @@ test('a long card scrolls in its own pane; the left column scrolls as one', asyn
   // A long card: many comments.
   for (let i = 0; i < 25; i++) await server.as('Tester').post('/api/plots/corridors-1/comments', { body: `Comment ${i} with enough text to take some room on the card.` });
   const page = await pageAs(browser, server, null, LAPTOP);
-  await page.goto('/');
+  await page.goto('/market');
   await showAll(page);
   await page.locator('.plot-card__open[data-plot-id="corridors-1"]').click();
   const card = page.locator('section.plot-detail__sheet--inline');

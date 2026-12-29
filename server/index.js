@@ -210,6 +210,8 @@ app.get('/api/plots', (req, res) => {
       s.guild_color, s.primary_color, s.secondary_color, s.weekly_lock, s.updated_at, s.motd, s.motd_posted_at,
       (SELECT url FROM images i WHERE i.shop_id = s.id AND i.kind = 'icon' AND i.status = 'approved'
        ORDER BY i.id DESC LIMIT 1) AS icon,
+      (SELECT i.source IN ('head', 'default-head') FROM images i WHERE i.shop_id = s.id AND i.kind = 'icon'
+         AND i.status = 'approved' ORDER BY i.id DESC LIMIT 1) AS icon_is_head,
       (SELECT COUNT(*) FROM images i WHERE i.shop_id = s.id AND i.kind = 'gallery' AND i.status = 'approved') AS image_count,
       (SELECT GROUP_CONCAT(body, ' ') FROM comments c
        WHERE c.shop_id = s.id AND c.status = 'approved' AND c.is_system = 0 AND c.deleted_at IS NULL
@@ -236,6 +238,7 @@ app.get('/api/plots', (req, res) => {
       motd: liveMotd(r)?.text ?? null, // while it shows (7.31)
       motd_at: liveMotd(r)?.posted_at ?? null, // for the card's "1h"
       icon: r.icon,
+      icon_is_head: !!r.icon_is_head, // the owner's Minecraft head, not an upload (the lander picks one, 12/28)
       image_count: r.image_count, // so the card keeps the screenshots' space while they load
       comment_text: r.comment_text,
       tags: shopTags.get(r.shop_id) ?? [],

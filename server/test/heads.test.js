@@ -167,6 +167,10 @@ test('a new skin replaces the head; a new name follows; an uploaded icon is left
   assert.equal(shopOn('corridors-2').owner_uuid, SHOP_OWNER, 'kept through the rename');
   assert.equal(lastRevision('corridors-2').summary, 'Player head updated (new skin); Owner renamed in Minecraft');
   assert.deepEqual(await pixel('cyan-1', 64, 64), [150, 100, 70], 'still the old one');
+  const listed = (await as(null).get('/api/plots')).body;
+  const flag = (id) => listed.find((p) => p.id === id).shop.icon_is_head;
+  assert.equal(flag('corridors-2'), true, 'the list says which icons are heads');
+  assert.equal(flag('cyan-1'), false, 'and which were uploaded');
 });
 
 test('a head change can be reverted like any edit', async () => {

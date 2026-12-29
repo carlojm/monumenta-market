@@ -17,6 +17,14 @@
   }
 }
 
+/* Three across on a very wide list (12/29): the List layout on a big
+   screen, where the list has the whole width. */
+@container (min-width: 72rem) {
+  .plot-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Under the first 40 cards (12/23): the whole list's width, like a card. */
 .plot-cards__all {
   display: block;
@@ -89,18 +97,23 @@
   margin-inline-start: 0.5rem;
 }
 
-.plot-card:hover .plot-card__body {
+.plot-card:not(.plot-card--preview):hover .plot-card__body {
   background: var(--code-bg);
 }
 
+/* A picture of a card (the lander's demo): nothing to click. */
+.plot-card--preview .plot-card__open {
+  cursor: default;
+}
+
 /* A starred shop: a star over the card's top-left corner, in the star
-   button's amber. Only a sign: clicks go through to the card. */
+   button's gold. Only a sign: clicks go through to the card. */
 .plot-card__star {
   position: absolute;
   top: -0.45rem;
   left: -0.45rem;
   z-index: 1;
-  color: #e0b87a;
+  color: var(--accent);
   /* A ring in the page's color cuts it out of the card's border. */
   filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg));
   pointer-events: none;
@@ -142,6 +155,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   cursor: pointer;
+  box-shadow: none;
 }
 
 /* The whole card (and its match box) is the button's click area. */

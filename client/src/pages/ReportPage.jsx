@@ -5,6 +5,7 @@ import { displayName } from '../lib/plots';
 import { plotsResource, useResource } from '../lib/resource';
 import './AboutPage.css';
 import './ReportPage.css';
+import PageTitle from '../components/PageTitle';
 
 const MESSAGE_MAX = 2000; // the server's limit too (routes/problems.js)
 
@@ -51,6 +52,7 @@ function ReportPage() {
 
   return (
     <div className="page">
+      <PageTitle name="Report a problem" />
       <Navbar />
       <main className="about-page report-page">
         <h2>Report a problem</h2>

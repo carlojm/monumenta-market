@@ -15,7 +15,7 @@ const path = () => new URL(page.url()).pathname;
 
 test('phone: the card is a modal dialog that keeps focus inside', async ({ browser }) => {
   page = await pageAs(browser, server, 'Tester', PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   firstRow = page.locator('.plot-card__open').first();
   firstId = await firstRow.getAttribute('data-plot-id');
   const firstName = (await firstRow.textContent()).trim();
@@ -45,7 +45,7 @@ test('phone: the card is a modal dialog that keeps focus inside', async ({ brows
 test('phone: every way of closing it', async () => {
   await page.keyboard.press('Escape');
   await closed();
-  expect(path()).toBe('/');
+  expect(path()).toBe('/market');
   expect((await focusedInfo(page)).plotId, 'focus returns to the row').toBe(firstId);
 
   await firstRow.click();
@@ -63,7 +63,7 @@ test('phone: every way of closing it', async () => {
   await expect(dialog).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await closed();
-  expect(path()).toBe('/');
+  expect(path()).toBe('/market');
 });
 
 test('phone: comments, reports and announcements', async () => {
@@ -125,7 +125,7 @@ test('phone: tap targets', async () => {
 
 test('a narrow desktop window: centered, and scrolling stays in the card', async ({ browser }) => {
   const m = await pageAs(browser, server, null, { viewport: { width: 800, height: 700 } });
-  await m.goto('/');
+  await m.goto('/market');
   await m.locator('.plot-card__open').first().click();
   await expect(m.locator('dialog')).toBeVisible();
   const y0 = await m.evaluate(() => scrollY);
@@ -141,7 +141,7 @@ test('a narrow desktop window: centered, and scrolling stays in the card', async
 
 test('desktop: an inline card, with focus handled', async ({ browser }) => {
   const d = await pageAs(browser, server, null, DESKTOP);
-  await d.goto('/');
+  await d.goto('/market');
   const row = d.locator('.plot-card__open').nth(3);
   const rowId = await row.getAttribute('data-plot-id');
   await row.focus();

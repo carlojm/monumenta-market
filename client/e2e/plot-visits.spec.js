@@ -60,7 +60,7 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
   const others = (await server.as(null).get('/api/plots')).body.filter((p) => p.shop && !p.visits).slice(0, 2).map((p) => p.id);
   addVisits(...others);
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const sortBy = async (name) => {
     // The menu stays open after a pick (its directions are in it).
     if (!(await page.getByRole('menu').isVisible())) await page.locator('.toolbar__menu-wrap .toolbar__button').last().click();
@@ -105,26 +105,28 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
 
 test('the heatmap: Visitors recolours the squares, with its own key, and is remembered', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const square = (id) => page.locator(`.market-map__plot[aria-label$="(${id})"]`);
   const colorOf = (id) => square(id).evaluate((el) => el.style.getPropertyValue('--plot-color'));
   const before = await colorOf('corridors-1');
   const legend = page.getByRole('list', { name: 'Map key' });
-  await expect(legend).toContainText('Inactive');
-  await expect(legend).toContainText('Vacant');
-  const keyWidth = (await legend.boundingBox()).width;
+  // innerText: only the words shown (each key word keeps the other mode's
+  // word under it, invisible, for room).
+  const shown = () => legend.evaluate((el) => el.innerText.replace(/\s+/g, ' ').trim());
+  const spots = () => legend.evaluate((el) => ['.map-board__scale', '.map-board__swatch']
+    .map((s) => Math.round(el.querySelector(s).getBoundingClientRect().left)));
+  await expect.poll(shown).toBe('Inactive to Active Vacant');
+  const spotsBefore = await spots();
   await page.getByRole('button', { name: 'Map options' }).click();
   const choice = page.getByRole('group', { name: 'Color squares by' });
   await expect(choice.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-pressed', 'true');
   await choice.getByRole('button', { name: 'Visitors' }).click();
-  await expect(legend).toContainText('Less');
-  await expect(legend).toContainText('More');
-  await expect(legend).toContainText('No data');
+  await expect.poll(shown).toBe('Less to More No data');
+  expect(await spots(), 'the scale and swatch stay put').toEqual(spotsBefore);
   const visited = await colorOf('corridors-1');
   expect(visited).not.toBe(before);
   expect(visited).toMatch(/^oklch/);
-  expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a4c44');
-  expect(Math.abs((await legend.boundingBox()).width - keyWidth), 'both keys about the same size').toBeLessThan(40);
+  expect(await colorOf('corridors-2'), 'nobody visited: grey').toBe('#4a463f');
   // The quick switch by the options button follows, and works too.
   const quick = page.getByRole('group', { name: 'Mode', exact: true });
   await expect(quick.getByRole('button', { name: 'Visitors' })).toHaveAttribute('aria-pressed', 'true');
@@ -158,7 +160,7 @@ test('the heatmap: Visitors recolours the squares, with its own key, and is reme
 // share one line at common widths, in both modes (it wrapped at 390).
 test('the key stays on one line on phones', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
-  await page.goto('/');
+  await page.goto('/market');
   const oneLine = () => page.evaluate(() => {
     const tops = [...document.querySelectorAll('.map-board__key li, .map-board__quick')]
       .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });

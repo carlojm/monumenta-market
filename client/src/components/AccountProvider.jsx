@@ -1,5 +1,6 @@
 import { createResource, useResource } from '../lib/resource';
 import { AccountContext } from '../lib/account';
+import { endFollow } from '../lib/follow';
 
 // Who's logged in: asked once when the site loads (which also keeps the
 // 90-day login fresh), and shared with every component. undefined while
@@ -11,7 +12,12 @@ const accountResource = createResource(
 
 function AccountProvider({ children }) {
   const account = useResource(accountResource).data;
-  const setAccount = accountResource.set;
+  // Follow mode (12/24) follows the signed-in player, so it ends when that
+  // changes: signing out, deleting the account, signing in as someone else.
+  const setAccount = (next) => {
+    if (next?.name?.toLowerCase() !== account?.name?.toLowerCase()) endFollow();
+    accountResource.set(next);
+  };
 
   const logout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });

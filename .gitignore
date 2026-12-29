@@ -3,5 +3,11 @@ claude.md
 bots.md
 .claude/
 
+stonktest/
+.vscode/
+
 # Test database (server/test/seed.js builds it)
 server/test/.cache/
+
+# Landing art originals (12/28): full-size PNGs; web copies go in client/public/art/
+art-src/

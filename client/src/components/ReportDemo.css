@@ -1,0 +1,116 @@
+/* The lander's report demo (ReportDemo.jsx): a slice of the plot page, on
+   a card. The chips, button and muted text are the plot page's own
+   (PlotDetail.css). */
+.report-demo {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+}
+
+.report-demo__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The status line: the old and new text stacked in one grid cell while
+   they cross-fade (ReportDemo.jsx). */
+.report-demo__now-line {
+  display: grid;
+}
+
+.report-demo__now {
+  grid-area: 1 / 1;
+}
+
+.report-demo__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.report-demo__head img {
+  flex: none;
+  border-radius: 4px;
+  image-rendering: pixelated; /* a Minecraft head: keep its pixels sharp */
+}
+
+.report-demo__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-weight: 600;
+}
+
+.report-demo__name .plot-detail__muted {
+  font-weight: 400;
+}
+
+/* Statuses in the lander's colors (12/28), like the map: Active gold,
+   Inactive plum, WIP copper; an open padlock gold, a shut one plum. The
+   words' plum is lightened to read as text (4.5:1); the padlock is an icon,
+   so plain plum is enough (3:1). */
+.report-demo .status-label[data-activity='active'] { color: var(--accent); }
+.report-demo .status-label[data-activity='wip'] { color: var(--copper); }
+.report-demo .status-label[data-activity='inactive'] { color: color-mix(in oklch, var(--plum), white 30%); }
+.report-demo .status-label[data-lock='unlocked'] .status-label__lock { color: var(--accent); }
+.report-demo .status-label[data-lock='locked'] .status-label__lock { color: var(--plum); }
+
+/* Bigger chips on touch screens (12/29): 36px tall with room between them
+   and between the rows, so a quick second tap can't land on (or be taken
+   as a double tap of) the first. The real form's invisible tap extension
+   isn't needed at this size, so it's off here (it overlapped the next
+   row). A small press effect in CSS stands in for motion's. */
+@media (pointer: coarse) {
+  .report-demo .plot-detail__chips {
+    gap: 0.5rem;
+  }
+
+  .report-demo .plot-detail__chips + .plot-detail__chips {
+    margin-top: 0.25rem;
+  }
+
+  .report-demo .plot-detail__chips button {
+    min-block-size: var(--tap-target);
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .report-demo .plot-detail__chips button::after {
+    content: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .report-demo .plot-detail__chips button:active {
+    transform: scale(0.95);
+  }
+}
+
+.report-demo__plot {
+  align-self: flex-start;
+  color: var(--copper, var(--text-muted)); /* plot codes are copper on the lander */
+  font-size: 0.875rem;
+}
+
+.report-demo__status p {
+  margin: 0;
+}
+
+/* Like the plot page's History list, always open. */
+.report-demo__history {
+  margin: 0.5rem 0 0;
+  padding: 0.25rem 0 0 0.75rem;
+  list-style: none;
+  font-size: 0.875rem;
+  border-left: 1px solid var(--border);
+}
+
+/* Clipped while they grow or shrink (ReportDemo.jsx). */
+.report-demo__history-wrap,
+.report-demo__line {
+  overflow: hidden;
+}

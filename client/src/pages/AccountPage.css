@@ -6,11 +6,39 @@
   padding: 2rem 1rem 3rem;
 }
 
-/* Tabs: plain text with an underline on the active one. */
+/* Tabs: plain text with an underline on the active one, in the sky fade's
+   color like the shop card's (12/29). Log in | Link a new account are
+   buttons; Edits | Comments are links (their tab is in the address). */
 .account-tabs {
   display: flex;
   border-bottom: 1px solid var(--border);
   margin-bottom: 1.25rem;
+}
+
+.account-tabs__link,
+.account-tabs__link:visited {
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.5rem 0.9rem;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .account-tabs__link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-target);
+  }
+}
+
+.account-tabs__link:hover {
+  color: var(--text);
+}
+
+.account-tabs__link[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--sky);
 }
 
 .account-tabs button {
@@ -21,11 +49,12 @@
   margin-bottom: -1px;
   padding: 0.5rem 0.9rem;
   color: var(--text-muted);
+  box-shadow: none;
 }
 
 .account-tabs button[aria-selected='true'] {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--sky);
 }
 
 .account-form {
@@ -81,6 +110,7 @@
   padding: 0.2rem;
   color: var(--link);
   font-size: 0.9rem;
+  box-shadow: none;
 }
 
 .account-note {
@@ -193,12 +223,13 @@
 
 @media (min-width: 900px) {
   .account-page--wide {
-    max-width: calc(300px + 3rem + 720px + 2rem);
+    max-width: calc(340px + 3rem + 720px + 2rem);
   }
 
   .account-home {
     display: grid;
-    grid-template-columns: 300px minmax(0, 720px);
+    /* Wide enough for a UUID on one line (12/29). */
+    grid-template-columns: 340px minmax(0, 720px);
     gap: 3rem;
     align-items: start;
   }
@@ -302,7 +333,7 @@
 
 /* Make "Outdated" stand out a little, since it's a nudge to update or delete. */
 .account-comment__accuracy--outdated {
-  color: #e0b87a;
+  color: var(--warn);
 }
 
 /* Your edits (YourEdits.jsx) */
@@ -354,7 +385,7 @@
   flex-shrink: 0;
 }
 
-.account-edit__status--pending { color: #e0b87a; }
+.account-edit__status--pending { color: var(--warn); }
 .account-edit__status--approved { color: var(--accent); }
 .account-edit__status--rejected { color: #e08a8a; }
 .account-edit__status--withdrawn { color: var(--text-muted); }
@@ -430,6 +461,6 @@
   cursor: default;
 }
 
-.account-home__activity .view-switch {
+.account-home__activity .account-tabs {
   margin-block-end: 1rem;
 }

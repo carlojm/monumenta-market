@@ -139,6 +139,24 @@ dialog.plot-detail__dialog:focus {
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
+/* No color either (12/29): the lander's ordered dither in the sky fade's
+   color, densest at the top and fading out downward, like the side lines'
+   falloff (lib/frame.js makes the mask). */
+.plot-detail__banner--default {
+  position: relative;
+}
+
+.plot-detail__banner--default::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--sky);
+  mask-image: var(--dither-down);
+  mask-repeat: repeat-x;
+  opacity: 0.1;
+}
+
 .plot-detail__carousel {
   position: relative;
   margin: 0;
@@ -319,7 +337,12 @@ dialog.plot-detail__dialog:focus {
 }
 
 /* Status (12/22) and the shop's words (About, Keywords, Last edit), each
-   under a line. */
+   under a line, with the same space above and below it (0.75rem). A plain
+   <hr> in the card (a vacant plot's History) matches. */
+.plot-detail__sheet hr {
+  margin-block: 0.75rem;
+}
+
 .plot-detail__meta--status,
 .plot-detail__meta--body {
   padding-block-start: 0.75rem;
@@ -387,6 +410,7 @@ dialog.plot-detail__dialog:focus {
   inline-size: var(--action-size);
   block-size: var(--action-size);
   border-radius: var(--radius-control);
+  box-shadow: none;
 }
 
 .plot-detail__icon-button {
@@ -641,6 +665,13 @@ dialog.plot-detail__dialog:focus {
 }
 
 /* After a report: the thanks line, then a small Undo like the chips. */
+/* The warning's live region stays in the page while empty (screen readers
+   only announce changes to one that's already there), so cancel the form's
+   gap for it; otherwise it adds space under the chips (12/29). */
+.plot-detail__report-form > [aria-live]:empty {
+  margin-block-start: -0.5rem;
+}
+
 .plot-detail__report-sent {
   display: flex;
   flex-wrap: wrap;
@@ -679,6 +710,10 @@ dialog.plot-detail__dialog:focus {
   border: 1px solid var(--border);
   border-radius: var(--radius-chip);
   cursor: pointer;
+  /* Two quick taps on nearby chips (Active, then Unlocked) aren't a
+     double-tap zoom: without this a phone can send the second tap to the
+     first chip, undoing it (12/28). Pinch zoom still works. */
+  touch-action: manipulation;
 }
 
 .plot-detail__chips button[aria-pressed='true'] {
@@ -801,7 +836,9 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__tabs {
   display: flex;
   gap: 1rem;
-  margin-bottom: 0.75rem;
+  /* The same space as above each section's line (.plot-detail__meta--status:
+     0.75rem margin, then 0.75rem to the text). */
+  margin-block: 1.5rem 0.75rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -815,6 +852,7 @@ dialog.plot-detail__dialog:focus {
   background: none;
   color: var(--text-muted);
   font: 600 1rem/1.3 var(--sans);
+  box-shadow: none;
 }
 
 .plot-detail__tabs [role='tab']:hover {
@@ -829,7 +867,7 @@ dialog.plot-detail__dialog:focus {
   content: '';
   position: absolute;
   inset: auto 0 -1px;
-  border-block-end: 2px solid var(--accent);
+  border-block-end: 2px solid var(--sky); /* the drifting accent (12/29) */
 }
 
 /* Earlier shops, at the end of the History tab. */
@@ -896,10 +934,10 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__weekly-warning { /* like the edit form's warnings (.shop-edit__warning) */
   margin: 0.5rem 0 0;
   padding: 0.5rem 0.75rem;
-  border-inline-start: 2px solid #e0b87a;
+  border-inline-start: 2px solid var(--warn);
   border-radius: var(--radius-sm);
-  background: rgba(224, 184, 122, 0.1);
-  color: #e0b87a;
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
   font-size: 0.875rem;
 }
 

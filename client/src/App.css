@@ -6,103 +6,91 @@
   flex-direction: column;
 }
 
+/* The header (12/29): the lander's wordmark and lowercase links, in one
+   short row on every screen, so it takes little room from the market. */
 .navbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
+  padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--border);
 }
 
 .navbar__logo,
 .navbar__logo:visited {
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-family: var(--sans);
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--text);
-  text-decoration: none;
-  /* Title and subtitle stack on phones... */
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.navbar__subtitle {
-  font-size: 0.75rem;
-  font-weight: 400;
-  /* font-style:italic; */
-  color: var(--text-muted);
-}
-
-/* ...and sit side by side once there's room for one line. */
-@media (min-width: 700px) {
-  .navbar__logo,
-  .navbar__logo:visited {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0.5rem;
-  }
-
-  .navbar__subtitle {
-    font-size: 0.85rem;
-  }
-}
-
-/* Right side of the navbar: the About and Admin (staff only) links, and the account button. */
-.navbar__right {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.navbar__art {
+  flex: none;
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.navbar__wordmark {
+  flex: none;
+  font: var(--logo-weight) 2.25rem/1 var(--logo-font);
+  font-synthesis: none;
+  padding-bottom: 0.1em; /* room for the y's tail */
+  text-shadow: 0.05em 0.05em 0 var(--sky);
+}
+
+.navbar__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  align-self: flex-end; /* on the wordmark's baseline, near enough */
+  padding-bottom: 0.35rem;
+}
+
+/* Phones: just the picture and wordmark, so the links keep their room. */
+@media (max-width: 700px) {
+  .navbar__subtitle {
+    display: none;
+  }
+}
+
+/* The links: lowercase, text-colored with the wordmark's shadow, gold on
+   hover, like the lander's. */
+.navbar__right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
   min-width: 0;
   max-width: 65%;
 }
 
 .navbar__link,
 .navbar__link:visited {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 2rem;
+  font-weight: 500;
+  color: var(--text);
   text-decoration: none;
+  text-shadow: 0.06em 0.06em 0 var(--sky);
 }
 
 .navbar__link:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 
-/* About: the ⓘ icon in a square box, outlined and sized like the account
-   button beside it (the same border, corner, height and icon size). */
-.navbar__about,
-.navbar__about:visited {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--text);
-}
-
-.navbar__about:hover {
-  border-color: var(--accent);
-}
-
-.navbar__account,
-.navbar__account:visited {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-  min-height: 2rem;
-  padding: 0.25rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.9rem;
+@media (pointer: coarse) {
+  .navbar__link {
+    min-height: var(--tap-target);
+  }
 }
 
 .navbar__account svg {
@@ -120,6 +108,18 @@
 .navbar__account--compact .navbar__account-name,
 .navbar__account--compact .navbar__account-check {
   display: none;
+}
+
+/* Long Minecraft names get cut off with "…" instead of breaking the header. */
+.navbar__account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar__account-check {
+  flex-shrink: 0;
+  color: var(--accent);
 }
 
 .navbar__account:hover {
@@ -178,6 +178,98 @@
   min-width: 0;
 }
 
+/* The map with its settings under it (12/29, the Map layout on phones),
+   or on desktop the settings with a shop's card under them: stacked with
+   a gap. */
+.app-main__map--stacked,
+.app-main__list--stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* The layout switch's morph (App.jsx pickLayout, 12/29): each panel is
+   named, so the browser animates it from its old place and size to its
+   new one; the rest of the page cross-fades. A panel that comes or goes
+   fades. */
+.app-main__map {
+  view-transition-name: market-map-pane;
+}
+
+.app-main__list {
+  view-transition-name: market-list-pane;
+}
+
+::view-transition-group(*) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The panels' pictures aren't stretched (12/29): by default the browser
+   scales the before and after pictures to the panel's changing size, and
+   the list (two card columns before, three after, or the list becoming the
+   map's settings) showed as two stretched, different layouts fading over
+   each other. Instead each picture keeps its real size, pinned to the top
+   left, clipped by the panel's moving box; the old one leaves quickly and
+   the new one fades in. The map's own picture scales, which reads as the
+   map growing. */
+::view-transition-group(market-list-pane) {
+  overflow: clip;
+}
+
+::view-transition-old(market-list-pane),
+::view-transition-new(market-list-pane) {
+  inline-size: auto;
+  block-size: auto;
+}
+
+::view-transition-old(market-list-pane) {
+  animation-duration: 120ms;
+}
+
+/* A panel that leaves or arrives (:only-child: it has no picture on the
+   other side) takes turns with the one that moves (12/29), so they never
+   overlap: it leaves quickly, before the other slides over its place, and
+   arrives only once the other has slid out of the way. */
+::view-transition-old(market-map-pane):only-child,
+::view-transition-old(market-list-pane):only-child {
+  animation-duration: 100ms;
+}
+
+::view-transition-new(market-map-pane):only-child,
+::view-transition-new(market-list-pane):only-child {
+  animation-duration: 180ms;
+  animation-delay: 160ms;
+}
+
+/* The row above the panels (12/29): Shops | What's new on the left, the
+   layout switch (LayoutSwitch.css) on the right. Wraps if they don't fit. */
+.app-main__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.app-main__bar .view-switch {
+  margin: 0;
+}
+
+.app-main__bar .layout-switch {
+  margin-inline-start: auto;
+}
+
+.app-main__top .app-error {
+  margin-block: 0 0.75rem;
+}
+
+/* The search, its suggestions and the filter chips keep a search box's
+   width even when the list is much wider (the List layout, 12/29), lined
+   up on the left with Shops | What's new above. */
+.app-main__search {
+  max-inline-size: 48rem;
+}
+
 /* Search stacked above the list. */
 .app-main__list-body {
   display: flex;
@@ -194,8 +286,23 @@
     max-width: 1600px;
   }
 
+  /* Desktop: room for a bigger picture and wordmark (12/29). */
   .navbar {
-    padding-inline: 2rem;
+    padding: 0.75rem 2rem;
+  }
+
+  .navbar__art {
+    width: 3.375rem;
+    height: 3.375rem;
+  }
+
+  .navbar__wordmark {
+    font-size: 2.5rem;
+  }
+
+  .navbar__subtitle {
+    font-size: 0.9rem;
+    padding-bottom: 0.45rem;
   }
 
   /* The columns and the map keep one size, card or not, so nothing moves
@@ -212,6 +319,27 @@
 
   .app-main__map .market-map {
     max-width: min(100%, calc(60svh * 0.875));
+  }
+
+  /* The row above the panels spans both columns (12/29). */
+  .app-main__top {
+    grid-column: 1 / -1;
+  }
+
+  /* One panel showing (List or Map, no card): it takes the whole width. */
+  .app-main.app-main--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Map (12/29): the map's column is wider and the map grows to the pane's
+     height (the bar above and the pane's padding take about 10rem), with
+     its settings, or a shop's card, in the column beside it. */
+  .app-main[data-layout='map'] {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+
+  .app-main[data-layout='map'] .app-main__map .market-map {
+    max-width: min(100%, calc((100svh - 10rem) * 0.875));
   }
 
   .app-error {
@@ -233,12 +361,17 @@
   .app-main {
     flex: 1;
     min-height: 0;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr); /* the bar, then the panels */
     align-items: stretch;
     padding-bottom: 0;
   }
 
+  /* padding-top, undone by the margin: room inside each pane's scroll area
+     for the search box's focus ring, which the pane's edge cut off now that
+     the search is at its very top (12/29). Nothing moves. */
   .app-main > section {
+    padding-top: 0.25rem;
+    margin-top: -0.25rem;
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -288,7 +421,10 @@
 
   .app-main__map--with-list .app-main__search {
     position: sticky;
-    top: 0;
+    /* Up by the pane's focus-ring room (.app-main > section's padding-top),
+       so it sticks at the very top with nothing showing above it. Its own
+       padding keeps room for its focus ring. */
+    top: -0.25rem;
     z-index: 2;
     background: var(--bg);
     padding-block: 0.5rem 0.25rem;
@@ -306,19 +442,31 @@
 
 /* Shops | What's new (7.33), above the search: two links, the current one
    on a raised step with a hairline, like a selected tab. */
+/* Shops | What's new: joined links in one outline, the current one on a
+   raised step, like List | Both | Map (LayoutSwitch.css, 12/29). */
 .view-switch {
-  display: flex;
-  gap: 0.25rem;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
   margin-block-end: 0.5rem;
+  box-shadow: 2px 2px 0 var(--lift-color);
+}
+
+.view-switch:hover,
+.view-switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
 }
 
 .view-switch__link {
   display: inline-flex;
   align-items: center;
-  padding: 0.25rem 0.75rem;
-  border-radius: var(--radius-control);
+  min-block-size: 28px;
+  padding: 0 10px;
+  border-radius: calc(var(--radius-control) - 2px);
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   text-decoration: none;
 }
 
@@ -335,7 +483,6 @@
   color: var(--text);
   font-weight: 500;
   background: var(--code-bg);
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 @media (pointer: coarse) {
@@ -437,6 +584,7 @@
   color: var(--text);
   padding: 0.3rem 0.5rem;
   cursor: pointer;
+  box-shadow: none;
 }
 
 .admin-editor__list li button[aria-current='true'] {
@@ -821,7 +969,7 @@
 }
 
 .admin-editor__hint--warn {
-  color: #e0b87a;
+  color: var(--warn);
 }
 
 .admin-editor__actions button:disabled {

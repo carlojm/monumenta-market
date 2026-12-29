@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import './AboutPage.css';
+import PageTitle from '../components/PageTitle';
 
 // Terms and Privacy (12/23): adapted from the 37signals policies
 // (github.com/basecamp/policies, CC BY 4.0, which asks for the credit line at
@@ -15,6 +16,7 @@ const Report = () => <Link to="/report">Report a problem</Link>;
 function LegalPage({ title, children }) {
   return (
     <div className="page">
+      <PageTitle name={title} />
       <Navbar />
       <main className="about-page">
         <h2>{title}</h2>
@@ -35,11 +37,11 @@ export function TermsPage() {
   return (
     <LegalPage title="Terms of Service">
       <p>
-        Thank you for using the Monumenta Market Directory. This is a free fan project run by one person, not a company, and
+        Thank you for using the Monumenta Market Directory / Lofy. This is a free fan project run by one person, not a company, and
         it is not affiliated with Team Monumenta, Mojang or Minecraft. These terms keep things fair for everyone who uses it.
       </p>
       <p>
-        When we say "we" or "us", we mean the Monumenta Market Directory and the person who runs it. When we say "you", we
+        When we say "we" or "us", we mean the Monumenta Market Directory / Lofy and the person who runs it. When we say "you", we
         mean anyone who visits the site or has an account.
       </p>
       <p>
@@ -173,7 +175,8 @@ export function PrivacyPage() {
       <h4>Players on the map</h4>
       <p>
         The map can show players who are on the market island right now, from Monumenta's public Dynmap. We don't store
-        where players have been. We count how many players visit each plot per day, without recording who.
+        where players have been. We count how many players visit each plot per day, without recording who. Follow
+        mode and the Open Shop I'm In buttons take your position from the same data.
       </p>
 
       <h4>In your browser</h4>

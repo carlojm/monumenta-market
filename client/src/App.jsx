@@ -1,14 +1,17 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-import MarketMap from './components/MarketMap';
+import MarketMap, { MapSettings } from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
 import PlotCards from './components/PlotCards';
 import PlotDetail from './components/PlotDetail';
 import SortMenu from './components/SortMenu';
 import ShowMenu from './components/ShowMenu';
 import WhatsNew from './components/WhatsNew';
+import LayoutSwitch from './components/LayoutSwitch';
+import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
 import { FilterButton, FilterChips } from './components/Filters';
 import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './lib/filters';
@@ -18,6 +21,8 @@ import { defaultSort, sortPlots } from './lib/sort';
 import { VISIT_SORTS, visitRanks } from './lib/visits';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery';
 import { plotsResource, tagsResource, useResource } from './lib/resource';
+import PageTitle from './components/PageTitle';
+import { displayName } from './lib/plots';
 
 // How long typing has to pause before the search runs (see `searchText`).
 const SEARCH_PAUSE_MS = 260;
@@ -31,8 +36,12 @@ function App() {
   // the search uses: it catches up once typing pauses (SEARCH_PAUSE_MS), so a
   // slow computer doesn't redo the whole list and map for every letter.
   // Emptying the box applies at once.
-  const [query, setQuery] = useState('');
-  const [searchText, setSearchText] = useState('');
+  // A search handed over by the lander's search bar (12/28) arrives in the
+  // navigation state and starts both, so the results show right away.
+  const location = useLocation();
+  const handedSearch = location.state?.search ?? '';
+  const [query, setQuery] = useState(handedSearch);
+  const [searchText, setSearchText] = useState(handedSearch);
   const [pickedSort, setPickedSort] = useState(null); // the sort the player picked (see `sort`)
   const typingTimer = useRef(null);
   // Typing a search goes back to Best match (12/21), even after a sort was
@@ -55,7 +64,6 @@ function App() {
   // has no tag, so closing goes to "/" instead of leaving the site.
   // Switching from one open card to another replaces the history entry, so
   // Back always closes the card instead of stepping through cards.
-  const location = useLocation();
   const fromApp = !!location.state?.fromApp;
   // What's new (7.33) is its own address, /new, so it can be shared and
   // survives a refresh. A shop opened from it still has its one address,
@@ -63,6 +71,28 @@ function App() {
   // (state.view), so it stays there and closing goes back to /new.
   const feedView = location.pathname === '/new' || (!!plotId && location.state?.view === 'new');
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  // List | Both | Map (12/29): which panels show. Read once from this
+  // browser (the state initializer), saved again on each pick. A lander
+  // link can pick one for this visit (the navigation state, like its
+  // search); that isn't saved, so the player's own pick stays.
+  const [layout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
+  // The switch morphs (12/29): the browser's View Transitions take a
+  // picture of the page before and after, and slide and resize each panel
+  // (view-transition-name, App.css) from one to the other. flushSync makes
+  // React draw the new layout inside the transition. Without View
+  // Transitions, or with reduced motion, it just switches.
+  const pickLayout = (next) => {
+    const apply = () => {
+      setLayout(next);
+      saveLayout(next);
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    // Marked while it runs, so a list the switch brings back doesn't also
+    // roll its cards in (lib/rollIn.js): the panel's fade is enough.
+    const root = document.documentElement;
+    root.dataset.switching = '';
+    document.startViewTransition(() => flushSync(apply)).finished.finally(() => delete root.dataset.switching);
+  };
   const listScroll = useRef(0);
   // The list's own scroll area, in the right column on desktop (App.css).
   const rowsScroller = () => document.querySelector('.app-main__list .app-main__rows');
@@ -74,7 +104,7 @@ function App() {
       state: { fromApp: plotId ? fromApp : true, ...(feedView && { view: 'new' }) },
     });
   }, [plotId, fromApp, navigate, feedView]);
-  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/', { replace: true }));
+  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/market', { replace: true }));
 
   // Desktop: the card replaces the list, so start the card at the top of its
   // pane and put the list back where it was on "Back", with focus back on
@@ -158,14 +188,20 @@ function App() {
   const showAll = useCallback(() => setAllFor(listFor), [listFor]);
 
   const cardOpenOnDesktop = isDesktop && !!selectedPlot;
+  // Shops or What's new: the same search and filters, a different list, so
+  // it's only there while the list is. On desktop it's in the row above the
+  // panels; on phones (12/29) it stays with the list, above the search, so
+  // the layout switch is alone at the top and never moves.
+  const tabs = (
+    <nav className="view-switch" aria-label="View">
+      <Link to="/market" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+      <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
+    </nav>
+  );
   const list = (
     <div className="app-main__list-body">
       <div className="app-main__search">
-        {/* Shops or What's new: the same search and filters, a different list. */}
-        <nav className="view-switch" aria-label="View">
-          <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
-          <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
-        </nav>
+        {!isDesktop && tabs}
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
           <FilterButton filters={filters} onAdd={addFilter} />
@@ -191,31 +227,63 @@ function App() {
     </div>
   );
 
+  // Which panels show (12/29). On desktop there are two columns: the left
+  // one holds the map, the right one the list; with a card open, the card
+  // takes the right column and the list moves to the left one, under the
+  // map (or alone there in List). Map hides the list; List hides the map.
+  // A column with nothing in it isn't drawn, and the other one gets the
+  // whole width (app-main--single, App.css). Phones stack what shows.
+  // In Map, the map's settings (with its key) are open on their own: at the
+  // top of the right column on desktop, a shop's card opening under them,
+  // so neither the map nor the settings move; under the map on phones.
+  const showMap = layout !== 'list';
+  const showList = layout !== 'map';
+  const leftList = cardOpenOnDesktop && showList;
+  const settingsBeside = layout === 'map';
+  const settingsLeft = settingsBeside && !isDesktop;
+  const settingsRight = settingsBeside && isDesktop;
+  const hasLeft = showMap || leftList;
+  const hasRight = cardOpenOnDesktop || showList || settingsRight;
+  const settings = <MapSettings id="map-settings" plots={plots} withKey />;
+
   return (
     <>
       <div className="app">
+        <PageTitle name={selectedPlot ? displayName(selectedPlot.shop) : feedView ? "What's new" : 'Market'} />
         <Navbar />
-        <main className="app-main">
-          {error && <p className="app-error">{error}</p>}
-          {/* On desktop these become two columns; on phones they stack.
-              With a card open on desktop, the card takes the right column and
-              the search + table move under the map so you can keep browsing. */}
-          <section className={`app-main__map${cardOpenOnDesktop ? ' app-main__map--with-list' : ''}`}>
-            <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />
-            {cardOpenOnDesktop && list}
-          </section>
-          <section className="app-main__list">
-            {cardOpenOnDesktop ? (
-              // A new wrapper per card (its key), so cardShown runs for each one.
-              <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
-                <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
-                  openedInApp={fromApp} />
-              </div>
-            ) : (
-              // Its own wrapper, so listBack runs when the list comes back.
-              <div className="app-main__list-wrap" ref={listBack}>{list}</div>
-            )}
-          </section>
+        <main className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
+          <div className="app-main__top">
+            {error && <p className="app-error">{error}</p>}
+            <div className="app-main__bar">
+              {showList && isDesktop && tabs}
+              <LayoutSwitch layout={layout} onChange={pickLayout} stacked={!isDesktop} />
+            </div>
+          </div>
+          {hasLeft && (
+            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}${settingsLeft ? ' app-main__map--stacked' : ''}`}>
+              {showMap && (
+                <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot}
+                  settingsBeside={settingsBeside} />
+              )}
+              {leftList && list}
+              {settingsLeft && settings}
+            </section>
+          )}
+          {hasRight && (
+            <section className={`app-main__list${settingsRight ? ' app-main__list--stacked' : ''}`}>
+              {settingsRight && settings}
+              {cardOpenOnDesktop ? (
+                // A new wrapper per card (its key), so cardShown runs for each one.
+                <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
+                  <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
+                    openedInApp={fromApp} />
+                </div>
+              ) : showList && (
+                // Its own wrapper, so listBack runs when the list comes back.
+                <div className="app-main__list-wrap" ref={listBack}>{list}</div>
+              )}
+            </section>
+          )}
           {/* Phones: the card is a bottom sheet over the page. */}
           {!isDesktop && (
             <PlotDetail key={selectedPlot?.id} plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots} />

@@ -15,7 +15,7 @@ test('the switch goes to /new, where one plot\'s recent changes are one group', 
   expect((await server.as('Tester').post(`/api/plots/${P}/comments`, { body: LONG })).status).toBe(201);
 
   const page = await pageAs(browser, server, null, DESKTOP);
-  await page.goto('/');
+  await page.goto('/market');
   const views = page.getByRole('navigation', { name: 'View' });
   await expect(views.getByRole('link', { name: 'Shops' })).toHaveAttribute('aria-current', 'page');
   await views.getByRole('link', { name: "What's new" }).click();

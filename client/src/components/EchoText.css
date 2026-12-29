@@ -1,0 +1,147 @@
+/* The echo text (EchoText.jsx). Both layers share one grid cell, centered.
+   The ghost is far wider than the box on purpose; clip hides the overflow
+   without making a scroll container. The column is the box's width
+   (minmax(0, 1fr)), not the ghost's, so both stay centered on the box. */
+.echo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  overflow: clip;
+  padding-block: 2.5rem;
+}
+
+.echo > * {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.echo__ghost {
+  font-size: max(4rem, 11vw);
+  font-weight: 600;
+  color: var(--accent);
+  opacity: 0.3;
+  filter: blur(6px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.echo__front {
+  margin: 0;
+  font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+  font-weight: 400;
+  letter-spacing: 0.32em;
+  color: var(--text);
+}
+
+/* Wide screens (12/28): the echo keeps about a phone's width and size, in
+   its own box whose sides fade out (a mask), instead of a giant ghost across
+   the whole screen. align places that box; the line stays centered in it. */
+@media (min-width: 48rem) {
+  .echo {
+    width: min(100%, 40rem);
+    margin-inline: auto;
+    mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  }
+  .echo__ghost { font-size: 5rem; }
+  .echo--start { margin-inline-start: clamp(2rem, 8vw, 10rem); }
+  .echo--end { margin-inline-end: clamp(2rem, 8vw, 10rem); }
+}
+
+/* Once, on load: both layers slide in from the right and settle; the ghost
+   travels further, so it reads as nearer. */
+@keyframes echo-ghost-in {
+  from { opacity: 0; transform: translateX(18%) scale(1.08); }
+}
+@keyframes echo-front-in {
+  from { opacity: 0; transform: translateX(2rem); letter-spacing: 0.5em; }
+}
+.echo--once .echo__ghost { animation: echo-ghost-in 2.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.echo--once .echo__front { animation: echo-front-in 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+
+/* With scrolling: the ghost drifts across as the band passes through the
+   screen, the line a little. Browsers without scroll timelines show it still. */
+@keyframes echo-ghost-drift {
+  from { transform: translateX(16%); }
+  to { transform: translateX(-16%); }
+}
+@keyframes echo-front-drift {
+  from { transform: translateX(1.5rem); }
+  to { transform: translateX(-1.5rem); }
+}
+@supports (animation-timeline: view()) {
+  .echo--scroll .echo__ghost,
+  .echo--scroll .echo__front {
+    animation: echo-ghost-drift linear both;
+    animation-timeline: view();
+  }
+  .echo--scroll .echo__front { animation-name: echo-front-drift; }
+}
+
+/* Ambient (12/28): the line plays in once and stays still (it's the text
+   people read); the ghost breathes and drifts by itself (transform), and
+   scrolling pushes it further (translate), two properties so the motions
+   add up. */
+@keyframes echo-breathe {
+  from { transform: translateX(5%) scale(1.02); opacity: 0.24; }
+  to { transform: translateX(-5%) scale(1.07); opacity: 0.36; }
+}
+@keyframes echo-scroll-push {
+  from { translate: 14% 0; }
+  to { translate: -14% 0; }
+}
+.echo--ambient .echo__front { animation: echo-front-in 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+.echo--ambient .echo__ghost { animation: echo-breathe 9s ease-in-out infinite alternate; }
+@supports (animation-timeline: view()) {
+  .echo--ambient .echo__ghost {
+    animation: echo-breathe 9s ease-in-out infinite alternate, echo-scroll-push linear both;
+    animation-timeline: auto, view();
+  }
+}
+
+/* The flare (12/28): four circles of telescoping sizes (soft glows) along
+   a slight diagonal. They share one cycle but travel
+   different distances, some the other way, which reads as parallax, like
+   a lens flare's ghosts. Each circle's spot, travel and look come from
+   custom properties, so one keyframe drives all five. Screen blending
+   brightens what's behind. */
+.echo--flare {
+  padding-block: 4rem;
+}
+
+.echo__flare {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.echo__flare > span {
+  position: absolute;
+  width: var(--size);
+  aspect-ratio: 1;
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklch, var(--flare-color, var(--accent)) var(--strength), transparent), transparent 68%);
+  mix-blend-mode: screen;
+  animation: echo-flare 14s ease-in-out infinite alternate;
+}
+
+/* Subtle (12/28): four soft glows, faint. */
+.echo__flare > span:nth-child(1) { --size: 8rem; --x: 0rem; --y: 0rem; --dx: 2.5rem; --strength: 22%; }
+.echo__flare > span:nth-child(2) { --size: 1.5rem; --x: 7rem; --y: 2rem; --dx: -9rem; --strength: 40%; }
+.echo__flare > span:nth-child(3) { --size: 3rem; --x: -5rem; --y: -1.5rem; --dx: 4.5rem; --strength: 18%; }
+.echo__flare > span:nth-child(4) { --size: 0.75rem; --x: 10rem; --y: 2.75rem; --dx: -12rem; --strength: 45%; }
+
+@keyframes echo-flare {
+  from { translate: calc(var(--x) - var(--dx)) var(--y); opacity: 0.5; }
+  50% { opacity: 0.85; }
+  to { translate: calc(var(--x) + var(--dx)) var(--y); opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .echo__ghost,
+  .echo__front,
+  .echo__flare {
+    animation: none;
+  }
+}

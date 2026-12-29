@@ -9,6 +9,7 @@ import { useAccount } from '../lib/account';
 import { formatDate, timeAgo } from '../lib/reports';
 import { displayName } from '../lib/plots';
 import './AccountPage.css';
+import PageTitle from '../components/PageTitle';
 
 async function postJson(url, body) {
   const res = await fetch(url, {
@@ -36,7 +37,7 @@ function LogInForm({ onForgot }) {
     try {
       const { account } = await postJson('/api/auth/login', { name, password });
       setAccount(account);
-      navigate('/');
+      navigate('/market'); // signed in: on to the market (the lander is /)
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -101,7 +102,7 @@ function LinkAccountForm({ resetting }) {
     try {
       const { account } = await postJson('/api/auth/claim', { code, password });
       setAccount(account);
-      navigate('/');
+      navigate('/market');
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -155,7 +156,7 @@ function LinkAccountForm({ resetting }) {
 
 // The logged-in account page (12/21): who you are on the left (on phones,
 // on top), and your activity on the right, as Edits | Comments tabs (the
-// same switch as Shops | What's new). The open tab is in the address
+// same underline tabs as Log in | Link a new account, 12/29). The open tab is in the address
 // (?tab=comments), so it survives a refresh; each list loads when shown.
 function LoggedInView({ account }) {
   const { logout } = useAccount();
@@ -212,9 +213,9 @@ function LoggedInView({ account }) {
         <DeleteAccount account={account} />
       </section>
       <section className="account-home__activity">
-        <nav className="view-switch" aria-label="Your activity">
-          <Link to="?tab=edits" className="view-switch__link" aria-current={tab === 'edits' ? 'page' : undefined}>Edits</Link>
-          <Link to="?tab=comments" className="view-switch__link" aria-current={tab === 'comments' ? 'page' : undefined}>
+        <nav className="account-tabs" aria-label="Your activity">
+          <Link to="?tab=edits" className="account-tabs__link" aria-current={tab === 'edits' ? 'page' : undefined}>Edits</Link>
+          <Link to="?tab=comments" className="account-tabs__link" aria-current={tab === 'comments' ? 'page' : undefined}>
             Comments
           </Link>
         </nav>
@@ -381,6 +382,7 @@ function AccountPage() {
 
   return (
     <div className="page">
+      <PageTitle name="Account" />
       <Navbar />
       <main className={`account-page${account ? ' account-page--wide' : ''}`}>
         {account === undefined ? null : account ? (

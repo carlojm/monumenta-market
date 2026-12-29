@@ -1,0 +1,50 @@
+/* The abstract island (IslandSquares.jsx). Outlines keep one thin width at
+   any size (non-scaling-stroke). */
+.island {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.island__plot {
+  fill: none;
+  stroke: var(--plum, var(--text-muted)); /* plum on the lander */
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+
+.island rect {
+  /* The ripple scales each square from its own middle. */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.island__plot--active {
+  fill: var(--accent);
+  stroke: none;
+}
+
+/* The ripple (IslandSquares.jsx): hidden until the island has been seen,
+   then each square's transition waits its --d (distance from the middle)
+   before playing. Outlines fade; gold squares fade and grow with a little
+   overshoot. With reduced motion none of this applies and the squares are
+   simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .island:not(.island--shown) rect {
+    opacity: 0;
+  }
+
+  .island:not(.island--shown) .island__plot--active {
+    transform: scale(0.4);
+  }
+
+  .island--shown .island__plot {
+    transition: opacity 0.3s ease-out calc(var(--d) * 0.72s);
+  }
+
+  .island--shown .island__plot--active {
+    transition:
+      opacity 0.25s ease-out calc(var(--d) * 0.9s),
+      transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) * 0.9s);
+  }
+}
