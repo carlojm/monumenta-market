@@ -15,6 +15,11 @@
 
 .dynmap-demo__controls .dynmap-demo__pause {
   margin-left: auto;
+  /* The chips' rule (.search-demo__try button) also matches this button
+     and is more specific than .dynmap-demo__pause, so its side padding
+     pushed the icon off center. This rule outranks it. */
+  min-height: 0;
+  padding: 0;
 }
 
 /* Under the map: the shop you're in, while following. Kept on the page

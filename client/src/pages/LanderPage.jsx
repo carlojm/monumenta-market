@@ -42,14 +42,14 @@ const LYRICS = [
   'everybody wants to be my enemy!',
   'spare the sympathy!',
   'your words up on the wall as you\'re praying for my fall',
-  'i stack it in my mind, and I\'m waiting for the time',
+  'i stack it in my mind, and i\'m waiting for the time',
   'i\'m staying where nobody \'posed to be',
   'ready to go whenever, just let me know',  
   'the road is long, so put the pedal into the floor',  
   'the enemy on my trail, my energy unavailable',
   'they wanna plot on my trot to the top',  
   'i\'ve been outta shape, thinking out the box',
-  'i\'m an astronaut, I blasted off the planet rock'  
+  'i\'m an astronaut, i blasted off the planet rock'  
 ];
 const pickLyric = () => LYRICS[Math.floor(Math.random() * LYRICS.length)];
 
@@ -349,6 +349,15 @@ const ditherStrip = (fromRight) => {
 // Set as custom properties through React's style (CSSOM, which the CSP allows).
 const DITHER_MASKS = { '--dither-left': ditherStrip(false), '--dither-right': ditherStrip(true) };
 
+// The router keeps the window's scroll when the page changes, so a link
+// near the bottom here opened the next page partway down. A ref callback's
+// cleanup runs when the lander leaves the page: it scrolls to the top
+// there, before the next page is drawn and before anything on it (like a
+// phone shop card, which remembers the scroll to put it back) reads it.
+// Defined out here so React sees the same function every render and only
+// calls it on mount and unmount.
+const startNextPageAtTop = () => () => window.scrollTo(0, 0);
+
 // The dither filter (12/28), for blurred glows: blur the shape, then keep a
 // solid accent pixel wherever its fade beats the Bayer threshold there and
 // drop it elsewhere, so a soft fade becomes a dot pattern. Used with CSS
@@ -387,7 +396,7 @@ function LanderPage() {
   return (
     <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
-    <div className="lander" style={DITHER_MASKS}>
+    <div className="lander" style={DITHER_MASKS} ref={startNextPageAtTop}>
       <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
           image's bottom; wider screens put them in a row across the top. */}

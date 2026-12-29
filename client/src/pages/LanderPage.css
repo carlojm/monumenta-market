@@ -509,8 +509,11 @@
     display: contents;
   }
 
+  /* 1.5rem under the demo, a little more than the 1.25rem over it
+     (the paragraph's 1rem plus this 0.25rem), so the last line reads as
+     its own thing and not part of the last card. */
   .lander__section--below .lander__section-visual {
-    margin-block: 0.25rem 1rem;
+    margin-block: 0.25rem 1.5rem;
   }
 
   .lander__section--below .lander__below {
