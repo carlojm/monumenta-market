@@ -15,7 +15,11 @@ function ShopGallery({ images, expected, color }) {
     return <div className="plot-detail__gallery"><div className="plot-detail__carousel" /></div>;
   }
   if (!images?.length) {
-    return <div className="plot-detail__gallery plot-detail__banner" style={color ? { '--banner': color } : undefined} />;
+    // No color either: the site's own (12/29), the lander's dither in the
+    // sky fade's color (PlotDetail.css). Decorative, like the band itself.
+    return color
+      ? <div className="plot-detail__gallery plot-detail__banner" style={{ '--banner': color }} />
+      : <div className="plot-detail__gallery plot-detail__banner plot-detail__banner--default" />;
   }
   const at = Math.min(index, images.length - 1);
   const current = images[at];

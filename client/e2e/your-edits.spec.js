@@ -86,7 +86,7 @@ test('layout on a phone', async () => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling').toBe(true);
   await tabs().getByRole('link', { name: 'Edits' }).click();
   await expect(item(0)).toBeVisible();
-  const small = await page.locator('.view-switch__link, .account-edit summary, .account-edits__withdrawn > summary')
+  const small = await page.locator('.account-tabs__link, .account-edit summary, .account-edits__withdrawn > summary')
     .evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 36).length);
   expect(small, 'toggles are 36px+ on touch').toBe(0);
   await expectNoProblems(page);

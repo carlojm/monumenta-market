@@ -155,7 +155,7 @@ function LinkAccountForm({ resetting }) {
 
 // The logged-in account page (12/21): who you are on the left (on phones,
 // on top), and your activity on the right, as Edits | Comments tabs (the
-// same switch as Shops | What's new). The open tab is in the address
+// same underline tabs as Log in | Link a new account, 12/29). The open tab is in the address
 // (?tab=comments), so it survives a refresh; each list loads when shown.
 function LoggedInView({ account }) {
   const { logout } = useAccount();
@@ -212,9 +212,9 @@ function LoggedInView({ account }) {
         <DeleteAccount account={account} />
       </section>
       <section className="account-home__activity">
-        <nav className="view-switch" aria-label="Your activity">
-          <Link to="?tab=edits" className="view-switch__link" aria-current={tab === 'edits' ? 'page' : undefined}>Edits</Link>
-          <Link to="?tab=comments" className="view-switch__link" aria-current={tab === 'comments' ? 'page' : undefined}>
+        <nav className="account-tabs" aria-label="Your activity">
+          <Link to="?tab=edits" className="account-tabs__link" aria-current={tab === 'edits' ? 'page' : undefined}>Edits</Link>
+          <Link to="?tab=comments" className="account-tabs__link" aria-current={tab === 'comments' ? 'page' : undefined}>
             Comments
           </Link>
         </nav>

@@ -1,6 +1,7 @@
 // The site's frame (12/29, from the lander): the side lines down both
 // edges of the window, and on wide screens their dither falloff
-// (index.css, body::before and body::after).
+// (index.css, body::before and body::after); also the shop card's default
+// banner (PlotDetail.css).
 
 // A 4x4 Bayer matrix (ordered dithering's thresholds). 3px cells, so the
 // dots read as chunky pixels like the screenshots' shader. The lander's
@@ -28,6 +29,24 @@ const ditherStrip = (fromRight) => {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 };
 
+// The same falloff from the top down (12/29): a strip 4 cells wide (one
+// matrix repeat, so it tiles across) and DOWN cells tall, densest at the
+// top and gone by the bottom. For the shop card's default banner.
+const DOWN = 32;
+const ditherDown = () => {
+  const cells = [];
+  for (let r = 0; r < DOWN; r++) {
+    for (let col = 0; col < 4; col++) {
+      const density = 0.55 * (1 - r / DOWN) ** 2;
+      if ((BAYER[(r % 4) * 4 + col] + 0.5) / 16 < density) {
+        cells.push(`<rect x="${col * CELL}" y="${r * CELL}" width="${CELL}" height="${CELL}"/>`);
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL * 4}" height="${DOWN * CELL}" shape-rendering="crispEdges">${cells.join('')}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
+
 // The sky fade's whole cycle (index.css: 60s each way).
 const SKY_CYCLE = 120_000; // ms
 
@@ -40,6 +59,7 @@ export function setUpFrame() {
   const root = document.documentElement;
   root.style.setProperty('--dither-left', ditherStrip(false));
   root.style.setProperty('--dither-right', ditherStrip(true));
+  root.style.setProperty('--dither-down', ditherDown());
   const sky = root.getAnimations().find((a) => a.animationName === 'sky');
   if (sky) sky.currentTime = Date.now() % SKY_CYCLE;
 }

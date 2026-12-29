@@ -74,7 +74,9 @@ html {
      the outline (12/29), so the two don't collide. Borderless buttons
      (text-like ones: a card's title, tabs, "more") set box-shadow: none. */
   --control-border: #665f56;
-  --lift-color: color-mix(in oklch, var(--sky) 80%, transparent);
+  --lifted-border: #665f56; /* kept for a form's main button (below) */
+  --lift-on: color-mix(in oklch, var(--sky) 80%, transparent);
+  --lift-color: var(--lift-on);
   --lift-hover: var(--accent);
   --hover-border: var(--control-border);
   /* A text box's focus (12/29): the gold shadow alone, no ring. Browsers
@@ -163,16 +165,16 @@ body {
 @property --sky {
   syntax: '<color>';
   inherits: true;
-  initial-value: oklch(0.62 0.07 45); /* copper, kept when motion is reduced */
+  initial-value: oklch(0.68 0.09 45); /* copper, kept when motion is reduced */
 }
 
 /* The three at one lightness and one strength (12/29): only the hue moves,
    so the fade never brightens or dims (the art's own plum is darker and
    greyer, which read as the page fading). */
 @keyframes sky {
-  0% { --sky: oklch(0.62 0.07 72); } /* bronze */
-  50% { --sky: oklch(0.62 0.07 45); } /* copper */
-  100% { --sky: oklch(0.62 0.07 355); } /* plum */
+  0% { --sky: oklch(0.68 0.09 75); } /* bronze */
+  50% { --sky: oklch(0.68 0.09 45); } /* copper */
+  100% { --sky: oklch(0.68 0.09 355); } /* plum */
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -256,12 +258,16 @@ button, input, textarea {
    viewer. They keep the plain look from before the restyle: the original
    hairline, no offset shadow. The offset shadow is a flair for the page's
    own controls (the search, Filter, Sort, the switches). */
+/* Page forms too (12/29: the log-in forms, Report a problem): a stack of
+   shadowed fields was busy. Their main button keeps it (below). */
 .plot-detail__sheet,
 .toolbar__menu,
 .filters__popup,
 .map-board__panel,
 .mini-map__popup,
-.shop-viewer {
+.shop-viewer,
+.account-form,
+.report-page__form {
   --control-border: #2b2823;
   --lift-color: transparent;
   --lift-hover: transparent;
@@ -277,6 +283,15 @@ button {
   padding: 0.5rem 0.75rem;
   font-weight: 500;
   cursor: pointer;
+}
+
+/* A page form's main button: the page's look, shadow and all. */
+.account-form .account-form__submit,
+.report-page__form button[type='submit'] {
+  --control-border: var(--lifted-border);
+  --hover-border: var(--lifted-border);
+  --lift-color: var(--lift-on);
+  --lift-hover: var(--accent);
 }
 
 button:hover {

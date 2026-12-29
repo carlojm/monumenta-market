@@ -31,7 +31,6 @@ const pickArt = () => {
 // sister sites' names. One shows per visit, on wide screens only. Plain
 // text: lowercase, no quote marks, only the song's own ! and commas.
 const LYRICS = [
-  'look out for yourself!',
   'i wake up to the sounds of the silence that allows',
   'for my mind to run around with my ear up to the ground',
   'i\'m searching to behold the stories that are told',

@@ -35,11 +35,11 @@ export function TermsPage() {
   return (
     <LegalPage title="Terms of Service">
       <p>
-        Thank you for using the Monumenta Market Directory. This is a free fan project run by one person, not a company, and
+        Thank you for using the Monumenta Market Directory / Lofy. This is a free fan project run by one person, not a company, and
         it is not affiliated with Team Monumenta, Mojang or Minecraft. These terms keep things fair for everyone who uses it.
       </p>
       <p>
-        When we say "we" or "us", we mean the Monumenta Market Directory and the person who runs it. When we say "you", we
+        When we say "we" or "us", we mean the Monumenta Market Directory / Lofy and the person who runs it. When we say "you", we
         mean anyone who visits the site or has an account.
       </p>
       <p>
