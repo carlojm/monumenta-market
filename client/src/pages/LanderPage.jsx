@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
+import DynmapDemo from '../components/DynmapDemo';
 import EchoText from '../components/EchoText';
 import Footer from '../components/Footer';
 import IslandSquares from '../components/IslandSquares';
@@ -43,7 +44,7 @@ const LYRICS = [
   'your words up on the wall as you\'re praying for my fall',
   'i stack it in my mind, and I\'m waiting for the time',
   'i\'m staying where nobody \'posed to be',
-  'Ready to go whenever, just let me know',  
+  'ready to go whenever, just let me know',  
   'the road is long, so put the pedal into the floor',  
   'the enemy on my trail, my energy unavailable',
   'they wanna plot on my trot to the top',  
@@ -257,6 +258,26 @@ function LanderEcho({ children }) {
   );
 }
 
+// Dynmap (12/28): live players, Locate and Follow mode, with the demo on the
+// left (the sections zig-zag).
+function LanderDynmap() {
+  return (
+    <m.section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-dynmap-title" {...REVEAL}>
+      <div className="lander__section-text">
+        <h2 id="lander-dynmap-title">Dynmap integration</h2>
+        <p>
+          Lofy fetches Dynmap data every thirty seconds, showing your live location on the market island. If you are
+          logged in to the site and on the island, tap the map on any shop's page to see a live route to it. You can
+          also enable Follow mode and Lofy will auto-open shop pages as you walk around.
+        </p>
+      </div>
+      <div className="lander__section-visual">
+        <DynmapDemo />
+      </div>
+    </m.section>
+  );
+}
+
 // The closing (12/28): another screenshot beside a last word on accounts,
 // with the two ways in. Side by side on every screen, like the mockup.
 // The second button is your account once you're logged in, else Log in
@@ -387,6 +408,7 @@ function LanderPage() {
         <LanderComments />
         <LanderEcho>look out for more!</LanderEcho>
         <LanderStonks />
+        <LanderDynmap />
         <LanderClosing art={closingArt} />
       </main>
       <Footer />
