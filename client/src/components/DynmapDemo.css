@@ -23,9 +23,11 @@
 }
 
 /* Under the map: the shop you're in, while following. Kept on the page
-   even when empty (it takes no room), so screen readers hear it change. */
+   even when empty, so screen readers hear it change, and always one line
+   tall (12/29), so turning follow on or off doesn't move what's below. */
 .dynmap-demo__status {
   margin: 0;
+  min-block-size: 1lh;
   font-size: 0.9375rem;
 }
 

@@ -1,7 +1,7 @@
 // The addresses (12/29): the lander is the front door at /, the market is
 // /market, and shop links stay short (/plot/:id), as does /new. The old
 // /lander address goes to /. The lander's links open the market in the
-// layout that fits (List for a search or What's new, Map for "map", Both to
+// layout that fits (List for a search or What's new, Both for "map" and to
 // open the market); that's for the visit only, so the player's own pick
 // stays. The market's logo goes back to the lander.
 
@@ -37,7 +37,8 @@ test("the lander's search opens the market in List with the search", async ({ br
 test('each lander link picks its layout for the visit, not for good', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   for (const [link, url, layout] of [
-    [page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'map' }), /\/market$/, 'Map'],
+    [page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'map' }), /\/market$/, 'Both'],
+    [page.getByRole('link', { name: 'Open the main view' }), /\/market$/, 'Both'],
     [page.getByRole('link', { name: 'Open the market' }), /\/market$/, 'Both'],
     [page.getByRole('link', { name: "What's new" }), /\/new$/, 'List'],
   ]) {

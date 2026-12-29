@@ -190,6 +190,15 @@ body {
   --frame-line: 6px;
 }
 
+/* Phones (12/29): no lines beside the app, where the width is all needed
+   (the lander keeps thinner ones, LanderPage.css). Set on body, not the
+   root, so the lander's body:has() rule can override it. */
+@media (max-width: 47.99rem) {
+  body {
+    --frame-line: 0px;
+  }
+}
+
 body::before,
 body::after {
   position: fixed;
@@ -255,7 +264,7 @@ button, input, textarea {
 
 /* Controls inside something (12/29): the shop card, the sort and filter
    menus, the map's settings, the mini-map's popup and the screenshot
-   viewer. They keep the plain look from before the restyle: the original
+   viewer, and the lander's copy of the shop card's report. They keep the plain look from before the restyle: the original
    hairline, no offset shadow. The offset shadow is a flair for the page's
    own controls (the search, Filter, Sort, the switches). */
 /* Page forms too (12/29: the log-in forms, Report a problem): a stack of
@@ -266,6 +275,7 @@ button, input, textarea {
 .map-board__panel,
 .mini-map__popup,
 .shop-viewer,
+.report-demo,
 .account-form,
 .report-page__form {
   --control-border: #2b2823;
