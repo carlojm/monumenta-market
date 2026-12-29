@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -73,9 +74,22 @@ function App() {
   // link can pick one for this visit (the navigation state, like its
   // search); that isn't saved, so the player's own pick stays.
   const [layout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
+  // The switch morphs (12/29): the browser's View Transitions take a
+  // picture of the page before and after, and slide and resize each panel
+  // (view-transition-name, App.css) from one to the other. flushSync makes
+  // React draw the new layout inside the transition. Without View
+  // Transitions, or with reduced motion, it just switches.
   const pickLayout = (next) => {
-    setLayout(next);
-    saveLayout(next);
+    const apply = () => {
+      setLayout(next);
+      saveLayout(next);
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    // Marked while it runs, so a list the switch brings back doesn't also
+    // roll its cards in (lib/rollIn.js): the panel's fade is enough.
+    const root = document.documentElement;
+    root.dataset.switching = '';
+    document.startViewTransition(() => flushSync(apply)).finished.finally(() => delete root.dataset.switching);
   };
   const listScroll = useRef(0);
   // The list's own scroll area, in the right column on desktop (App.css).
@@ -204,7 +218,8 @@ function App() {
         ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} board={board} showPlace={sort.key === 'plot'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          // key: a new search is a new list, so its cards roll in again (12/29).
+          <PlotCards key={deferredQuery} rows={rows} all={allFor === listFor} onShowAll={showAll} board={board} showPlace={sort.key === 'plot'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>

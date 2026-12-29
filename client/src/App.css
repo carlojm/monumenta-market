@@ -188,6 +188,60 @@
   gap: 1rem;
 }
 
+/* The layout switch's morph (App.jsx pickLayout, 12/29): each panel is
+   named, so the browser animates it from its old place and size to its
+   new one; the rest of the page cross-fades. A panel that comes or goes
+   fades. */
+.app-main__map {
+  view-transition-name: market-map-pane;
+}
+
+.app-main__list {
+  view-transition-name: market-list-pane;
+}
+
+::view-transition-group(*) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The panels' pictures aren't stretched (12/29): by default the browser
+   scales the before and after pictures to the panel's changing size, and
+   the list (two card columns before, three after, or the list becoming the
+   map's settings) showed as two stretched, different layouts fading over
+   each other. Instead each picture keeps its real size, pinned to the top
+   left, clipped by the panel's moving box; the old one leaves quickly and
+   the new one fades in. The map's own picture scales, which reads as the
+   map growing. */
+::view-transition-group(market-list-pane) {
+  overflow: clip;
+}
+
+::view-transition-old(market-list-pane),
+::view-transition-new(market-list-pane) {
+  inline-size: auto;
+  block-size: auto;
+}
+
+::view-transition-old(market-list-pane) {
+  animation-duration: 120ms;
+}
+
+/* A panel that leaves or arrives (:only-child: it has no picture on the
+   other side) takes turns with the one that moves (12/29), so they never
+   overlap: it leaves quickly, before the other slides over its place, and
+   arrives only once the other has slid out of the way. */
+::view-transition-old(market-map-pane):only-child,
+::view-transition-old(market-list-pane):only-child {
+  animation-duration: 100ms;
+}
+
+::view-transition-new(market-map-pane):only-child,
+::view-transition-new(market-list-pane):only-child {
+  animation-duration: 180ms;
+  animation-delay: 160ms;
+}
+
 /* The row above the panels (12/29): Shops | What's new on the left, the
    layout switch (LayoutSwitch.css) on the right. Wraps if they don't fit. */
 .app-main__bar {

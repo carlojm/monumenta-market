@@ -7,6 +7,7 @@ import { timeAgo } from '../lib/reports';
 import { useResource } from '../lib/resource';
 import { Change, When } from './ShopHistory';
 import StatusLabel from './StatusLabel';
+import { rollIn } from '../lib/rollIn';
 import './ShopHistory.css';
 import './WhatsNew.css';
 
@@ -157,7 +158,7 @@ function WhatsNew({ plots, plotIds, kinds, onSelectPlot }) {
   return (
     <div className="whats-new">
       {items.length > 0 && (
-        <ul className="whats-new__groups">
+        <ul className="whats-new__groups" ref={rollIn}>
           {items.map((g) => {
             if (g.type === 'bulk') return <Bulk key={g.key} item={g} byId={byId} onSelectPlot={onSelectPlot} />;
             const plot = byId.get(g.plotId);

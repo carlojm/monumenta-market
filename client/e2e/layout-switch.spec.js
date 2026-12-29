@@ -134,3 +134,21 @@ test('phones: the switch never moves; the tabs stay with the list; the settings 
   expect(settingsBox.y, 'the settings are under the map').toBeGreaterThan(mapBox.y + mapBox.height);
   await expectNoProblems(page);
 });
+
+test('with motion on: the cards roll in and end up shown; the switch still lands', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/market');
+  const cards = page.locator('.app-main__rows .plot-cards > li');
+  await expect(page.locator('.app-main__rows .plot-cards'), 'the roll-in starts').toHaveClass(/roll-in/);
+  await expect.poll(() => cards.nth(11).evaluate((li) => getComputedStyle(li).opacity), 'the twelfth card ends up shown').toBe('1');
+
+  // The switch morphs (View Transitions) and still lands on the new layout.
+  await pick(page, 'Map');
+  await expect(page.locator('.app-main__rows')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Map settings' })).toBeVisible();
+  await pick(page, 'List');
+  await expect(page.locator('.market-map')).toHaveCount(0);
+  await expect.poll(() => cards.nth(0).evaluate((li) => getComputedStyle(li).opacity), 'cards shown again').toBe('1');
+  await expectNoProblems(page);
+});

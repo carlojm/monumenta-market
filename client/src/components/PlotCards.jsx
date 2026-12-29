@@ -1,7 +1,8 @@
 import { Star } from 'lucide-react';
-import { memo, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
+import { rollIn } from '../lib/rollIn';
 import { timeAgo } from '../lib/reports';
 import StatusLabel from './StatusLabel';
 import { shortDuration } from '../lib/visits';
@@ -167,6 +168,15 @@ const FIRST_CARDS = 40;
 // `showPlace`: sorted by Zone and plot, so each card says where it is.
 function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
   const listRef = useRef(null);
+  // The list itself, for Show all's focus, and its roll-in (lib/rollIn.js).
+  const attachList = useCallback((list) => {
+    listRef.current = list;
+    const stop = rollIn(list);
+    return () => {
+      stop();
+      listRef.current = null;
+    };
+  }, []);
   const shown = all ? rows : rows.slice(0, FIRST_CARDS);
   // Focus moves to the first card that wasn't there before, so keyboard and
   // screen reader users carry on from where they were. flushSync draws the
@@ -177,7 +187,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
   };
   return (
     <>
-      <ul className="plot-cards" aria-label="Shops" ref={listRef}>
+      <ul className="plot-cards" aria-label="Shops" ref={attachList}>
         {shown.map((plot) => {
           const snippet = searchResults?.snippets[plot.id];
           const tagMatch = tagMatches?.[plot.id];
