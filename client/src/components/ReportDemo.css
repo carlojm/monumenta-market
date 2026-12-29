@@ -65,3 +65,9 @@
   font-size: 0.875rem;
   border-left: 1px solid var(--border);
 }
+
+/* Clipped while they grow or shrink (ReportDemo.jsx). */
+.report-demo__history-wrap,
+.report-demo__line {
+  overflow: hidden;
+}

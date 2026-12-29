@@ -1,0 +1,54 @@
+/* The lander's recent comments (RecentComments.jsx): a stack of quote
+   cards, on the same surface as the report demo's card. */
+.recent-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-comments__card {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+}
+
+.recent-comments__card figure {
+  margin: 0;
+}
+
+.recent-comments__card blockquote {
+  margin: 0 0 0.75rem;
+}
+
+/* Long comments stop at three lines. overflow-wrap: a long link can't
+   push the card wider than the column. */
+.recent-comments__card blockquote p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+/* The shop on the left, how long ago on the right. */
+.recent-comments__card figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-size: 0.875rem;
+}
+
+.recent-comments__muted {
+  color: var(--text-muted);
+}

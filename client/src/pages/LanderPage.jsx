@@ -5,6 +5,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import EchoText from '../components/EchoText';
 import Footer from '../components/Footer';
 import IslandSquares from '../components/IslandSquares';
+import RecentComments from '../components/RecentComments';
 import ReportDemo from '../components/ReportDemo';
 import SearchDemo from '../components/SearchDemo';
 import { isReportedActive } from '../lib/plots';
@@ -168,6 +169,27 @@ function LanderReport() {
   );
 }
 
+// Comments (12/28): the newest few, on the left (the sections zig-zag).
+function LanderComments() {
+  return (
+    <m.section className="lander__section lander__section--demo lander__section--flip" aria-labelledby="lander-comments-title" {...REVEAL}>
+      <div className="lander__section-text">
+        <h2 id="lander-comments-title">Leave messages</h2>
+        <p>
+          Does this shop differ from its description? Have a tip for future visitors? Just have something nice to
+          say? Use the comment section to leave a quick note.
+        </p>
+        <p className="lander__section-aside">
+          See all recent comments and edits on the <Link to="/new">What's new</Link> page
+        </p>
+      </div>
+      <div className="lander__section-visual">
+        <RecentComments />
+      </div>
+    </m.section>
+  );
+}
+
 // A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
 // each cell's grey is its threshold. 3px cells, so the dots read as chunky
 // pixels like the screenshots' shader.
@@ -245,6 +267,7 @@ function LanderPage() {
         <LanderMap />
         <LanderSearchDemo />
         <LanderReport />
+        <LanderComments />
         <div className="lander__spacer" aria-hidden="true" />
         <EchoText motion="scroll">look out for yourself!</EchoText>
         <div className="lander__spacer" aria-hidden="true" />

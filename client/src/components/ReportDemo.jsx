@@ -97,23 +97,33 @@ function DemoCard({ plot, onReport }) {
                 </m.span>
               </AnimatePresence>
             </p>
-            {reports.length > 1 && (
-              <ul className="report-demo__history">
-                {/* A new line slides in at the top and the rest move down
-                    (layout); the one pushed past the last fades out. A run's
-                    key is its oldest time, which a repeat doesn't change, so
-                    a repeat updates its line ("×2") instead of adding one. */}
-                <AnimatePresence initial={false}>
-                  {reportRuns(reports).slice(0, HISTORY_LINES).map((r) => (
-                    <m.li key={`${r.activity}-${r.lock}-${r.times.at(-1)}`} layout
-                      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-                      <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
-                    </m.li>
-                  ))}
-                </AnimatePresence>
-              </ul>
-            )}
+            {/* The history itself grows in when it first shows (at the first
+                test report), instead of popping in. */}
+            <AnimatePresence initial={false}>
+              {reports.length > 1 && (
+                <m.div key="history" className="report-demo__history-wrap"
+                  initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+                  <ul className="report-demo__history">
+                    {/* A new line grows in at the top while the one pushed past
+                        the last shrinks away, over the same time, so with a full
+                        list the height stays put (nothing bumps). A run's key is
+                        its oldest time, which a repeat doesn't change, so a repeat
+                        updates its line ("×2") instead of adding one. */}
+                    <AnimatePresence initial={false}>
+                      {reportRuns(reports).slice(0, HISTORY_LINES).map((r) => (
+                        <m.li key={`${r.activity}-${r.lock}-${r.times.at(-1)}`} className="report-demo__line"
+                          initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+                          <StatusLabel report={r} /> <span className="plot-detail__muted">{runTimes(r.times)}</span>
+                        </m.li>
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                </m.div>
+              )}
+            </AnimatePresence>
           </div>
           {/* The real form's parts and words (PlotDetail.jsx ReportForm), but
               its prompt says it's a test. */}

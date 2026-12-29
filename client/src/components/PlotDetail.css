@@ -679,6 +679,10 @@ dialog.plot-detail__dialog:focus {
   border: 1px solid var(--border);
   border-radius: var(--radius-chip);
   cursor: pointer;
+  /* Two quick taps on nearby chips (Active, then Unlocked) aren't a
+     double-tap zoom: without this a phone can send the second tap to the
+     first chip, undoing it (12/28). Pinch zoom still works. */
+  touch-action: manipulation;
 }
 
 .plot-detail__chips button[aria-pressed='true'] {
