@@ -217,6 +217,19 @@ function LanderStonks() {
   );
 }
 
+// An echo line between sections (12/28), animated like the top one: its
+// line plays in, but only once it scrolls into view (it waits, paused, till
+// then), and its glow breathes and drifts as you scroll.
+function LanderEcho({ children }) {
+  const [seen, setSeen] = useState(false);
+  return (
+    <m.div className={seen ? 'lander__between lander__between--seen' : 'lander__between'}
+      viewport={{ once: true, amount: 0.6 }} onViewportEnter={() => setSeen(true)}>
+      <EchoText motion="ambient">{children}</EchoText>
+    </m.div>
+  );
+}
+
 // The closing (12/28): another screenshot beside a last word on accounts,
 // with the two ways in. Side by side on every screen, like the mockup.
 // The second button is your account once you're logged in, else Log in
@@ -227,8 +240,11 @@ function LanderClosing({ art }) {
     <m.section className="lander__closing" aria-labelledby="lander-closing-title" {...REVEAL}>
       <img className="lander__closing-art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
       <div className="lander__closing-body">
-        <h2 id="lander-closing-title">Join the directory</h2>
-        <p>Link your Minecraft account and start contributing to the directory.</p>
+        <h2 id="lander-closing-title">Get started</h2>
+        <p>
+          Link your Minecraft account and start contributing to the directory. Or check out the market and start making
+          reports without an account.
+        </p>
         <div className="lander__closing-actions">
           <Link to="/" className="lander__cta lander__cta--primary">Open the market</Link>
           <Link to="/account" className="lander__cta">{account === null ? 'Log in' : 'Account'}</Link>
@@ -248,6 +264,29 @@ const BAYER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL * 4}" h
     const grey = Math.round(((v + 0.5) / 16) * 255);
     return `<rect x="${(i % 4) * CELL}" y="${Math.floor(i / 4) * CELL}" width="${CELL}" height="${CELL}" fill="rgb(${grey},${grey},${grey})"/>`;
   }).join('')}</svg>`;
+
+// The side bars' dither falloff (12/28 unslop), as two mask images: a strip
+// STRIP cells wide and 4 tall (one matrix repeat, so it tiles down the
+// page). A cell is on where the falloff, densest by the bar and gone by the
+// strip's far edge, beats its Bayer threshold. LanderPage.css .lander::after
+// paints the bars' color through them.
+const STRIP = 40;
+const ditherStrip = (fromRight) => {
+  const cells = [];
+  for (let row = 0; row < 4; row++) {
+    for (let c = 0; c < STRIP; c++) {
+      const density = 0.55 * (1 - c / STRIP) ** 2;
+      if ((BAYER[row * 4 + (c % 4)] + 0.5) / 16 < density) {
+        const x = (fromRight ? STRIP - 1 - c : c) * CELL;
+        cells.push(`<rect x="${x}" y="${row * CELL}" width="${CELL}" height="${CELL}"/>`);
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${STRIP * CELL}" height="${CELL * 4}" shape-rendering="crispEdges">${cells.join('')}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
+// Set as custom properties through React's style (CSSOM, which the CSP allows).
+const DITHER_MASKS = { '--dither-left': ditherStrip(false), '--dither-right': ditherStrip(true) };
 
 // The dither filter (12/28), for blurred glows: blur the shape, then keep a
 // solid accent pixel wherever its fade beats the Bayer threshold there and
@@ -286,7 +325,7 @@ function LanderPage() {
   return (
     <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
-    <div className="lander">
+    <div className="lander" style={DITHER_MASKS}>
       <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
           image's bottom; wider screens put them in a row across the top. */}
@@ -314,10 +353,10 @@ function LanderPage() {
         <LanderSearch />
         <LanderMap />
         <LanderSearchDemo />
-        <EchoText motion="scroll" className="lander__between">find out for yourself!</EchoText>
+        <LanderEcho>find out for yourself!</LanderEcho>
         <LanderReport />
         <LanderComments />
-        <EchoText motion="scroll" className="lander__between">look out for others!</EchoText>
+        <LanderEcho>look out for others!</LanderEcho>
         <LanderStonks />
         <LanderClosing art={closingArt} />
       </main>
