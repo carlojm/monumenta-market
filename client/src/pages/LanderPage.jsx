@@ -9,6 +9,7 @@ import RecentComments from '../components/RecentComments';
 import ReportDemo from '../components/ReportDemo';
 import SearchDemo from '../components/SearchDemo';
 import StonkChart from '../components/StonkChart';
+import { useAccount } from '../lib/account';
 import { isReportedActive } from '../lib/plots';
 import { plotsResource, useResource } from '../lib/resource';
 import { parseUtc, timeAgo } from '../lib/reports';
@@ -18,7 +19,12 @@ import './LanderPage.css';
 // The 20 gold-dithered screenshots (12/28; originals in art-src/, made with
 // the 480px lossy WebP script in claude.md). One shows per visit.
 const ART = Array.from({ length: 20 }, (_, i) => `/art/art-${String(i + 1).padStart(2, '0')}-480.webp`);
-const pickArt = () => ART[Math.floor(Math.random() * ART.length)];
+// Two different ones: the header's and the closing's.
+const pickArt = () => {
+  const first = Math.floor(Math.random() * ART.length);
+  const second = (first + 1 + Math.floor(Math.random() * (ART.length - 1))) % ART.length;
+  return [ART[first], ART[second]];
+};
 
 // Four different suggestions, picked at random (a partial shuffle).
 const TRY_COUNT = 4;
@@ -138,7 +144,7 @@ function LanderReport() {
   const [tested, setTested] = useState(false);
   const stale = tested ? leastRecentlyChecked(plots) : null;
   return (
-    <m.section className="lander__section lander__section--demo" aria-labelledby="lander-report-title" {...REVEAL}>
+    <m.section className="lander__section lander__section--demo lander__section--wide" aria-labelledby="lander-report-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-report-title">Report your own findings</h2>
         <p>
@@ -211,6 +217,27 @@ function LanderStonks() {
   );
 }
 
+// The closing (12/28): another screenshot beside a last word on accounts,
+// with the two ways in. Side by side on every screen, like the mockup.
+// The second button is your account once you're logged in, else Log in
+// (it says Account while that's loading, so Log in doesn't flash).
+function LanderClosing({ art }) {
+  const { account } = useAccount();
+  return (
+    <m.section className="lander__closing" aria-labelledby="lander-closing-title" {...REVEAL}>
+      <img className="lander__closing-art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
+      <div className="lander__closing-body">
+        <h2 id="lander-closing-title">Join the directory</h2>
+        <p>Link your Minecraft account and start contributing to the directory.</p>
+        <div className="lander__closing-actions">
+          <Link to="/" className="lander__cta lander__cta--primary">Open the market</Link>
+          <Link to="/account" className="lander__cta">{account === null ? 'Log in' : 'Account'}</Link>
+        </div>
+      </div>
+    </m.section>
+  );
+}
+
 // A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
 // each cell's grey is its threshold. 3px cells, so the dots read as chunky
 // pixels like the screenshots' shader.
@@ -252,7 +279,7 @@ function DitherDefs() {
 function LanderPage() {
   // Picked once when the page opens (a state initializer, not an effect), so
   // it changes on every visit but not while you're here.
-  const [art] = useState(pickArt);
+  const [[art, closingArt]] = useState(pickArt);
   // LazyMotion: the m.* components below are small, and motion's features
   // (lib/motionFeatures.js) download separately, only for this page.
   // MotionConfig: every animation follows the system's reduce-motion setting.
@@ -287,21 +314,12 @@ function LanderPage() {
         <LanderSearch />
         <LanderMap />
         <LanderSearchDemo />
+        <EchoText motion="scroll" className="lander__between">find out for yourself!</EchoText>
         <LanderReport />
         <LanderComments />
+        <EchoText motion="scroll" className="lander__between">look out for others!</EchoText>
         <LanderStonks />
-        <div className="lander__spacer" aria-hidden="true" />
-        <EchoText motion="scroll">look out for yourself!</EchoText>
-        <div className="lander__spacer" aria-hidden="true" />
-        <EchoText motion="scroll" align="start">look out for yourself!</EchoText>
-        <div className="lander__spacer" aria-hidden="true" />
-        <EchoText motion="scroll" align="end">look out for yourself!</EchoText>
-        <div className="lander__spacer" aria-hidden="true" />
-        {/* Logo test (12/28): the other wordmark font, Kdam Thmor Pro. */}
-        <div className="lander__font-test">
-          <p className="lander__font-name">Kdam Thmor Pro</p>
-          <p className="lander__font-sample">lofy</p>
-        </div>
+        <LanderClosing art={closingArt} />
       </main>
       <Footer />
     </div>
