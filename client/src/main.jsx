@@ -8,6 +8,7 @@ import AboutPage from './pages/AboutPage.jsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.jsx';
 import ReportPage from './pages/ReportPage.jsx';
 import LazyLanderPage from './pages/LazyLanderPage.jsx';
+import LazyStonksPage from './pages/LazyStonksPage.jsx';
 import AccountProvider from './components/AccountProvider.jsx';
 import { setUpFrame } from './lib/frame.js';
 import './index.css';
@@ -41,6 +42,8 @@ createRoot(document.getElementById('root')).render(
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/stonks" element={<LazyStonksPage />} />
+          <Route path="/stonks/:name" element={<LazyStonksPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/report" element={<ReportPage />} />

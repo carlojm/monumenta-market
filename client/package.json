@@ -12,6 +12,7 @@
     "test:e2e:summary": "node scripts/failures.mjs"
   },
   "dependencies": {
+    "@observablehq/plot": "0.6.19",
     "fuse.js": "^7.5.0",
     "lucide-react": "^1.60.0",
     "motion": "15.0.2",

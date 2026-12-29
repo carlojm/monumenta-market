@@ -22,7 +22,13 @@
 import fs from 'node:fs';
 import db from '../db/init.js';
 
-const RECIPES = JSON.parse(fs.readFileSync(new URL('../data/stonk-synthetics.json', import.meta.url), 'utf8'));
+const readData = (file) => JSON.parse(fs.readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8'));
+const RECIPES = readData('stonk-synthetics.json');
+// What each of StonkCo's items is (12/29): its full in-game name (null
+// until someone finds it), its group on the page, and the shop tags it
+// ties to. An item missing here still shows, under Other.
+const ABOUT = readData('stonk-items.json');
+const about = (name) => ({ full: null, group: 'Other', tags: [], ...ABOUT[name] });
 
 // Recipe parts that are fixed amounts of a region's currency, not traded
 // items (from synthetics.py): the hyper form is worth 64, the compressed 1,
@@ -249,7 +255,7 @@ export function listItems() {
     let volume7d = 0;
     for (let i = weekStart; i < ts.length; i++) volume7d += volume[i];
     items.push({
-      name, synthetic: false, price: now,
+      name, ...about(name), synthetic: false, price: now,
       change_1d: change(now, at(asOf - DAY)),
       change_7d: change(now, at(asOf - 7 * DAY)),
       trades_7d: ts.length - weekStart, volume_7d: volume7d,
@@ -267,7 +273,7 @@ export function listItems() {
     const closeAt = (time) => series.findLast((x) => x.t <= time)?.c ?? null;
     const now = series.at(-1).c;
     items.push({
-      name, synthetic: true, price: now,
+      name, full: null, group: 'Indexes and spreads', tags: [], synthetic: true, price: now,
       change_1d: change(now, closeAt(asOf - DAY)),
       change_7d: change(now, closeAt(asOf - 7 * DAY)),
       parts: Object.keys(RECIPES[name]),

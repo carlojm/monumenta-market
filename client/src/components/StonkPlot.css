@@ -1,0 +1,72 @@
+/* The Stonks page's charts (StonkPlot.jsx). Plot draws marks in
+   currentColor; the classes here pick the colors, like the lander's
+   StonkChart: gold for up and bought, copper for down and sold. */
+
+/* Room for both charts before they're drawn, so nothing jumps. */
+.stonk-plot-box {
+  min-block-size: calc(260px + 96px + 28px);
+}
+
+/* Plot's own defaults (its <style> is taken out: see withoutStyle). */
+.stonk-plot {
+  --plot-background: var(--sheet-bg); /* the tooltip's fill */
+  display: block;
+  height: auto;
+  max-width: 100%;
+  overflow: visible;
+  color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stonk-plot text,
+.stonk-plot tspan {
+  white-space: pre;
+}
+
+/* Grid lines: the card's dusk-tinted border. */
+.stonk-plot [aria-label='y-grid'] {
+  color: var(--border);
+  stroke-opacity: 1;
+}
+
+.stonk-plot__line,
+.stonk-plot__up,
+.stonk-plot__bought {
+  color: var(--accent);
+}
+
+.stonk-plot__down,
+.stonk-plot__sold {
+  color: var(--copper);
+}
+
+/* Down candles are hollow, so up and down don't rest on color alone; sold
+   bars also hang below the line. */
+.stonk-plot__down rect {
+  fill: var(--sheet-bg);
+}
+
+.stonk-plot__up rect,
+.stonk-plot__down rect {
+  stroke-width: 1;
+}
+
+.stonk-plot__zero {
+  color: var(--border);
+}
+
+.stonk-plot__cursor {
+  color: var(--text-muted);
+  stroke-dasharray: 2 3;
+}
+
+.stonk-plot__tip {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.stonk-plot__tip path {
+  stroke: var(--border);
+}

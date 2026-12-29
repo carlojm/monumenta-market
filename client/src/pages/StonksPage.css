@@ -1,0 +1,283 @@
+/* The Stonks page (StonksPage.jsx): the chart, with the item list beside it
+   on desktop and under it on phones. */
+.stonks {
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.stonks__intro h2 {
+  margin: 0;
+}
+
+.stonks__intro p {
+  margin: 0.25rem 0 1.5rem;
+}
+
+.stonks__muted {
+  color: var(--text-muted);
+}
+
+.stonks__layout {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .stonks__layout {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}
+
+/* --- The chart card, on the same surface as the lander's chart. */
+.stonks__chart {
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+}
+
+.stonks__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.stonks__head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.stonks__head h3 .stonks__muted {
+  margin-inline-start: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.stonks__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stonks__price-now {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.stonks__change {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.stonks__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+
+.stonks__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* Joined buttons in one outline, like LayoutSwitch.css. */
+.stonks__toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+}
+
+.stonks__toggle button {
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+
+.stonks__toggle button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.stonks__toggle button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
+}
+
+.stonks__toggle button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .stonks__toggle button {
+    min-block-size: var(--tap-target);
+  }
+}
+
+.stonks__empty {
+  display: grid;
+  place-items: center;
+  min-block-size: calc(260px + 96px + 28px);
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Bought and Sold, each with a swatch: solid gold, and copper. */
+.stonks__legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.stonks__legend li::before {
+  content: '';
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-inline-end: 0.375rem;
+  border-radius: 2px;
+}
+
+.stonks__legend-bought::before {
+  background: var(--accent);
+}
+
+.stonks__legend-sold::before {
+  background: var(--copper);
+}
+
+.stonks__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 1.25rem 0 0;
+}
+
+.stonks__stats dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.stonks__stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stonks__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+/* --- The item list. On desktop it scrolls on its own, beside the chart. */
+.stonks__picker {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 900px) {
+  .stonks__picker {
+    position: sticky;
+    top: 1rem;
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding-inline-end: 0.25rem;
+  }
+}
+
+.stonks__search {
+  position: relative;
+  display: block;
+}
+
+.stonks__search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.stonks__search input {
+  inline-size: 100%;
+  padding-inline-start: 34px;
+}
+
+.stonks__group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stonks__group-name {
+  margin: 0 0 0.25rem;
+  padding-inline: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.stonks__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-chip);
+  color: var(--text);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.stonks__item:hover {
+  background: var(--code-bg);
+}
+
+.stonks__item[aria-current='page'] {
+  background: var(--code-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.stonks__item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stonks__item-price {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

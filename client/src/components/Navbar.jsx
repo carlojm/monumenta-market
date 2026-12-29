@@ -44,6 +44,7 @@ function Navbar() {
       <div className="navbar__right">
         {/* NavLink: aria-current="page" on the market itself. */}
         <NavLink to="/market" end className="navbar__link">market</NavLink>
+        <NavLink to="/stonks" className="navbar__link">stonks</NavLink>
         {isStaff && <Link to="/admin" className="navbar__link">admin</Link>}
         <Link to="/about" className="navbar__link">info</Link>
         {/* Logged in: their Minecraft face once the server has it

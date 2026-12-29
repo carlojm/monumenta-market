@@ -1,0 +1,200 @@
+import { useDeferredValue, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Search } from 'lucide-react';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+import PageTitle from '../components/PageTitle';
+import StonkPlot from '../components/StonkPlot';
+import { useResource } from '../lib/resource';
+import {
+  DEFAULT_RANGE, RANGES, SIZES, chartResource, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
+} from '../lib/stonks';
+import './StonksPage.css';
+
+// The picker's groups, in this order. Synthetics (Indexes and spreads)
+// wait for a later version: StonkCo's recipes are still rough.
+const GROUPS = ['Currencies', 'Materials', 'Fragments', 'Consumables', 'Other'];
+const START = 'P-gold';
+
+// Joined toggle buttons, like the market's List | Both | Map: the picked
+// one pressed. A button whose choice doesn't work right now is disabled.
+function Toggle({ label, labelId, options, value, onChange }) {
+  return (
+    <div className="stonks__toggle" role="group" aria-label={labelId ? undefined : label} aria-labelledby={labelId}>
+      {options.map((o) => (
+        <button key={o.key} type="button" aria-pressed={value === o.key} disabled={o.disabled} onClick={() => onChange(o.key)}>
+          {o.text ?? o.key}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// A price change with what it compares to ("+3.2% vs yesterday"), or
+// nothing when there's no earlier price.
+function Change({ value, than }) {
+  const text = formatChange(value);
+  return text && <span className="stonks__change">{text} vs {than}</span>;
+}
+
+// The picked item: its price and week, the chart's options, the chart, and
+// a way to the shops selling it.
+function ItemChart({ item, range, size, candles, setOption }) {
+  const { data, error } = useResource(chartResource(item.name, size, range.days));
+  const label = itemLabel(item);
+  const seconds = SIZES.find((s) => s.key === size).seconds;
+  const points = data?.points ?? [];
+  const traded = points.some((p) => p.n > 0);
+  const low = Math.min(...points.map((p) => p.l));
+  const high = Math.max(...points.map((p) => p.h));
+  const summary = points.length
+    ? `${label} price, ${range.key}, ${size} candles: from ${formatPrice(points[0].o)} to ${formatPrice(points.at(-1).c)}, `
+      + `between ${formatPrice(low)} and ${formatPrice(high)}`
+    : '';
+  const bought = points.reduce((n, p) => n + p.buy, 0);
+  const sold = points.reduce((n, p) => n + p.sell, 0);
+  const volumeSummary = `Volume, ${range.key}: bought ${formatCount(bought)}, sold ${formatCount(sold)}`;
+
+  return (
+    <section className="stonks__chart" aria-labelledby="stonks-item">
+      <div className="stonks__head">
+        <h3 id="stonks-item">
+          {label}
+          {item.full && <span className="stonks__muted"> {item.name}</span>}
+        </h3>
+        <p className="stonks__price">
+          <span className="stonks__price-now">{formatPrice(item.price)}</span>
+          <Change value={item.change_1d} than="yesterday" />
+          <Change value={item.change_7d} than="last week" />
+        </p>
+      </div>
+
+      <div className="stonks__options">
+        <Toggle label="Range" options={RANGES} value={range.key} onChange={(key) => setOption({ range: key, size: null })} />
+        <div className="stonks__option">
+          <span id="stonks-size" className="stonks__muted">Candle size</span>
+          <Toggle labelId="stonks-size" value={size} onChange={(key) => setOption({ size: key })}
+            options={SIZES.map((s) => ({ key: s.key, disabled: !sizeFits(s.key, range, item) }))} />
+        </div>
+        <Toggle label="Chart style" value={candles ? 'candles' : 'line'} onChange={(key) => setOption({ style: key === 'line' ? null : key })}
+          options={[{ key: 'line', text: 'Line' }, { key: 'candles', text: 'Candles' }]} />
+      </div>
+
+      {error && <p className="stonks__empty">{error}</p>}
+      {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
+      {!error && (!data || traded) && (
+        <>
+          {data && <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary} />}
+          {!data && <div className="stonk-plot-box" />}
+          <ul className="stonks__legend" aria-hidden="true">
+            <li className="stonks__legend-bought">Bought</li>
+            <li className="stonks__legend-sold">Sold</li>
+          </ul>
+        </>
+      )}
+
+      <dl className="stonks__stats">
+        <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
+        <div><dt>Volume this week</dt><dd>{formatCount(item.volume_7d)}</dd></div>
+      </dl>
+
+      <div className="stonks__foot">
+        {/* The market, searching for the item, like the lander's "try" chips. */}
+        <Link to="/market" state={{ search: label, layout: 'list' }}>Shops selling this</Link>
+        <span className="stonks__muted">Data from StonkCo</span>
+      </div>
+    </section>
+  );
+}
+
+// Every item, grouped, with a search box. Each is a link (/stonks/:name),
+// so a chart can be shared and Back returns to the last one; the chart's
+// options come along in the link.
+function Picker({ items, picked }) {
+  const location = useLocation();
+  const [query, setQuery] = useState('');
+  const search = useDeferredValue(query.trim().toLowerCase());
+  const matches = (item) => !search
+    || [item.name, item.full ?? '', ...item.tags].some((text) => text.toLowerCase().includes(search));
+  const shown = items.filter(matches);
+
+  return (
+    <nav className="stonks__picker" aria-label="Items">
+      <label className="stonks__search">
+        <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+        <span className="visually-hidden">Search items</span>
+        <input type="search" value={query} placeholder="Search items" onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      {GROUPS.map((group) => {
+        const inGroup = shown.filter((item) => item.group === group);
+        if (!inGroup.length) return null;
+        return (
+          <section key={group} className="stonks__group" aria-label={group}>
+            <h3 className="stonks__group-name" aria-hidden="true">{group}</h3>
+            <ul>
+              {inGroup.map((item) => (
+                <li key={item.name}>
+                  <Link to={{ pathname: `/stonks/${encodeURIComponent(item.name)}`, search: location.search }}
+                    aria-current={item.name === picked.name ? 'page' : undefined} className="stonks__item">
+                    <span className="stonks__item-name">{itemLabel(item)}</span>
+                    <span className="stonks__item-price">{formatPrice(item.price)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </nav>
+  );
+}
+
+// The Stonks page (12/29): StonkCo's prices for every item they trade.
+// The picked item is in the address (/stonks/P-gold), with the chart's
+// options (?range=90d&size=8h&style=candles), so a chart can be shared.
+function StonksPage() {
+  const { data, error } = useResource(stonksResource);
+  const { name } = useParams();
+  const [params, setParams] = useSearchParams();
+  const items = (data?.items ?? []).filter((item) => !item.synthetic)
+    .sort((a, b) => itemLabel(a).localeCompare(itemLabel(b)));
+  // With none picked (or an unknown one), Pulsating Gold, like the lander's
+  // chart.
+  const picked = items.find((item) => item.name === name) ?? items.find((item) => item.name === START) ?? items[0];
+
+  const range = RANGES.find((r) => r.key === params.get('range')) ?? RANGES.find((r) => r.key === DEFAULT_RANGE);
+  const fits = (key) => SIZES.some((s) => s.key === key) && picked && sizeFits(key, range, picked);
+  const size = [params.get('size'), range.size, ...SIZES.map((s) => s.key)].find(fits) ?? range.size;
+  const candles = params.get('style') === 'candles';
+  // Options are kept in the address without adding to the history.
+  const setOption = (changes) => setParams((next) => {
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    return next;
+  }, { replace: true });
+
+  return (
+    <div className="page">
+      <PageTitle name="Stonks" />
+      <Navbar />
+      <main className="stonks">
+        <div className="stonks__intro">
+          <h2>Stonks</h2>
+          <p className="stonks__muted">Prices from the StonkCo market plot</p>
+        </div>
+        {error && <p className="stonks__empty">{error}</p>}
+        {picked && (
+          <div className="stonks__layout">
+            <ItemChart item={picked} range={range} size={size} candles={candles} setOption={setOption} />
+            <Picker items={items} picked={picked} />
+          </div>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+export default StonksPage;
