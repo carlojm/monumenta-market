@@ -401,6 +401,12 @@
   .lander__section--flip .lander__section-visual {
     order: -1;
   }
+
+  /* The StonkCo chart: wider, so it reads as a chart, not a thumbnail. */
+  .lander__section--wide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    gap: 3rem;
+  }
 }
 
 /* The demos change height as you use them: the text stays at the top

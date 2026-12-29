@@ -8,6 +8,7 @@ import IslandSquares from '../components/IslandSquares';
 import RecentComments from '../components/RecentComments';
 import ReportDemo from '../components/ReportDemo';
 import SearchDemo from '../components/SearchDemo';
+import StonkChart from '../components/StonkChart';
 import { isReportedActive } from '../lib/plots';
 import { plotsResource, useResource } from '../lib/resource';
 import { parseUtc, timeAgo } from '../lib/reports';
@@ -190,6 +191,26 @@ function LanderComments() {
   );
 }
 
+// StonkCo (12/28): their price data, coming to the site. The chart gets a
+// wider column (--wide), with more to show than the other demos. "the
+// Stonks page" becomes a link once that page exists.
+function LanderStonks() {
+  return (
+    <m.section className="lander__section lander__section--demo lander__section--wide" aria-labelledby="lander-stonks-title" {...REVEAL}>
+      <div className="lander__section-text">
+        <h2 id="lander-stonks-title">StonkCo integration</h2>
+        <p>
+          TCL has been collecting price data for years, and now we can see it all in one place. Explore graphs on
+          the Stonks page.
+        </p>
+      </div>
+      <div className="lander__section-visual">
+        <StonkChart />
+      </div>
+    </m.section>
+  );
+}
+
 // A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
 // each cell's grey is its threshold. 3px cells, so the dots read as chunky
 // pixels like the screenshots' shader.
@@ -268,6 +289,7 @@ function LanderPage() {
         <LanderSearchDemo />
         <LanderReport />
         <LanderComments />
+        <LanderStonks />
         <div className="lander__spacer" aria-hidden="true" />
         <EchoText motion="scroll">look out for yourself!</EchoText>
         <div className="lander__spacer" aria-hidden="true" />
