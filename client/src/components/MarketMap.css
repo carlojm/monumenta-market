@@ -381,3 +381,11 @@
     transition: none;
   }
 }
+
+/* The settings on their own (MapSettings withKey, 12/29, the Map layout):
+   the board's look, the key then the settings between their lines, but
+   the column's full width and no room above (it's the top of its column). */
+.map-board.map-settings {
+  max-width: none;
+  padding-block-start: 0;
+}

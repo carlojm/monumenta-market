@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-import MarketMap from './components/MarketMap';
+import MarketMap, { MapSettings } from './components/MarketMap';
 import SearchBar, { SearchTagSuggestions } from './components/SearchBar';
 import PlotCards from './components/PlotCards';
 import PlotDetail from './components/PlotDetail';
@@ -170,9 +170,20 @@ function App() {
   const showAll = useCallback(() => setAllFor(listFor), [listFor]);
 
   const cardOpenOnDesktop = isDesktop && !!selectedPlot;
+  // Shops or What's new: the same search and filters, a different list, so
+  // it's only there while the list is. On desktop it's in the row above the
+  // panels; on phones (12/29) it stays with the list, above the search, so
+  // the layout switch is alone at the top and never moves.
+  const tabs = (
+    <nav className="view-switch" aria-label="View">
+      <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+      <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
+    </nav>
+  );
   const list = (
     <div className="app-main__list-body">
       <div className="app-main__search">
+        {!isDesktop && tabs}
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
           <FilterButton filters={filters} onAdd={addFilter} />
@@ -204,11 +215,18 @@ function App() {
   // map (or alone there in List). Map hides the list; List hides the map.
   // A column with nothing in it isn't drawn, and the other one gets the
   // whole width (app-main--single, App.css). Phones stack what shows.
+  // In Map, the map's settings (with its key) are open on their own: at the
+  // top of the right column on desktop, a shop's card opening under them,
+  // so neither the map nor the settings move; under the map on phones.
   const showMap = layout !== 'list';
   const showList = layout !== 'map';
   const leftList = cardOpenOnDesktop && showList;
+  const settingsBeside = layout === 'map';
+  const settingsLeft = settingsBeside && !isDesktop;
+  const settingsRight = settingsBeside && isDesktop;
   const hasLeft = showMap || leftList;
-  const hasRight = cardOpenOnDesktop || showList;
+  const hasRight = cardOpenOnDesktop || showList || settingsRight;
+  const settings = <MapSettings id="map-settings" plots={plots} withKey />;
 
   return (
     <>
@@ -218,32 +236,30 @@ function App() {
           <div className="app-main__top">
             {error && <p className="app-error">{error}</p>}
             <div className="app-main__bar">
-              {/* Shops or What's new: the same search and filters, a different
-                  list, so it's only here while the list is. */}
-              {showList && (
-                <nav className="view-switch" aria-label="View">
-                  <Link to="/" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
-                  <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
-                </nav>
-              )}
+              {showList && isDesktop && tabs}
               <LayoutSwitch layout={layout} onChange={pickLayout} stacked={!isDesktop} />
             </div>
           </div>
           {hasLeft && (
-            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}`}>
-              {showMap && <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot} />}
+            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}${settingsLeft ? ' app-main__map--stacked' : ''}`}>
+              {showMap && (
+                <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot}
+                  settingsBeside={settingsBeside} />
+              )}
               {leftList && list}
+              {settingsLeft && settings}
             </section>
           )}
           {hasRight && (
-            <section className="app-main__list">
+            <section className={`app-main__list${settingsRight ? ' app-main__list--stacked' : ''}`}>
+              {settingsRight && settings}
               {cardOpenOnDesktop ? (
                 // A new wrapper per card (its key), so cardShown runs for each one.
                 <div className="app-main__card" key={selectedPlot.id} ref={cardShown} data-plot-id={selectedPlot.id}>
                   <PlotDetail inline plot={selectedPlot} plots={plots} catalog={catalog} onClose={closePlot} onReported={loadPlots}
                     openedInApp={fromApp} />
                 </div>
-              ) : (
+              ) : showList && (
                 // Its own wrapper, so listBack runs when the list comes back.
                 <div className="app-main__list-wrap" ref={listBack}>{list}</div>
               )}

@@ -1,0 +1,53 @@
+// The map's settings (12/29): the plot overlay, shop icons and players on
+// or off, and what colors the squares. A tiny store for
+// useSyncExternalStore, like players.js, so the map and its settings panel
+// (under the map, or beside it in the Map layout) share one copy: a change
+// in one shows in the other at once. Remembered per browser, so someone who
+// prefers the plain map keeps it.
+import { useSyncExternalStore } from 'react';
+
+const KEYS = {
+  squares: 'map_overlay',
+  players: 'map_players', // the players' heads (12/23), on by default
+  icons: 'map_icons', // shop icons and guild tags in the squares (12/23)
+};
+const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status otherwise
+
+function read(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage blocked: the defaults
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage blocked: the setting just won't be remembered
+  }
+}
+
+let settings = {
+  squares: read(KEYS.squares) !== 'off',
+  players: read(KEYS.players) !== 'off',
+  icons: read(KEYS.icons) !== 'off',
+  colorBy: read(COLORS_KEY) === 'visits' ? 'visits' : 'status',
+};
+const listeners = new Set();
+
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const useMapSettings = () => useSyncExternalStore(subscribe, () => settings);
+
+// `name`: squares, players or icons (on or off), or colorBy.
+export function setMapSetting(name, value) {
+  settings = { ...settings, [name]: value };
+  if (name === 'colorBy') write(COLORS_KEY, value);
+  else write(KEYS[name], value ? 'on' : 'off');
+  listeners.forEach((listener) => listener());
+}

@@ -2,9 +2,10 @@
    list (same surface, border and gaps), with its changes inside in History's
    rows. */
 .whats-new__groups {
-  /* A readable width even when the list has the whole window (the List
-     layout, 12/29), so each time stays near what it describes. */
-  max-inline-size: 60rem;
+  /* The search row's width (.app-main__search, App.css) even when the
+     list has the whole window (the List layout, 12/29), so the feed lines
+     up under it and each time stays near what it describes. */
+  max-inline-size: 48rem;
   display: grid;
   gap: 0.75rem;
   margin: 0;

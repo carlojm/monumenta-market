@@ -178,6 +178,16 @@
   min-width: 0;
 }
 
+/* The map with its settings under it (12/29, the Map layout on phones),
+   or on desktop the settings with a shop's card under them: stacked with
+   a gap. */
+.app-main__map--stacked,
+.app-main__list--stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 /* The row above the panels (12/29): Shops | What's new on the left, the
    layout switch (LayoutSwitch.css) on the right. Wraps if they don't fit. */
 .app-main__bar {
@@ -252,6 +262,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Map (12/29): the map's column is wider and the map grows to the pane's
+     height (the bar above and the pane's padding take about 10rem), with
+     its settings, or a shop's card, in the column beside it. */
+  .app-main[data-layout='map'] {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+
+  .app-main[data-layout='map'] .app-main__map .market-map {
+    max-width: min(100%, calc((100svh - 10rem) * 0.875));
+  }
+
   .app-error {
     grid-column: 1 / -1;
   }
@@ -276,7 +297,12 @@
     padding-bottom: 0;
   }
 
+  /* padding-top, undone by the margin: room inside each pane's scroll area
+     for the search box's focus ring, which the pane's edge cut off now that
+     the search is at its very top (12/29). Nothing moves. */
   .app-main > section {
+    padding-top: 0.25rem;
+    margin-top: -0.25rem;
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -326,7 +352,10 @@
 
   .app-main__map--with-list .app-main__search {
     position: sticky;
-    top: 0;
+    /* Up by the pane's focus-ring room (.app-main > section's padding-top),
+       so it sticks at the very top with nothing showing above it. Its own
+       padding keeps room for its focus ring. */
+    top: -0.25rem;
     z-index: 2;
     background: var(--bg);
     padding-block: 0.5rem 0.25rem;
