@@ -7,46 +7,6 @@
   list-style: none;
 }
 
-/* The cards roll in (12/29): when the list appears (arriving, switching to
-   it, or a new search, which App keys as a new list), the first twelve fade
-   up one after another. They wait, hidden, for the list's roll-in class,
-   which lib/rollIn.js adds once the browser is drawing frames. A card added
-   later (Show all) just appears. Only with motion allowed; otherwise
-   they're simply there. The market's list only (.app-main__rows): the
-   lander's search demo has its own. */
-@media (prefers-reduced-motion: no-preference) {
-  .app-main__rows .plot-cards:not(.roll-in) > li:nth-child(-n + 12) {
-    opacity: 0;
-  }
-
-  .app-main__rows .plot-cards.roll-in > li:nth-child(-n + 12) {
-    animation: plot-card-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .app-main__rows .plot-cards.roll-in > li:nth-child(2) { animation-delay: 30ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(3) { animation-delay: 60ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(4) { animation-delay: 90ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(5) { animation-delay: 120ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(6) { animation-delay: 150ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(7) { animation-delay: 180ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(8) { animation-delay: 210ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(9) { animation-delay: 240ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(10) { animation-delay: 270ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(11) { animation-delay: 300ms; }
-  .app-main__rows .plot-cards.roll-in > li:nth-child(12) { animation-delay: 330ms; }
-
-  .app-main__rows .plot-cards.roll-in--skip > li:nth-child(n) {
-    animation: none;
-  }
-}
-
-@keyframes plot-card-in {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
-}
-
 /* Two columns once the list's own space is wide enough for two readable
    cards (the container is .app-main__rows in App.css), so it adapts on its
    own: one column under the map with a page open, maybe two on a wide list. */

@@ -140,8 +140,17 @@ test('with motion on: the cards roll in and end up shown; the switch still lands
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/market');
   const cards = page.locator('.app-main__rows .plot-cards > li');
-  await expect(page.locator('.app-main__rows .plot-cards'), 'the roll-in starts').toHaveClass(/roll-in/);
+  await expect(cards.first(), 'the roll-in starts').toHaveClass(/roll-(wait|in)/);
   await expect.poll(() => cards.nth(11).evaluate((li) => getComputedStyle(li).opacity), 'the twelfth card ends up shown').toBe('1');
+  await expect(page.locator('.roll-wait, .roll-in'), 'every card is done').toHaveCount(0);
+
+  // A new search rolls in only the cards it adds; cards that stay, stay put.
+  const stays = cards.first();
+  await stays.evaluate((li) => { li.dataset.stays = ''; });
+  await page.getByRole('textbox', { name: 'Search shops' }).fill('s');
+  await expect(cards.filter({ hasNot: page.locator('[data-stays]') }).first()).toBeVisible();
+  const kept = page.locator('.app-main__rows .plot-cards > li[data-stays]');
+  if (await kept.count()) await expect(kept, 'a card that stays never rolls in again').not.toHaveClass(/roll-/);
 
   // The switch morphs (View Transitions) and still lands on the new layout.
   await pick(page, 'Map');
