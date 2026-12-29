@@ -16,6 +16,7 @@
   color: var(--text);
   font: inherit; /* the h3's size and weight */
   text-align: start;
+  box-shadow: none;
 }
 
 .collapsible__icon {

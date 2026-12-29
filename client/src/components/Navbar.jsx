@@ -1,7 +1,13 @@
 import { useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { BadgeCheck, Info, User } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { BadgeCheck, User } from 'lucide-react';
 import { useAccount } from '../lib/account';
+import { SMALL_ART } from '../lib/art';
+
+// One of the lander's pictures beside the wordmark (12/29), picked once
+// per visit (here, when the app loads), so it doesn't change from page to
+// page.
+const art = SMALL_ART[Math.floor(Math.random() * SMALL_ART.length)];
 
 function Navbar() {
   const { account } = useAccount();
@@ -23,34 +29,38 @@ function Navbar() {
     return () => observer.disconnect();
   }, [account?.name]); // eslint-disable-line react-hooks/exhaustive-deps -- re-measure for a new name
 
+  // The lander's look (12/29), in one short row: a picture, the wordmark
+  // with the sky fade's shadow (index.css) and the subtitle, all one link
+  // to the lander; then lowercase links like the lander's. "market" gets
+  // you back to the market from any page without going through the lander.
   return (
     <nav className="navbar">
       <Link to="/" className="navbar__logo">
-        <span>Look out for yourself!</span>
-        <span className="navbar__subtitle">Monumenta Market Directory</span>
+        {/* Beside the wordmark, which names the link: alt="". */}
+        <img className="navbar__art" src={art} alt="" width={48} height={48} />
+        <span className="navbar__wordmark">lofy</span>
+        <span className="navbar__subtitle">monumenta market directory</span>
       </Link>
       <div className="navbar__right">
-        {isStaff && <Link to="/admin" className="navbar__link">Admin</Link>}
-        <Link to="/account" className="navbar__account" aria-label={account ? `Account: ${account.name}` : 'Log in'}
+        {/* NavLink: aria-current="page" on the market itself. */}
+        <NavLink to="/market" end className="navbar__link">market</NavLink>
+        {isStaff && <Link to="/admin" className="navbar__link">admin</Link>}
+        <Link to="/about" className="navbar__link">info</Link>
+        {/* Logged in: their Minecraft face once the server has it
+            (lib/heads.js), crisp at 2px per skin pixel, or the person icon,
+            then the name. Named "Account: name" for screen readers. */}
+        <Link to="/account" className="navbar__link navbar__account" aria-label={account ? `Account: ${account.name}` : undefined}
           ref={fitName}>
-          {/* Their Minecraft face once the server has it (lib/heads.js), crisp: 2px per skin pixel. */}
-          {account?.head_url
-            ? <img className="navbar__head" src={account.head_url} alt="" width={16} height={16} />
-            : <User size={18} aria-hidden="true" />}
-          {/* Empty while loading, so it doesn't flash "Log in" for someone logged in. */}
+          {/* Empty while loading, so it doesn't flash "log in" for someone logged in. */}
           {account === undefined ? null : account ? (
             <>
+              {account.head_url
+                ? <img className="navbar__head" src={account.head_url} alt="" width={16} height={16} />
+                : <User size={16} aria-hidden="true" />}
               <span className="navbar__account-name">{account.name}</span>
               <BadgeCheck size={15} className="navbar__account-check" aria-hidden="true" />
             </>
-          ) : (
-            <span>Log in</span>
-          )}
-        </Link>
-        {/* An icon, named "About" for screen readers and on hover. Last, at
-            the far right, outlined like the account button beside it. */}
-        <Link to="/about" className="navbar__about" aria-label="About" title="About">
-          <Info size={18} aria-hidden="true" />
+          ) : 'log in'}
         </Link>
       </div>
     </nav>

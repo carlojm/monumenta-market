@@ -27,6 +27,21 @@
   font-display: swap;
 }
 
+/* The wordmark fonts (12/28): Google Fonts under the SIL OFL (licenses next
+   to them in public/fonts/), trimmed to Latin with fontTools. Downloaded
+   only by pages that use them. */
+@font-face {
+  font-family: 'Kdam Thmor Pro';
+  src: url('/fonts/KdamThmorPro-Regular.woff') format('woff');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gemunu Libre';
+  src: url('/fonts/GemunuLibre-ExtraBold.woff') format('woff');
+  font-weight: 800;
+  font-display: swap;
+}
+
 /* Text keeps its size when a phone turns: iOS Safari otherwise enlarges it
    in landscape and doesn't always shrink it back. */
 html {
@@ -41,7 +56,24 @@ html {
   --bg: #070605; /* was #0e100b (olive) */
   --text: #ece6da;
   --text-muted: #8d877c;
-  --border: #2b2823;
+  /* Secondary colors from the lander's art (12/28 on the lander, site-wide
+     12/29). Gold stays the accent; these carry the quiet parts:
+     copper for places and work in progress, plum for quiet and inactive
+     things, dusk for structure (borders). */
+  --copper: #c17f5b; /* the art's midtones */
+  --plum: #8f6e75; /* the art's shadows */
+  --dusk: #5e5569; /* darker shadows */
+  /* Hairlines: the warm neutral with a hint of dusk (was #2b2823 alone;
+     55% dusk on 12/29 was too loud). */
+  --border: color-mix(in oklch, var(--dusk) 25%, #2b2823);
+  /* Controls (12/29): a quiet warm-grey outline, which alone keeps 3:1
+     against the page (3.2:1) as WCAG 1.4.11 asks of a control, and a hard
+     offset shadow in the sky fade's color (below), like the wordmark's and
+     the links' text shadows. The color is free to be soft: the outline
+     does the work. Borderless buttons (text-like ones: a card's title,
+     tabs, "more") set --control-lift: none. */
+  --control-border: #665f56;
+  --control-lift: 2px 2px 0 color-mix(in oklch, var(--sky) 80%, transparent);
   /* The accent: the heatmap's gold (lib/visits.js, a step below its
      brightest), with dark text on it (10.9:1). Was mint #8fbfa0. */
   --accent: oklch(0.82 0.16 80);
@@ -79,6 +111,9 @@ html {
      90% text size (below) shouldn't shrink what a finger has to hit. */
   --tap-target: 36px;
 
+  /* The wordmark's font (12/28, the lander; the header too since 12/29). */
+  --logo-font: 'Gemunu Libre', var(--sans);
+  --logo-weight: 800;
   --sans: 'OpenRunde', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Courier New', monospace;
 
@@ -101,6 +136,81 @@ html {
 
 body {
   margin: 0;
+  /* Room for the side lines (below), so they never cover the page. */
+  padding-inline: var(--frame-line);
+}
+
+/* The sky fade (12/28 on the lander, site-wide 12/29): one color at a
+   time, drifting slowly through the middle of the lander art's sky:
+   bronze, copper, plum and back (a minute each way). The side lines, the
+   controls' borders, the wordmark's shadow and a few lander parts use it.
+
+   --sky is registered with @property so the browser knows it's a color and
+   can blend it (an unregistered custom property would jump from one value
+   to the next). It runs once, on the root, and everything inherits it, so
+   it's in step everywhere. A new value on the root means re-checking the
+   whole page's styles, so it moves in 120 small steps (one every half
+   second) rather than every frame; each step is too small to see.
+   lib/frame.js sets where in the cycle it starts from the clock, so a
+   reload carries on with the same color instead of starting over. */
+@property --sky {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c17f5b; /* copper, kept when motion is reduced */
+}
+
+@keyframes sky {
+  0% { --sky: var(--link-visited); } /* bronze */
+  50% { --sky: var(--copper); }
+  100% { --sky: var(--plum); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    animation: sky 60s steps(120) infinite alternate;
+  }
+}
+
+/* The side lines down both edges of the window (from the lander mockup):
+   a fixed layer over the viewport, so the color change repaints only the
+   lines, not the page. Decorative, so pointer-events: none. */
+:root {
+  --frame-line: 6px;
+}
+
+body::before,
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+body::before {
+  content: '';
+  border-inline: var(--frame-line) solid var(--sky);
+  opacity: 0.5; /* softer beside the app (12/29); the lander's are full */
+}
+
+/* The dither falloff (12/28 unslop): on wide screens, each line dissolves
+   inward into ordered-dither dots (the lander art's pattern) that fade out
+   before the content. The dots are a mask (lib/frame.js makes them) over
+   the lines' own drifting color, so they always match. Only where the
+   window leaves empty space beside the app (1600px wide, App.css), so the
+   dots never sit over it; the lander turns them on sooner. */
+body::after {
+  content: none;
+  background-color: var(--sky);
+  mask-image: var(--dither-left), var(--dither-right);
+  mask-position: left top, right top;
+  mask-repeat: repeat-y;
+  opacity: 0.15; /* faint beside the app's wide content (the lander: 0.5) */
+}
+
+@media (min-width: 115rem) {
+  body::after {
+    content: '';
+  }
 }
 
 h1, h2, h3 {
@@ -131,9 +241,25 @@ button, input, textarea {
   color: var(--text);
 }
 
+/* Controls inside something (12/29): the shop card, the sort and filter
+   menus, the map's settings, the mini-map's popup and the screenshot
+   viewer. They keep the plain look from before the restyle: the original
+   hairline, no offset shadow. The offset shadow is a flair for the page's
+   own controls (the search, Filter, Sort, the switches). */
+.plot-detail__sheet,
+.toolbar__menu,
+.filters__popup,
+.map-board__panel,
+.mini-map__popup,
+.shop-viewer {
+  --control-border: #2b2823;
+  --control-lift: none;
+}
+
 button {
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
+  box-shadow: var(--control-lift);
   border-radius: var(--radius-control);
   padding: 0.5rem 0.75rem;
   font-weight: 500;
@@ -168,7 +294,8 @@ a:focus-visible,
 
 input[type="text"], input[type="password"], input[type="search"], input[type="email"], textarea {
   background: var(--code-bg);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
+  box-shadow: var(--control-lift);
   border-radius: var(--radius-control);
   padding: 0.5rem 0.75rem;
   width: 100%;

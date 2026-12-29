@@ -4,7 +4,8 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
+  box-shadow: var(--control-lift);
   border-radius: var(--radius-control);
 }
 
@@ -20,6 +21,7 @@
   color: var(--text-muted);
   font-size: 0.875rem;
   touch-action: manipulation;
+  box-shadow: none;
 }
 
 .layout-switch button:hover {

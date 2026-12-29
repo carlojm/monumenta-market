@@ -12,6 +12,7 @@
   background: none;
   color: var(--text-muted);
   flex-shrink: 0;
+  box-shadow: none;
 }
 
 .star-button:hover {

@@ -144,13 +144,17 @@ test('with motion on: the cards roll in and end up shown; the switch still lands
   await expect.poll(() => cards.nth(11).evaluate((li) => getComputedStyle(li).opacity), 'the twelfth card ends up shown').toBe('1');
   await expect(page.locator('.roll-wait, .roll-in'), 'every card is done').toHaveCount(0);
 
-  // A new search rolls in only the cards it adds; cards that stay, stay put.
-  const stays = cards.first();
-  await stays.evaluate((li) => { li.dataset.stays = ''; });
+  // A new search rolls in only the cards it adds (and ones that moved far,
+  // lib/rollIn.js); a card left in its place never rolls in again.
+  await page.evaluate(() => document.querySelectorAll('.app-main__rows .plot-cards > li').forEach((li) => {
+    li.dataset.was = `${li.offsetLeft},${li.offsetTop}`;
+  }));
   await page.getByRole('textbox', { name: 'Search shops' }).fill('s');
-  await expect(cards.filter({ hasNot: page.locator('[data-stays]') }).first()).toBeVisible();
-  const kept = page.locator('.app-main__rows .plot-cards > li[data-stays]');
-  if (await kept.count()) await expect(kept, 'a card that stays never rolls in again').not.toHaveClass(/roll-/);
+  await expect(cards.filter({ hasNot: page.locator('[data-was]') }).first()).toBeAttached();
+  const rerolled = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() =>
+    done([...document.querySelectorAll('.app-main__rows .plot-cards > li[data-was]')]
+      .filter((li) => li.dataset.was === `${li.offsetLeft},${li.offsetTop}` && /roll-/.test(li.className)).length))))));
+  expect(rerolled, 'cards left in place never roll in again').toBe(0);
 
   // The switch morphs (View Transitions) and still lands on the new layout.
   await pick(page, 'Map');

@@ -129,6 +129,7 @@
   border: none;
   color: var(--accent);
   font-size: 0.875rem;
+  box-shadow: none;
 }
 
 .shop-edit__toggle:hover {

@@ -11,15 +11,14 @@ import ReportDemo from '../components/ReportDemo';
 import SearchDemo from '../components/SearchDemo';
 import StonkChart from '../components/StonkChart';
 import { useAccount } from '../lib/account';
+import { ART } from '../lib/art';
+import { BAYER, CELL } from '../lib/frame';
 import { isReportedActive } from '../lib/plots';
 import { plotsResource, useResource } from '../lib/resource';
 import { parseUtc, timeAgo } from '../lib/reports';
 import { SEARCH_SUGGESTIONS } from '../lib/searchSuggestions';
 import './LanderPage.css';
 
-// The 20 gold-dithered screenshots (12/28; originals in art-src/, made with
-// the 480px lossy WebP script in claude.md). One shows per visit.
-const ART = Array.from({ length: 20 }, (_, i) => `/art/art-${String(i + 1).padStart(2, '0')}-480.webp`);
 // Two different ones: the header's and the closing's.
 const pickArt = () => {
   const first = Math.floor(Math.random() * ART.length);
@@ -315,47 +314,21 @@ function LanderClosing({ art }) {
   );
 }
 
-// A 4x4 Bayer matrix (ordered dithering's thresholds), as a tiny SVG image:
-// each cell's grey is its threshold. 3px cells, so the dots read as chunky
-// pixels like the screenshots' shader.
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const CELL = 3;
+// The Bayer matrix (lib/frame.js) as a tiny SVG image: each cell's grey
+// is its threshold.
 const BAYER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL * 4}" height="${CELL * 4}" shape-rendering="crispEdges">${
   BAYER.map((v, i) => {
     const grey = Math.round(((v + 0.5) / 16) * 255);
     return `<rect x="${(i % 4) * CELL}" y="${Math.floor(i / 4) * CELL}" width="${CELL}" height="${CELL}" fill="rgb(${grey},${grey},${grey})"/>`;
   }).join('')}</svg>`;
 
-// The side bars' dither falloff (12/28 unslop), as two mask images: a strip
-// STRIP cells wide and 4 tall (one matrix repeat, so it tiles down the
-// page). A cell is on where the falloff, densest by the bar and gone by the
-// strip's far edge, beats its Bayer threshold. LanderPage.css .lander::after
-// paints the bars' color through them.
-const STRIP = 40;
-const ditherStrip = (fromRight) => {
-  const cells = [];
-  for (let row = 0; row < 4; row++) {
-    for (let c = 0; c < STRIP; c++) {
-      const density = 0.55 * (1 - c / STRIP) ** 2;
-      if ((BAYER[row * 4 + (c % 4)] + 0.5) / 16 < density) {
-        const x = (fromRight ? STRIP - 1 - c : c) * CELL;
-        cells.push(`<rect x="${x}" y="${row * CELL}" width="${CELL}" height="${CELL}"/>`);
-      }
-    }
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${STRIP * CELL}" height="${CELL * 4}" shape-rendering="crispEdges">${cells.join('')}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-};
-// Set as custom properties through React's style (CSSOM, which the CSP allows).
-const DITHER_MASKS = { '--dither-left': ditherStrip(false), '--dither-right': ditherStrip(true) };
-
-// The router keeps the window's scroll when the page changes, so a link
-// near the bottom here opened the next page partway down. A ref callback's
-// cleanup runs when the lander leaves the page: it scrolls to the top
-// there, before the next page is drawn and before anything on it (like a
-// phone shop card, which remembers the scroll to put it back) reads it.
-// Defined out here so React sees the same function every render and only
-// calls it on mount and unmount.
+// The router keeps the window's scroll when the
+// page changes, so a link near the bottom here opened the next page partway
+// down. A ref callback's cleanup runs when the lander leaves the page: it
+// scrolls to the top there, before the next page is drawn and before
+// anything on it (like a phone shop card, which remembers the scroll to put
+// it back) reads it. Defined out here so React sees the same function every
+// render and only calls it on mount and unmount.
 const startNextPageAtTop = () => () => window.scrollTo(0, 0);
 
 // The dither filter (12/28), for blurred glows: blur the shape, then keep a
@@ -396,7 +369,7 @@ function LanderPage() {
   return (
     <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
-    <div className="lander" style={DITHER_MASKS} ref={startNextPageAtTop}>
+    <div className="lander" ref={startNextPageAtTop}>
       <DitherDefs />
       {/* One grid: phones put the links under the wordmark, level with the
           image's bottom; wider screens put them in a row across the top. */}

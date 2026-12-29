@@ -21,6 +21,7 @@
   margin-bottom: -1px;
   padding: 0.5rem 0.9rem;
   color: var(--text-muted);
+  box-shadow: none;
 }
 
 .account-tabs button[aria-selected='true'] {
@@ -81,6 +82,7 @@
   padding: 0.2rem;
   color: var(--link);
   font-size: 0.9rem;
+  box-shadow: none;
 }
 
 .account-note {

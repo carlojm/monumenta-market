@@ -9,6 +9,7 @@ import { PrivacyPage, TermsPage } from './pages/LegalPage.jsx';
 import ReportPage from './pages/ReportPage.jsx';
 import LazyLanderPage from './pages/LazyLanderPage.jsx';
 import AccountProvider from './components/AccountProvider.jsx';
+import { setUpFrame } from './lib/frame.js';
 import './index.css';
 import './App.css';
 
@@ -23,6 +24,8 @@ if (ios) {
   document.querySelector('meta[name="viewport"]')
     .setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1');
 }
+
+setUpFrame();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

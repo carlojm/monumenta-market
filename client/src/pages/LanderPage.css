@@ -1,24 +1,10 @@
-/* The landing page (LanderPage.jsx). Gold bars down both edges, from the
-   mockup (and Insert Credit's thick accent bars). The page is full width:
-   it lifts #root's 1600px cap (App.css), so the bars sit at the screen's
-   edges. */
+/* The landing page (LanderPage.jsx). The page is full width: it lifts
+   #root's 1600px cap (App.css). */
 #root:has(.lander) {
   max-width: none;
 }
 
 .lander {
-  /* The wordmark's font (12/28: trying Gemunu Libre ExtraBold again; Kdam
-     Thmor Pro is 'Kdam Thmor Pro' at 400). */
-  --logo-font: 'Gemunu Libre', var(--sans);
-  --logo-weight: 800;
-  /* Secondary colors taken from the art (12/28 trial, lander only for
-     now). Gold stays the accent; these carry the quiet parts. */
-  --copper: #c17f5b; /* the art's midtones: shadows on the logo and links */
-  --plum: #8f6e75; /* the art's shadows: outlines on the island */
-  --dusk: #5e5569; /* darker shadows: chip borders */
-  /* Cards' hairline (12/28 unslop): the plain border pulled toward dusk,
-     so the cards belong with the dusk chips and buttons around them. */
-  --card-border: color-mix(in oklch, var(--dusk) 55%, var(--border));
   /* One column for everything (12/28 unslop): the header, every section
      and the closing share its edges. */
   --column: min(100% - 2.5rem, 72rem);
@@ -28,83 +14,18 @@
   overflow-x: clip; /* the wordmark's echo spills past the edge */
   display: flex;
   flex-direction: column;
-  /* Room for the bars, which are drawn by ::before below. */
-  border-inline: 6px solid transparent;
 }
 
-/* The sky fade: one color at a time, drifting slowly through the middle of
-   the art's sky: bronze, copper, plum and back (a minute each way). Used by
-   the side bars, the logo and nav shadows, and the search box's border.
-
-   --sky is registered with @property so the browser knows it's a color and
-   can blend it smoothly (an unregistered custom property would jump from
-   one value to the next). Each element runs the same animation; they all
-   start on the first render, so they stay in step. */
-@property --sky {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #c17f5b; /* copper, kept when motion is reduced */
-}
-
-@keyframes lander-sky {
-  0% { --sky: var(--link-visited); } /* bronze */
-  50% { --sky: var(--copper); }
-  100% { --sky: var(--plum); }
-}
-
-.lander::before,
-.lander::after,
-.lander__nav,
-.lander__wordmark,
-.lander__search-form,
-.lander__between {
-  animation: lander-sky 60s ease-in-out infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lander::before,
-  .lander::after,
-  .lander__nav,
-  .lander__wordmark,
-  .lander__search-form,
-  .lander__between {
-    animation: none;
-  }
-}
-
-/* The side bars: a fixed layer over the viewport, so the color change
-   repaints only the bars, not the page. Decorative, so pointer-events:
-   none. */
-.lander::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  border-inline: 6px solid var(--sky);
-  pointer-events: none;
-}
-
-/* The dither falloff (12/28 unslop): on wide screens, each side bar
-   dissolves inward into ordered-dither dots (the screenshots' and the
-   logo's pattern) that fade out before the content. The dots are a mask
-   (LanderPage.jsx makes them, --dither-left and --dither-right) over the
-   bars' own drifting color, so they always match. Static, decorative. */
-.lander::after {
-  content: none;
+/* The dither falloff (index.css) shows from narrower screens here than in
+   the app: the lander's column leaves room beside it. */
+body:has(.lander)::before {
+  opacity: 1;
 }
 
 @media (min-width: 80rem) {
-  .lander::after {
+  body:has(.lander)::after {
     content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    background-color: var(--sky);
-    mask-image: var(--dither-left), var(--dither-right);
-    mask-position: left top, right top;
-    mask-repeat: repeat-y;
     opacity: 0.5;
-    pointer-events: none;
   }
 }
 
@@ -334,6 +255,7 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  box-shadow: none; /* the bar around it is the box */
   background: transparent;
   font-size: 1.05rem;
 }
@@ -524,20 +446,6 @@
 .lander__section-link {
   font-size: clamp(0.9rem, 1.4vw, 1rem);
   font-weight: 500;
-}
-
-/* The wordmark fonts (12/28): Google Fonts under the SIL OFL (licenses next
-   to them in public/fonts/), trimmed to Latin with fontTools. */
-@font-face {
-  font-family: 'Kdam Thmor Pro';
-  src: url('/fonts/KdamThmorPro-Regular.woff') format('woff');
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Gemunu Libre';
-  src: url('/fonts/GemunuLibre-ExtraBold.woff') format('woff');
-  font-weight: 800;
-  font-display: swap;
 }
 
 /* The echo lines between sections (12/28): tight above and below, so

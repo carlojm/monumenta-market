@@ -11,7 +11,7 @@ for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   test(`the navbar links to About (${size})`, async ({ browser }) => {
     const page = await pageAs(browser, server, null, options);
     await page.goto('/market');
-    await page.locator('.navbar').getByRole('link', { name: 'About' }).click();
+    await page.locator('.navbar').getByRole('link', { name: 'info' }).click();
     await expect(page).toHaveURL(/\/about$/);
     await expect(page.getByRole('heading', { level: 2, name: 'About' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Link a new account' })).toHaveAttribute('href', '/account?tab=link');

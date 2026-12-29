@@ -71,6 +71,7 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
+  box-shadow: none;
 }
 
 .whats-new__open:hover {
@@ -161,6 +162,7 @@
   font: inherit;
   color: var(--text-muted);
   cursor: pointer;
+  box-shadow: none;
 }
 
 .whats-new__more:hover {

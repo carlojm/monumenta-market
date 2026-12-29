@@ -387,6 +387,7 @@ dialog.plot-detail__dialog:focus {
   inline-size: var(--action-size);
   block-size: var(--action-size);
   border-radius: var(--radius-control);
+  box-shadow: none;
 }
 
 .plot-detail__icon-button {
@@ -819,6 +820,7 @@ dialog.plot-detail__dialog:focus {
   background: none;
   color: var(--text-muted);
   font: 600 1rem/1.3 var(--sans);
+  box-shadow: none;
 }
 
 .plot-detail__tabs [role='tab']:hover {
