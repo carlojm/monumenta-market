@@ -199,6 +199,13 @@
   margin-block: 0 0.75rem;
 }
 
+/* The search, its suggestions and the filter chips keep a search box's
+   width even when the list is much wider (the List layout, 12/29), lined
+   up on the left with Shops | What's new above. */
+.app-main__search {
+  max-inline-size: 48rem;
+}
+
 /* Search stacked above the list. */
 .app-main__list-body {
   display: flex;

@@ -17,6 +17,14 @@
   }
 }
 
+/* Three across on a very wide list (12/29): the List layout on a big
+   screen, where the list has the whole width. */
+@container (min-width: 72rem) {
+  .plot-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Under the first 40 cards (12/23): the whole list's width, like a card. */
 .plot-cards__all {
   display: block;
