@@ -102,7 +102,7 @@ function AboutPage() {
           automatically receive permission to freely edit your own shop and review edits suggested by others.
         </p>
         <p>
-          For the details, see the <Link to="/privacy">Privacy policy</Link> and <Link to="/terms">Terms of Service</Link>.
+          For more details, see the <Link to="/privacy">Privacy policy</Link> and <Link to="/terms">Terms of Service</Link>.
         </p>
 
         <h3>Support</h3>
@@ -114,7 +114,8 @@ function AboutPage() {
 
         <h3>Credits and Attribution</h3>
         <p>This is a fan project not affiliated with Team Monumenta, Mojang, or Minecraft.</p>
-        <p>Thanks to beta testers: weekendtech, Endertective</p>
+        <p>Thanks to beta testers: weekendtech, Endertective, YezXD, Caelesta, TennoClock, notxcarter, Luhein</p>
+        <p>Elements of the landing page inspired by the beautiful <a href="https://insertcredit.com">Insert Credit</a> site and works by <a href="https://www.instagram.com/nohluhn/">Nohluhn</a>.</p>
         <p>Code written with AI assistance. No generative AI used. Designed and orchestrated by ME! carlo_m</p>
       </main>
       <Footer />
