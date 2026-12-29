@@ -451,7 +451,12 @@
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   margin-block-end: 0.5rem;
-  box-shadow: var(--control-lift);
+  box-shadow: 2px 2px 0 var(--lift-color);
+}
+
+.view-switch:hover,
+.view-switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
 }
 
 .view-switch__link {

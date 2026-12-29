@@ -296,7 +296,7 @@
   display: inline-flex;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-chip);
-  box-shadow: var(--control-lift);
+  box-shadow: 2px 2px 0 var(--lift-color);
 }
 
 .map-board__switch button,
@@ -314,6 +314,11 @@
   border-radius: 0;
   background: none;
   color: var(--text-muted);
+}
+
+.map-board__switch:hover,
+.map-board__switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
 }
 
 .map-board__switch button {

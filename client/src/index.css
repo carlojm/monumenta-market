@@ -70,10 +70,17 @@ html {
      against the page (3.2:1) as WCAG 1.4.11 asks of a control, and a hard
      offset shadow in the sky fade's color (below), like the wordmark's and
      the links' text shadows. The color is free to be soft: the outline
-     does the work. Borderless buttons (text-like ones: a card's title,
-     tabs, "more") set --control-lift: none. */
+     does the work. Hovered or focused, the shadow turns gold instead of
+     the outline (12/29), so the two don't collide. Borderless buttons
+     (text-like ones: a card's title, tabs, "more") set box-shadow: none. */
   --control-border: #665f56;
-  --control-lift: 2px 2px 0 color-mix(in oklch, var(--sky) 80%, transparent);
+  --lift-color: color-mix(in oklch, var(--sky) 80%, transparent);
+  --lift-hover: var(--accent);
+  --hover-border: var(--control-border);
+  /* A text box's focus (12/29): the gold shadow alone, no ring. Browsers
+     treat a click into a text box the same as tabbing to it, so the ring
+     can't be kept for the keyboard only; the shadow shows focus either way. */
+  --field-ring: none;
   /* The accent: the heatmap's gold (lib/visits.js, a step below its
      brightest), with dark text on it (10.9:1). Was mint #8fbfa0. */
   --accent: oklch(0.82 0.16 80);
@@ -156,13 +163,16 @@ body {
 @property --sky {
   syntax: '<color>';
   inherits: true;
-  initial-value: #c17f5b; /* copper, kept when motion is reduced */
+  initial-value: oklch(0.62 0.07 45); /* copper, kept when motion is reduced */
 }
 
+/* The three at one lightness and one strength (12/29): only the hue moves,
+   so the fade never brightens or dims (the art's own plum is darker and
+   greyer, which read as the page fading). */
 @keyframes sky {
-  0% { --sky: var(--link-visited); } /* bronze */
-  50% { --sky: var(--copper); }
-  100% { --sky: var(--plum); }
+  0% { --sky: oklch(0.62 0.07 72); } /* bronze */
+  50% { --sky: oklch(0.62 0.07 45); } /* copper */
+  100% { --sky: oklch(0.62 0.07 355); } /* plum */
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -253,13 +263,16 @@ button, input, textarea {
 .mini-map__popup,
 .shop-viewer {
   --control-border: #2b2823;
-  --control-lift: none;
+  --lift-color: transparent;
+  --lift-hover: transparent;
+  --hover-border: var(--accent); /* hovered: the gold outline, as before */
+  --field-ring: 2px solid var(--accent); /* no shadow here: the ring, as before */
 }
 
 button {
   background: var(--bg);
   border: 1px solid var(--control-border);
-  box-shadow: var(--control-lift);
+  box-shadow: 2px 2px 0 var(--lift-color);
   border-radius: var(--radius-control);
   padding: 0.5rem 0.75rem;
   font-weight: 500;
@@ -267,7 +280,26 @@ button {
 }
 
 button:hover {
-  border-color: var(--accent);
+  border-color: var(--hover-border);
+  --lift-color: var(--lift-hover);
+}
+
+/* Gold shadow: focused from the keyboard (with the focus ring, below); a
+   text box whenever it has the caret; a menu button while its menu is
+   open (Filter, Sort, the map's options). */
+button:focus-visible,
+input:focus,
+textarea:focus,
+button[aria-expanded='true'] {
+  --lift-color: var(--lift-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  input,
+  textarea {
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
 }
 
 button:focus-visible,
@@ -277,6 +309,15 @@ a:focus-visible,
 [tabindex="-1"]:focus-visible { /* headings focused by script, like a card's title when it opens */
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Text boxes: --field-ring (above): none where the gold shadow shows focus. */
+input[type="text"]:focus-visible,
+input[type="password"]:focus-visible,
+input[type="search"]:focus-visible,
+input[type="email"]:focus-visible,
+textarea:focus-visible {
+  outline: var(--field-ring);
 }
 
 /* Hidden on screen but still read by screen readers (e.g. "Report sent"). */
@@ -295,7 +336,7 @@ a:focus-visible,
 input[type="text"], input[type="password"], input[type="search"], input[type="email"], textarea {
   background: var(--code-bg);
   border: 1px solid var(--control-border);
-  box-shadow: var(--control-lift);
+  box-shadow: 2px 2px 0 var(--lift-color);
   border-radius: var(--radius-control);
   padding: 0.5rem 0.75rem;
   width: 100%;

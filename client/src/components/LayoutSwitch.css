@@ -5,8 +5,14 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--control-border);
-  box-shadow: var(--control-lift);
+  box-shadow: 2px 2px 0 var(--lift-color);
   border-radius: var(--radius-control);
+}
+
+/* Hovered, or a button in it focused: the group's shadow turns gold. */
+.layout-switch:hover,
+.layout-switch:has(:focus-visible) {
+  --lift-color: var(--lift-hover);
 }
 
 .layout-switch button {
