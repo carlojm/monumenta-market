@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import AutoHeight from './AutoHeight';
 import StatusLabel from './StatusLabel';
@@ -7,6 +7,8 @@ import { plotDetailResource, plotsResource, useResource } from '../lib/resource'
 import { reportRuns, runTimes, timeAgo } from '../lib/reports';
 import './PlotDetail.css';
 import './ReportDemo.css';
+
+const UNPICK_AFTER = 400; // ms
 
 // The demo's chips: the real form's, without Unclear (12/28: not needed here).
 const ACTIVITIES = ['active', 'inactive', 'wip'];
@@ -51,9 +53,21 @@ function DemoCard({ plot, onReport }) {
   const latest = mine[0] ?? plot.latest_report;
   const { title, owner } = cardNames(plot.shop);
 
-  // From the latest value (12/29), not this render's, in case two taps land
-  // before a re-render.
-  const toggle = (value, set) => set((current) => (current === value ? null : value));
+  // A tap picks a chip; a tap on the picked chip unpicks it. But not within
+  // UNPICK_AFTER of picking it (12/29): on phones, fast taps sometimes undid
+  // a pick, likely one tap counted twice, and nobody means to unpick a chip
+  // that fast. When each chip was last picked is kept in a ref (no render
+  // needed), timed by the click's own timestamp. From the latest value, not
+  // this render's, in case two taps land before a re-render.
+  const pickedAt = useRef({});
+  const toggle = (value, set, at) => {
+    const tooSoon = at - (pickedAt.current[value] ?? -Infinity) < UNPICK_AFTER;
+    set((current) => {
+      if (current === value) return tooSoon ? current : null;
+      pickedAt.current[value] = at;
+      return value;
+    });
+  };
   const report = () => {
     setMine((list) => [{ activity, lock, created_at: new Date().toISOString() }, ...list]);
     setActivity(null);
@@ -133,14 +147,14 @@ function DemoCard({ plot, onReport }) {
             <span className="plot-detail__muted">Test the report feature</span>
             <div className="plot-detail__chips" role="group" aria-label="Activity">
               {ACTIVITIES.map((a) => (
-                <button key={a} type="button" aria-pressed={activity === a} onClick={() => toggle(a, setActivity)}>
+                <button key={a} type="button" aria-pressed={activity === a} onClick={(e) => toggle(a, setActivity, e.timeStamp)}>
                   {ACTIVITY_LABELS[a]}
                 </button>
               ))}
             </div>
             <div className="plot-detail__chips" role="group" aria-label="Lock">
               {LOCKS.map((l) => (
-                <button key={l} type="button" aria-pressed={lock === l} onClick={() => toggle(l, setLock)}>
+                <button key={l} type="button" aria-pressed={lock === l} onClick={(e) => toggle(l, setLock, e.timeStamp)}>
                   {l === 'locked' ? 'Locked' : 'Unlocked'}
                 </button>
               ))}

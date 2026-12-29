@@ -1,0 +1,136 @@
+// List | Both | Map (12/29): which of the market page's panels show.
+// List: just the search and list (three card columns on a wide screen), a
+// card opening beside the list. Map: just the map, its settings beside it,
+// a card opening under the settings so neither moves. The pick is
+// remembered in the browser, and the map's settings are shared, so a change
+// made in Map shows in Both. Phones: the switch has the top row to itself
+// and never moves; Shops | What's new stays with the list.
+
+import { expect, test } from '@playwright/test';
+import { DESKTOP, PHONE, expectNoProblems, pageAs, serverForFile } from './helpers.js';
+
+const server = serverForFile();
+const layoutButton = (page, name) => page.getByRole('group', { name: 'Layout' }).getByRole('button', { name, exact: true });
+const pick = async (page, name) => {
+  await layoutButton(page, name).click();
+  await expect(layoutButton(page, name)).toHaveAttribute('aria-pressed', 'true');
+};
+const boxOf = async (locator) => {
+  const { x, y, width } = await locator.boundingBox();
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width) };
+};
+
+test('desktop: Both by default; List hides the map; Map hides the list', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await expect(page.locator('.plot-card__open').first()).toBeVisible();
+  await expect(layoutButton(page, 'Both')).toHaveAttribute('aria-pressed', 'true');
+  await expect(layoutButton(page, 'List')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.market-map')).toBeVisible();
+
+  await pick(page, 'List');
+  await expect(page.locator('.market-map')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Shops' })).toBeVisible();
+  // The whole width: three columns of cards, the search a search box's width.
+  const columns = await page.locator('.plot-cards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(columns, 'three columns of cards').toBe(3);
+  const search = await page.locator('.app-main__search').boundingBox();
+  const rows = await page.locator('.app-main__rows').boundingBox();
+  expect(search.width, 'the search keeps its width').toBeLessThan(rows.width * 0.75);
+
+  await pick(page, 'Map');
+  await expect(page.locator('.app-main__rows')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Shops' }), 'the list\'s tabs go with it').toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Map settings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Map options' }), 'no fold-out: the settings are open').toHaveCount(0);
+  await expectNoProblems(page);
+});
+
+test('the pick is remembered after a reload', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await pick(page, 'List');
+  await page.reload();
+  await expect(layoutButton(page, 'List')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.market-map')).toHaveCount(0);
+  await expectNoProblems(page);
+});
+
+test('List: a card opens beside the list, and closing it brings the list back', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await pick(page, 'List');
+  const first = page.locator('.plot-card__open').first();
+  const id = await first.getAttribute('data-plot-id');
+  await first.click();
+  const card = page.locator('section.plot-detail__sheet--inline');
+  await expect(card).toBeVisible();
+  await expect(page.locator('.market-map'), 'still no map').toHaveCount(0);
+  const list = await page.locator('.app-main__map .app-main__rows').boundingBox();
+  expect(list.x + list.width, 'the list is left of the card').toBeLessThanOrEqual((await card.boundingBox()).x);
+
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator(`.app-main__list .plot-card__open[data-plot-id="${id}"]`)).toBeFocused();
+  await expectNoProblems(page);
+});
+
+test('Map: a card opens under the settings; the map and settings stay put', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await pick(page, 'Map');
+  const map = page.locator('.market-map');
+  const settings = page.getByRole('region', { name: 'Map settings' });
+  const before = [await boxOf(map), await boxOf(settings)];
+
+  await page.locator('.market-map__plot').first().click();
+  const card = page.locator('section.plot-detail__sheet--inline');
+  await expect(card).toBeVisible();
+  expect([await boxOf(map), await boxOf(settings)], 'nothing moved').toEqual(before);
+  const settingsBox = await settings.boundingBox();
+  expect((await card.boundingBox()).y, 'the card is under the settings').toBeGreaterThan(settingsBox.y + settingsBox.height);
+
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await expectNoProblems(page);
+});
+
+test('a setting changed in Map shows in Both too', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/');
+  await expect(page.locator('.market-map__plot').first()).toBeVisible();
+  await pick(page, 'Map');
+  await page.getByRole('region', { name: 'Map settings' }).getByRole('button', { name: 'Plot overlay' }).click();
+  await expect(page.locator('.market-map__plot')).toHaveCount(0);
+
+  await pick(page, 'Both');
+  await expect(page.locator('.market-map')).toBeVisible();
+  await expect(page.locator('.market-map__plot'), 'still off in Both').toHaveCount(0);
+  await expectNoProblems(page);
+});
+
+test('phones: the switch never moves; the tabs stay with the list; the settings sit under the map', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, PHONE);
+  await page.goto('/');
+  await expect(page.locator('.plot-card__open').first()).toBeVisible();
+  const group = page.getByRole('group', { name: 'Layout' });
+  const at = await boxOf(group);
+  const tabs = page.getByRole('navigation', { name: 'View' });
+
+  for (const name of ['Both', 'List']) {
+    await pick(page, name);
+    expect(await boxOf(group), `the switch stays put in ${name}`).toEqual(at);
+    const tabsBox = await tabs.boundingBox();
+    const searchBox = await page.getByPlaceholder('Search shops').boundingBox();
+    expect(tabsBox.y, `the tabs sit right above the search in ${name}`).toBeLessThan(searchBox.y);
+    expect(searchBox.y - (tabsBox.y + tabsBox.height)).toBeLessThan(40);
+  }
+
+  await pick(page, 'Map');
+  expect(await boxOf(group), 'the switch stays put in Map').toEqual(at);
+  await expect(tabs).toHaveCount(0);
+  const mapBox = await page.locator('.market-map').boundingBox();
+  const settingsBox = await page.getByRole('region', { name: 'Map settings' }).boundingBox();
+  expect(settingsBox.y, 'the settings are under the map').toBeGreaterThan(mapBox.y + mapBox.height);
+  await expectNoProblems(page);
+});
