@@ -1,15 +1,10 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
-import App from './App.jsx';
-import AdminPage from './pages/AdminPage.jsx';
-import AccountPage from './pages/AccountPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
-import { PrivacyPage, TermsPage } from './pages/LegalPage.jsx';
-import ReportPage from './pages/ReportPage.jsx';
-import LazyLanderPage from './pages/LazyLanderPage.jsx';
-import LazyStonksPage from './pages/LazyStonksPage.jsx';
 import AccountProvider from './components/AccountProvider.jsx';
+import {
+  AboutPage, AccountPage, AdminPage, App, LanderPage, PrivacyPage, ReportPage, StonksPage, TermsPage,
+} from './lazyPages.js';
 import { setUpFrame } from './lib/frame.js';
 import './index.css';
 import './App.css';
@@ -32,24 +27,26 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AccountProvider>
+        <Suspense fallback={null}>
         <Routes>
           {/* The landing page is the front door (12/29); the market has its
               own address. Shop links stay short (/plot/:id), and so does /new. */}
-          <Route path="/" element={<LazyLanderPage />} />
+          <Route path="/" element={<LanderPage />} />
           <Route path="/market" element={<App />} />
           <Route path="/plot/:plotId" element={<App />} />
           <Route path="/new" element={<App />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/about" element={<AboutPage />} />
-          <Route path="/stonks" element={<LazyStonksPage />} />
-          <Route path="/stonks/:name" element={<LazyStonksPage />} />
+          <Route path="/stonks" element={<StonksPage />} />
+          <Route path="/stonks/:name" element={<StonksPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/report" element={<ReportPage />} />
           {/* Its address while it was built; anyone with the old link lands on it. */}
           <Route path="/lander" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </AccountProvider>
     </BrowserRouter>
   </StrictMode>,
