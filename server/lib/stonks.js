@@ -24,11 +24,31 @@ import db from '../db/init.js';
 
 const readData = (file) => JSON.parse(fs.readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8'));
 const RECIPES = readData('stonk-synthetics.json');
-// What each of StonkCo's items is (12/29): its full in-game name (null
-// until someone finds it), its group on the page, and the shop tags it
-// ties to. An item missing here still shows, under Other.
+// What each item is (12/29, checked against the game and its wiki): its
+// full in-game name, its group on the page and its place in it (order),
+// the region currency it's priced in (cxp, ccs, ar), the shop tags it ties
+// to, and its icon (client/public/stonk-icons). An item missing here still
+// shows, under Other.
 const ABOUT = readData('stonk-items.json');
-const about = (name) => ({ full: null, group: 'Other', tags: [], ...ABOUT[name] });
+const about = (name) => {
+  const { full = null, group = 'Other', currency = null, tags = [], order = 999, icon = null } = ABOUT[name] ?? {};
+  return { full, group, currency, tags, order, icon };
+};
+
+// Currency exchange views (12/29). Each of StonkCo's exchange items is one
+// price: the higher region's money per the lower's (R2R3 at 2.27 is 2.27 AR
+// for each CCS). The barrels trade hyper currency, so each item shows as
+// two views: a hyper currency priced in the other region's money, 64 times
+// the price (1 HCS = 145 AR) or 64 over it (1 HAR = 28 CCS). The second
+// turns the chart over, so a candle's high and low, and its buys and
+// sells, swap. The items themselves aren't listed, only their views.
+const VIEWS = Object.entries(ABOUT).filter(([, x]) => x.from).map(([name, x]) => ({ name, from: x.from, invert: x.invert }));
+const VIEW_SOURCES = new Set(VIEWS.map((v) => v.from));
+const HYPER = 64;
+const viewPrice = (p, invert) => (invert ? HYPER / p : HYPER * p);
+const viewCandle = (d, invert) => (invert
+  ? { ...d, o: HYPER / d.o, h: HYPER / d.l, l: HYPER / d.h, c: HYPER / d.c, buy: d.sell, sell: d.buy }
+  : { ...d, o: HYPER * d.o, h: HYPER * d.h, l: HYPER * d.l, c: HYPER * d.c });
 
 // Recipe parts that are fixed amounts of a region's currency, not traded
 // items (from synthetics.py): the hyper form is worth 64, the compressed 1,
@@ -248,18 +268,32 @@ export function listItems() {
   const change = (now, then) => (then ? (now - then) / then : null);
 
   const items = [];
+  const sources = new Map(); // exchange items, for their views
   for (const [name, { ts, price, volume }] of trades) {
     const at = (time) => price[lastAtOrBefore(ts, time)] ?? null;
     const now = price[price.length - 1];
     const weekStart = lastAtOrBefore(ts, asOf - 7 * DAY) + 1;
     let volume7d = 0;
     for (let i = weekStart; i < ts.length; i++) volume7d += volume[i];
-    items.push({
+    const entry = {
       name, ...about(name), synthetic: false, price: now,
       change_1d: change(now, at(asOf - DAY)),
       change_7d: change(now, at(asOf - 7 * DAY)),
       trades_7d: ts.length - weekStart, volume_7d: volume7d,
       first_trade_at: ts[0], last_trade_at: ts[ts.length - 1],
+    };
+    if (VIEW_SOURCES.has(name)) sources.set(name, { entry, at });
+    else items.push(entry);
+  }
+  for (const { name, from, invert } of VIEWS) {
+    const source = sources.get(from);
+    if (!source) continue;
+    const { entry, at } = source;
+    const now = viewPrice(entry.price, invert);
+    const then = (time) => { const p = at(time); return p ? viewPrice(p, invert) : null; };
+    items.push({
+      ...entry, name, ...about(name), price: now,
+      change_1d: change(now, then(asOf - DAY)), change_7d: change(now, then(asOf - 7 * DAY)),
     });
   }
   for (const name of Object.keys(RECIPES)) {
@@ -273,7 +307,7 @@ export function listItems() {
     const closeAt = (time) => series.findLast((x) => x.t <= time)?.c ?? null;
     const now = series.at(-1).c;
     items.push({
-      name, full: null, group: 'Indexes and spreads', tags: [], synthetic: true, price: now,
+      name, ...about(name), group: 'Indexes and spreads', synthetic: true, price: now,
       change_1d: change(now, closeAt(asOf - DAY)),
       change_7d: change(now, closeAt(asOf - 7 * DAY)),
       parts: Object.keys(RECIPES[name]),
@@ -291,7 +325,10 @@ export function itemChart(name, interval, days) {
   const { items, as_of: asOf } = listItems();
   const item = items.find((x) => x.name === name);
   if (!item) return null;
-  const all = item.synthetic ? points(closesOf(name, interval)) : candlesOf(name, interval);
+  const view = VIEWS.find((v) => v.name === name);
+  const all = item.synthetic ? points(closesOf(name, interval))
+    : view ? candlesOf(view.from, interval).map((d) => viewCandle(d, view.invert))
+      : candlesOf(name, interval);
   const from = days ? asOf - days * DAY : -Infinity;
   const shown = all.filter((x) => x.t >= from);
   return {

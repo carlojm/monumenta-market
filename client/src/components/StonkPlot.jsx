@@ -4,8 +4,9 @@ import { formatCount, formatPrice } from '../lib/stonks';
 import './StonkPlot.css';
 
 const PRICE_HEIGHT = 260;
-const VOLUME_HEIGHT = 96;
-const MARGIN = { marginLeft: 8, marginRight: 52, marginTop: 8 }; // right: the price labels
+const VOLUME_HEIGHT = 96; // with the dates under it
+// Left 0: the chart lines up with the card's text. Right: the price labels.
+const MARGIN = { marginLeft: 0, marginRight: 48, marginTop: 8 };
 
 const date = (t) => new Date(t * 1000);
 // A candle's time in the tooltip: hours for candles shorter than a day.
@@ -29,7 +30,9 @@ const withoutStyle = (svg) => {
 //   points: the server's candles { t, o, h, l, c, v, buy, sell, n }
 //   seconds: the candle size
 //   label, volumeLabel: what screen readers hear for each chart
-function StonkPlot({ points, seconds, candles, label, volumeLabel }) {
+//   unit, volumeUnit: the currencies (cxp, ccs, ar) the tooltip names, as
+//     lowercase text (no room for their sprites in a chart's text)
+function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeUnit }) {
   // Drawn into the box when it appears, and again when its width changes
   // (a ref callback with a ResizeObserver, no effect needed).
   const draw = useCallback((box) => {
@@ -47,19 +50,21 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel }) {
         insetLeft: inset, insetRight: inset, fill: 'currentColor', stroke: 'currentColor', className,
       });
       const wick = (data, className) => Plot.ruleX(data, { x: mid, y1: 'l', y2: 'h', stroke: 'currentColor', className });
+      const price = (n) => (unit ? `${formatPrice(n)} ${unit}` : formatPrice(n));
+      const count = (n) => (volumeUnit ? `${formatCount(n)} ${volumeUnit}` : formatCount(n));
       const tipText = (d) => [
         timeText(d.t, seconds),
         candles
-          ? `Open ${formatPrice(d.o)}\nHigh ${formatPrice(d.h)}\nLow ${formatPrice(d.l)}\nClose ${formatPrice(d.c)}`
-          : `Price ${formatPrice(d.c)}`,
-        `Bought ${formatCount(d.buy)}\nSold ${formatCount(d.sell)}\nTrades ${d.n}`,
+          ? `Open ${price(d.o)}\nHigh ${price(d.h)}\nLow ${price(d.l)}\nClose ${price(d.c)}`
+          : `Price ${price(d.c)}`,
+        `Bought ${count(d.buy)}\nSold ${count(d.sell)}\nTrades ${d.n}`,
       ].join('\n');
 
-      const price = Plot.plot({
+      const priceChart = Plot.plot({
         width, height: PRICE_HEIGHT, ...MARGIN, marginBottom: 12, className: 'stonk-plot',
         ariaLabel: label,
         x: { ...x, axis: null },
-        y: { axis: 'right', grid: true, nice: true, label: null, tickFormat: formatPrice, ticks: 5 },
+        y: { axis: 'right', grid: true, nice: true, label: null, tickFormat: formatPrice, ticks: 5, tickSize: 0, tickPadding: 8 },
         marks: [
           ...(candles
             ? [wick(up, 'stonk-plot__up'), body(up, 'stonk-plot__up'), wick(down, 'stonk-plot__down'), body(down, 'stonk-plot__down')]
@@ -72,15 +77,17 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel }) {
       const volume = Plot.plot({
         width, height: VOLUME_HEIGHT, ...MARGIN, marginTop: 10, className: 'stonk-plot',
         ariaLabel: volumeLabel,
-        x: { ...x, ticks: Math.max(2, Math.floor(width / 110)) },
-        y: { axis: 'right', label: null, ticks: 2, tickFormat: (n) => formatCount(Math.abs(n)) },
+        x: { ...x, ticks: Math.max(2, Math.floor(width / 110)), tickSize: 0, tickPadding: 8 },
+        // No volume labels: the bars are for comparing, and hovering the
+        // price chart gives each candle's numbers.
+        y: { axis: null },
         marks: [
           Plot.rectY(points, { x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y: 'buy', insetLeft: inset, insetRight: inset, fill: 'currentColor', className: 'stonk-plot__bought' }),
           Plot.rectY(points, { x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y: (d) => -d.sell, insetLeft: inset, insetRight: inset, fill: 'currentColor', className: 'stonk-plot__sold' }),
           Plot.ruleY([0], { stroke: 'currentColor', className: 'stonk-plot__zero' }),
         ],
       });
-      box.replaceChildren(withoutStyle(price), withoutStyle(volume));
+      box.replaceChildren(withoutStyle(priceChart), withoutStyle(volume));
     };
     let lastWidth = 0;
     const observer = new ResizeObserver(() => {
@@ -90,7 +97,7 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel }) {
     });
     observer.observe(box);
     return () => observer.disconnect();
-  }, [points, seconds, candles, label, volumeLabel]);
+  }, [points, seconds, candles, label, volumeLabel, unit, volumeUnit]);
 
   return <div className="stonk-plot-box" ref={draw} />;
 }

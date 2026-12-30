@@ -11,9 +11,28 @@ import {
 } from '../lib/stonks';
 import './StonksPage.css';
 
-// The picker's groups, in this order. Synthetics (Indexes and spreads)
-// wait for a later version: StonkCo's recipes are still rough.
-const GROUPS = ['Currencies', 'Materials', 'Fragments', 'Consumables', 'Other'];
+// The picker's groups, in this order (each item's place within its group
+// is server/data/stonk-items.json's `order`). Synthetics (Indexes and
+// spreads) wait for a later version: StonkCo's recipes are still rough.
+const GROUPS = ['Currencies', 'Currency exchange', 'Materials', 'Delve materials', 'Fragments', 'Hunts', 'Consumables', 'Other'];
+
+// The region currency a number is in (cxp, ccs, ar), as the currency's
+// own 16px sprite; screen readers hear the abbreviation. Nothing when the
+// currency isn't known.
+function Unit({ currency }) {
+  if (!currency) return null;
+  return <img className="stonks__unit" src={`/stonk-icons/currency-${currency}.png`} alt={currency} title={currency} width={16} height={16} />;
+}
+
+// What a volume is counted in: the currency of the item's barrel. An
+// exchange view's volume is its source item's, in a currency we don't know.
+const volumeUnit = (item) => (item.group === 'Currency exchange' ? null : item.currency);
+
+// An item's sprite, drawn at 2x its 16px pixels. Beside its name, so alt="".
+function ItemIcon({ item, size }) {
+  if (!item.icon) return <span className="stonks__icon" aria-hidden="true" />;
+  return <img className="stonks__icon" src={`/stonk-icons/${item.icon}`} alt="" width={size} height={size} />;
+}
 const START = 'P-gold';
 
 // Joined toggle buttons, like the market's List | Both | Map: the picked
@@ -48,7 +67,7 @@ function ItemChart({ item, range, size, candles, setOption }) {
   const low = Math.min(...points.map((p) => p.l));
   const high = Math.max(...points.map((p) => p.h));
   const summary = points.length
-    ? `${label} price, ${range.key}, ${size} candles: from ${formatPrice(points[0].o)} to ${formatPrice(points.at(-1).c)}, `
+    ? `${label} price${item.currency ? ` in ${item.currency}` : ''}, ${range.key}, ${size} candles: from ${formatPrice(points[0].o)} to ${formatPrice(points.at(-1).c)}, `
       + `between ${formatPrice(low)} and ${formatPrice(high)}`
     : '';
   const bought = points.reduce((n, p) => n + p.buy, 0);
@@ -59,15 +78,30 @@ function ItemChart({ item, range, size, candles, setOption }) {
     <section className="stonks__chart" aria-labelledby="stonks-item">
       <div className="stonks__head">
         <h3 id="stonks-item">
+          <ItemIcon item={item} size={32} />
           {label}
-          {item.full && <span className="stonks__muted"> {item.name}</span>}
+          {item.full && item.full !== item.name && <span className="stonks__muted"> {item.name}</span>}
         </h3>
-        <p className="stonks__price">
-          <span className="stonks__price-now">{formatPrice(item.price)}</span>
-          <Change value={item.change_1d} than="yesterday" />
-          <Change value={item.change_7d} than="last week" />
-        </p>
+        {/* The market, searching for the item, like the lander's "try" chips.
+            An exchange view isn't an item: its search is the shops' tag. */}
+        <Link to="/market" state={{ search: item.group === 'Currency exchange' ? item.tags[0] : label, layout: 'list' }}>
+          Shops selling this
+        </Link>
       </div>
+
+      {/* The price leads, a step larger, with its changes beside it. */}
+      <dl className="stonks__stats">
+        <div className="stonks__stat-price">
+          <dt>Price</dt>
+          <dd>
+            <span className="stonks__price-now">{formatPrice(item.price)}<Unit currency={item.currency} /></span>
+            <Change value={item.change_1d} than="yesterday" />
+            <Change value={item.change_7d} than="last week" />
+          </dd>
+        </div>
+        <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
+        <div><dt>Volume this week</dt><dd><span>{formatCount(item.volume_7d)}<Unit currency={volumeUnit(item)} /></span></dd></div>
+      </dl>
 
       <div className="stonks__options">
         <Toggle label="Range" options={RANGES} value={range.key} onChange={(key) => setOption({ range: key, size: null })} />
@@ -82,25 +116,18 @@ function ItemChart({ item, range, size, candles, setOption }) {
 
       {error && <p className="stonks__empty">{error}</p>}
       {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
-      {!error && (!data || traded) && (
-        <>
-          {data && <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary} />}
-          {!data && <div className="stonk-plot-box" />}
-          <ul className="stonks__legend" aria-hidden="true">
-            <li className="stonks__legend-bought">Bought</li>
-            <li className="stonks__legend-sold">Sold</li>
-          </ul>
-        </>
+      {!error && data && traded && (
+        <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary}
+          unit={item.currency} volumeUnit={volumeUnit(item)} />
       )}
+      {!error && !data && <div className="stonk-plot-box" />}
 
-      <dl className="stonks__stats">
-        <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
-        <div><dt>Volume this week</dt><dd>{formatCount(item.volume_7d)}</dd></div>
-      </dl>
-
+      {/* What the volume bars' colors mean, and where the numbers come from. */}
       <div className="stonks__foot">
-        {/* The market, searching for the item, like the lander's "try" chips. */}
-        <Link to="/market" state={{ search: label, layout: 'list' }}>Shops selling this</Link>
+        <ul className="stonks__legend" aria-hidden="true">
+          <li className="stonks__legend-bought">Bought</li>
+          <li className="stonks__legend-sold">Sold</li>
+        </ul>
         <span className="stonks__muted">Data from StonkCo</span>
       </div>
     </section>
@@ -136,8 +163,9 @@ function Picker({ items, picked }) {
                 <li key={item.name}>
                   <Link to={{ pathname: `/stonks/${encodeURIComponent(item.name)}`, search: location.search }}
                     aria-current={item.name === picked.name ? 'page' : undefined} className="stonks__item">
+                    <ItemIcon item={item} size={24} />
                     <span className="stonks__item-name">{itemLabel(item)}</span>
-                    <span className="stonks__item-price">{formatPrice(item.price)}</span>
+                    <span className="stonks__item-price">{formatPrice(item.price)}<Unit currency={item.currency} /></span>
                   </Link>
                 </li>
               ))}
@@ -156,8 +184,7 @@ function StonksPage() {
   const { data, error } = useResource(stonksResource);
   const { name } = useParams();
   const [params, setParams] = useSearchParams();
-  const items = (data?.items ?? []).filter((item) => !item.synthetic)
-    .sort((a, b) => itemLabel(a).localeCompare(itemLabel(b)));
+  const items = (data?.items ?? []).filter((item) => !item.synthetic).sort((a, b) => a.order - b.order);
   // With none picked (or an unknown one), Pulsating Gold, like the lander's
   // chart.
   const picked = items.find((item) => item.name === name) ?? items.find((item) => item.name === START) ?? items[0];

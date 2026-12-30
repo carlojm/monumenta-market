@@ -63,7 +63,7 @@ test('the list has each item\'s price and its week, measured back from the newes
   assert.equal(r.status, 200, show(r));
   const thing = r.body.items.find((x) => x.name === 'Thing');
   assert.deepEqual(thing, {
-    name: 'Thing', full: null, group: 'Other', tags: [], synthetic: false, price: 9.5,
+    name: 'Thing', full: null, group: 'Other', currency: null, tags: [], order: 999, icon: null, synthetic: false, price: 9.5,
     change_1d: null, change_7d: null, // nothing a day before
     trades_7d: 5, volume_7d: 11, first_trade_at: T + 0.5 * H, last_trade_at: T + 4.1 * H,
   });
@@ -94,4 +94,21 @@ test('days limits how far back, and bad requests say why', async () => {
   assert.equal((await as(null).get('/api/stonks/Thing?interval=2h')).status, 400);
   assert.equal((await as(null).get('/api/stonks/Thing?days=0')).status, 400);
   assert.equal((await as(null).get('/api/stonks/Thing?days=1.5')).status, 400);
+});
+
+test('an exchange item shows as two hyper-currency views, and the item itself is hidden', async () => {
+  addTrades([
+    ['R2R3 Currency', T + 30 * H, 2, 10], // the first hour: only the price to open at
+    ['R2R3 Currency', T + 31.5 * H, 2.5, 20], // up: a buy (turned over, a sell)
+  ]);
+  const list = (await as(null).get('/api/stonks')).body.items;
+  assert.equal(list.find((x) => x.name === 'R2R3 Currency'), undefined);
+  assert.equal(list.find((x) => x.name === 'HCS to AR').price, 160); // 64 x 2.5
+  assert.equal(list.find((x) => x.name === 'HAR to CCS').price, 25.6); // 64 / 2.5
+
+  const times = (await as(null).get('/api/stonks/HCS%20to%20AR?interval=1h')).body.points.at(-1);
+  assert.deepEqual([times.o, times.h, times.l, times.c, times.buy, times.sell], [128, 160, 128, 160, 20, 0]);
+  // Turned over: the high comes from the low, and the buy is a sell.
+  const into = (await as(null).get('/api/stonks/HAR%20to%20CCS?interval=1h')).body.points.at(-1);
+  assert.deepEqual([into.o, into.h, into.l, into.c, into.buy, into.sell], [32, 32, 25.6, 25.6, 0, 20]);
 });
