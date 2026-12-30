@@ -255,6 +255,24 @@ export function createSchema() {
     CREATE INDEX IF NOT EXISTS revisions_plot ON revisions(plot_id, created_at);       -- a plot's history
     CREATE INDEX IF NOT EXISTS revisions_status ON revisions(status, created_at);      -- the review queue
     CREATE INDEX IF NOT EXISTS revisions_author ON revisions(author_id, status);       -- "my edits", pending cap
+
+    -- StonkCo's trades (12/29), for the Stonks page: every buy and sell at
+    -- their stonks, from their nightly rounds. No player names, ever (the
+    -- site's anonymity rule): only what was traded, when, and at what price.
+    -- id keeps arrival order, so trades in the same second stay in sequence
+    -- (whether a trade was a buy or a sell comes from the price before it).
+    -- The UNIQUE makes sending the same trades again harmless.
+    CREATE TABLE IF NOT EXISTS stonk_trades (
+      id INTEGER PRIMARY KEY,
+      item TEXT NOT NULL,   -- StonkCo's name for it, e.g. 'P-gold'
+      ts INTEGER NOT NULL,  -- unix seconds
+      price REAL NOT NULL,  -- after the trade
+      volume REAL NOT NULL,
+      UNIQUE (item, ts, price, volume)
+    );
+    -- One item's trades in order, read straight from the index (it holds
+    -- price and volume too), with no sorting: the charts and the list.
+    CREATE INDEX IF NOT EXISTS stonk_trades_order ON stonk_trades(item, ts, id, price, volume);
   `);
 
   // --- Migrations: bring older databases up to date. Each runs once. ---

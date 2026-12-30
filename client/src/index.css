@@ -341,6 +341,7 @@ input[type="text"]:focus-visible,
 input[type="password"]:focus-visible,
 input[type="search"]:focus-visible,
 input[type="email"]:focus-visible,
+input[type="date"]:focus-visible,
 textarea:focus-visible {
   outline: var(--field-ring);
 }
@@ -358,7 +359,7 @@ textarea:focus-visible {
   border: 0;
 }
 
-input[type="text"], input[type="password"], input[type="search"], input[type="email"], textarea {
+input[type="text"], input[type="password"], input[type="search"], input[type="email"], input[type="date"], textarea {
   background: var(--code-bg);
   border: 1px solid var(--control-border);
   box-shadow: 2px 2px 0 var(--lift-color);

@@ -1,0 +1,228 @@
+{
+  "White Epic": {
+    "White": 48,
+    "Mythic Dust": 12
+  },
+  "Orange Epic": {
+    "Orange": 48,
+    "Mythic Dust": 12
+  },
+  "Magenta Epic": {
+    "Magenta": 48,
+    "Mythic Dust": 12
+  },
+  "Light Blue Epic": {
+    "Light Blue": 48,
+    "Mythic Dust": 12
+  },
+  "Yellow Epic": {
+    "Yellow": 48,
+    "Mythic Dust": 12
+  },
+  "Reverie Epic": {
+    "Reverie": 48,
+    "Mythic Dust": 12
+  },
+  "Willows Epic": {
+    "Willows": 48,
+    "Mythic Dust": 12
+  },
+  "Corridors Epic": {
+    "Corridors": 48,
+    "Mythic Dust": 12
+  },
+  "Lime Epic": {
+    "Lime": 48,
+    "Mythic Dust": 12
+  },
+  "Pink Epic": {
+    "Pink": 48,
+    "Mythic Dust": 12
+  },
+  "Light Gray Epic": {
+    "Light Gray": 48,
+    "Mythic Dust": 12
+  },
+  "Gray Epic": {
+    "Gray": 48,
+    "Mythic Dust": 12
+  },
+  "Cyan Epic": {
+    "Cyan": 48,
+    "Mythic Dust": 12
+  },
+  "Purple Epic": {
+    "Purple": 48,
+    "Mythic Dust": 12
+  },
+  "Teal Epic": {
+    "Teal": 48,
+    "Mythic Dust": 12
+  },
+  "Shifting Epic": {
+    "Shifting": 48,
+    "Mythic Dust": 12
+  },
+  "Forum Epic": {
+    "Forum": 48,
+    "Mythic Dust": 12
+  },
+  "Mythic Dust": {
+    "P-dust": 4,
+    "Hyperexperience": 1
+  },
+  "Mythic Powder": {
+    "P-powder": 4,
+    "Hypercrystalline Shard": 1
+  },
+  "R1 Delve Index": {
+    "White": 0.125,
+    "Orange": 0.125,
+    "Magenta": 0.125,
+    "Light Blue": 0.125,
+    "Yellow": 0.125,
+    "Reverie": 0.125,
+    "Willows": 0.125,
+    "Corridors": 0.125
+  },
+  "R2 Delve Index": {
+    "Lime": 0.111,
+    "Pink": 0.111,
+    "Light Gray": 0.111,
+    "Gray": 0.111,
+    "Cyan": 0.111,
+    "Teal": 0.111,
+    "Purple": 0.111,
+    "Shifting": 0.111,
+    "Forum": 0.111
+  },
+  "R3 Delve Index": {
+    "Indigo": 0.077,
+    "Silver Remnant": 0.077,
+    "Hexfall": 0.077,
+    "Shattered Mask": 0.077,
+    "Circuit": 0.077,
+    "Brown": 0.077,
+    "Blue": 0.077,
+    "Dust of Herald": 0.154,
+    "Iridium Catalyst": 0.154,
+    "Fenian Flower": 0.154
+  },
+  "White Mat Discount": {
+    "White": 1,
+    "cxp Strand": -1
+  },
+  "Lime Mat Discount": {
+    "Lime": 1,
+    "ccs Strand": -1
+  },
+  "Forum Strand Premium": {
+    "Forum": 1,
+    "ccs Strand": -2
+  },
+  "Forum Pigment Premium": {
+    "Forum": 3,
+    "Twisted Pigment": -1
+  },
+  "Pem Index": {
+    "P-emerald": 0.125,
+    "SR Frag": 0.125,
+    "Eldrask Frag": 0.125,
+    "Mist Frag": 0.125,
+    "Hekawt Frag": 0.125,
+    "Horseman Frag": 0.125,
+    "Sigil": 0.25
+  },
+  "Pigment To Strand Profitability": {
+    "Twisted Pigment": -1,
+    "ccs Strand": 6
+  },
+  "Mythic Powder In Cxp": {
+    "P-powder": 4,
+    "Hypercrystalline Shard": 1,
+    "R1R2 Currency": "divide"
+  },
+  "Ccs anvils in cxp": {
+    "ccs Anvil": 1,
+    "R1R2 Currency": "divide"
+  },
+  "Ar anvils in cxp": {
+    "ar Anvil": 1,
+    "R1R3 Currency": "divide"
+  },
+  "Anvils index": {
+    "cxp Anvil": 0.333,
+    "Ccs anvils in cxp": 0.333,
+    "Ar anvils in cxp": 0.333
+  },
+  "R1 Delve Index in ccs": {
+    "R1 Delve Index": 1,
+    "R1R2 Currency": "multiply"
+  },
+  "R3 Delve Index in ccs": {
+    "R3 Delve Index": 1,
+    "R2R3 Currency": "divide"
+  },
+  "R3 Delve Index minus ccs Strand": {
+    "R3 Delve Index in ccs": 1,
+    "ccs Strand": -1
+  },
+  "R3 Delve Index profit": {
+    "R3 Delve Index minus ccs Strand": 1,
+    "ccs Strand": "divide"
+  },
+  "Delve Index in ccs": {
+    "R1 Delve Index in ccs": 0.333,
+    "R3 Delve Index in ccs": 0.333,
+    "R2 Delve Index": 0.333
+  },
+  "TFF mats relative to everything": {
+    "Forum": 1,
+    "Delve Index in ccs": "divide"
+  },
+  "White mats in ccs": {
+    "White": 1,
+    "R1R2 Currency": "multiply"
+  },
+  "White mats relative to everything": {
+    "White mats in ccs": 1,
+    "Delve Index in ccs": "divide"
+  },
+  "Blightdust to Geode profit": {
+    "Blightdust": 1,
+    "R2R3 Currency": "divide",
+    "Geode": -1
+  },
+  "P-diamond in ccs": {
+    "P-diamond": 1,
+    "R2R3 Currency": "divide"
+  },
+  "R3 basic infusion": {
+    "P-diamond": 126
+  },
+  "R3 revelation": {
+    "Starblood": 54,
+    "Hyperchromatic Archos Ring": 18
+  },
+  "TFF mats in ar": {
+    "Forum": 1,
+    "R2R3 Currency": "multiply"
+  },
+  "Delve Index in ar": {
+    "Delve Index in ccs": 1,
+    "R2R3 Currency": "multiply"
+  },
+  "R3 delve infusion": {
+    "TFF mats in ar": 45,
+    "Delve Index in ar": 225,
+    "Blightdust": 180
+  },
+  "R3 total infusion": {
+    "R3 basic infusion": 1,
+    "R3 revelation": 1,
+    "R3 delve infusion": 1
+  },
+  "R3 total infusion in har": {
+    "R3 total infusion": 0.015625
+  }
+}

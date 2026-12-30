@@ -476,6 +476,13 @@
       "seen_in": 0
     },
     {
+      "name": "Azacor",
+      "aliases": [],
+      "group": "Bosses",
+      "color": null,
+      "seen_in": 0
+    },
+    {
       "name": "Eldrask",
       "aliases": [
         "Frost Giant",
@@ -484,6 +491,22 @@
       "group": "Bosses",
       "color": "#85ccf7",
       "seen_in": 2
+    },
+    {
+      "name": "Horseman",
+      "aliases": [
+        "Headless Horseman"
+      ],
+      "group": "Bosses",
+      "color": null,
+      "seen_in": 0
+    },
+    {
+      "name": "Hekawt",
+      "aliases": [],
+      "group": "Bosses",
+      "color": null,
+      "seen_in": 0
     },
     {
       "name": "Hexfall",

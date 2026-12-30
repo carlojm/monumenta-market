@@ -2,6 +2,7 @@ import { TEST_MODE } from './lib/env.js'; // first: settings (.env, or test mode
 import crypto from 'node:crypto';
 import express from 'express';
 import sharp from 'sharp';
+import compression from 'compression';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -34,6 +35,7 @@ import adminTagRoutes from './routes/adminTags.js';
 import revisionRoutes from './routes/revisions.js';
 import motdRoutes from './routes/motd.js';
 import problemRoutes from './routes/problems.js';
+import stonkRoutes from './routes/stonks.js';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
 import imageRoutes from './routes/images.js';
@@ -69,6 +71,15 @@ app.use(helmet({
     },
   },
 }));
+// Responses go out gzipped when the browser accepts it (12/29): the site's
+// scripts, styles and API answers shrink by 70 to 90%. Not for the login
+// and admin routes, which carry account details: compressing a secret next
+// to text someone else controls can leak it through the size (the "BREACH"
+// attack), so those stay as they are.
+const PRIVATE_ROUTES = /^\/api\/(auth|admin)(\/|$)/;
+app.use(compression({
+  filter: (req, res) => !PRIVATE_ROUTES.test(req.path) && compression.filter(req, res),
+}));
 // Fly's health check (fly.toml) asks this every 30 seconds. Answering means
 // the app isn't frozen and can still read the database. Before the rate
 // limit, so the checks don't count against anything.
@@ -87,6 +98,7 @@ app.use('/api', revisionRoutes); // page revisions: suggest, review, publish
 app.use('/api', imageRoutes); // shop images: upload and review
 app.use('/api', motdRoutes); // a shop's MOTD (7.31)
 app.use('/api', problemRoutes); // Report a problem (12/23)
+app.use('/api', stonkRoutes); // StonkCo's price charts (12/29)
 // The tests' stand-in for the image host (lib/imageStore.js).
 if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 

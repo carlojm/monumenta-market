@@ -1,0 +1,222 @@
+/* The Stonks page's charts (StonkPlot.jsx). Plot draws marks in
+   currentColor; the classes here pick the colors, like the lander's
+   StonkChart: gold for up and bought, copper for down and sold. */
+
+/* Room for both charts before they're drawn, so nothing jumps. */
+.stonk-plot-box {
+  position: relative; /* for the sweep's cover, below */
+  overflow: clip; /* the cover leaving to the right */
+  min-block-size: calc(260px + 96px + 28px);
+}
+
+/* Plot's own defaults (its <style> is taken out: see withoutStyle). */
+.stonk-plot {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  overflow: visible;
+  color: var(--text-muted);
+  font-family: var(--sans);
+  font-size: 0.875rem; /* the card's text size (StonksPage.css) */
+  font-variant-numeric: tabular-nums;
+}
+
+.stonk-plot text,
+.stonk-plot tspan {
+  white-space: pre;
+}
+
+/* Grid lines: the card's dusk-tinted border. */
+.stonk-plot [aria-label='y-grid'] {
+  color: var(--border);
+  stroke-opacity: 1;
+}
+
+.stonk-plot__line,
+.stonk-plot__up,
+.stonk-plot__bought {
+  color: var(--accent);
+}
+
+.stonk-plot__down,
+.stonk-plot__sold {
+  color: var(--copper);
+}
+
+/* Down candles are hollow, so up and down don't rest on color alone; sold
+   bars also hang below the line. */
+.stonk-plot__down rect {
+  fill: var(--sheet-bg);
+}
+
+.stonk-plot__up rect,
+.stonk-plot__down rect {
+  stroke-width: 1;
+}
+
+.stonk-plot__zero {
+  color: var(--border);
+}
+
+/* The cursor (StonkPlot): one line down both charts, stopping above the
+   dates. Dashed while it follows the pointer, solid once locked. */
+.stonk-plot__cursor {
+  position: absolute;
+  top: 8px;
+  /* the price chart below its top margin, and the volume chart above its
+     dates (PRICE_HEIGHT, VOLUME_HEIGHT and VOLUME_AXIS in StonkPlot.jsx) */
+  height: calc(260px - 8px + 96px - 28px);
+  left: var(--x);
+  border-left: 1px dashed var(--text-muted);
+  pointer-events: none;
+}
+
+.stonk-plot__cursor--locked {
+  border-left-style: solid;
+}
+
+.stonk-plot-wrap {
+  position: relative;
+  cursor: crosshair;
+  /* Fingers: up and down still scroll the page, sideways scrubs the chart. */
+  touch-action: pan-y;
+  border-radius: 4px;
+}
+
+.stonk-plot-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* The hover card (StonkTip): over the top of the chart, beside the
+   pointer's candle (--x), or to its left past the middle. It never takes
+   the pointer, so moving across it keeps hovering the chart. */
+.stonk-tip {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) + 12px);
+  min-width: 168px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sheet-bg);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.stonk-tip--flip {
+  left: auto;
+  right: calc(100% - var(--x) + 12px);
+}
+
+/* Phones: no room beside the cursor, so the card takes the top corner
+   away from it. */
+@media (max-width: 599.98px) {
+  .stonk-tip {
+    left: auto;
+    right: 0;
+  }
+
+  .stonk-tip--flip {
+    left: 0;
+    right: auto;
+  }
+}
+
+.stonk-tip__time {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+}
+
+/* Label, number, unit: one grid per group, so the numbers share a right edge. */
+.stonk-tip__group {
+  display: grid;
+  grid-template-columns: 1fr auto 16px;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin: 0;
+}
+
+.stonk-tip__group + .stonk-tip__group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.stonk-tip__row {
+  display: contents;
+}
+
+.stonk-tip__row dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.stonk-tip__row dd {
+  margin: 0;
+  text-align: right;
+}
+
+.stonk-tip__row .stonks__unit {
+  display: block;
+  margin: 1px 0 0;
+}
+
+.stonk-tip__swatch {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+}
+
+.stonk-tip__swatch--bought {
+  background: var(--accent);
+}
+
+.stonk-tip__swatch--sold {
+  background: var(--copper);
+}
+
+/* New data sweeping in from the left (StonkPlot.jsx): the old frame, over
+   the new one on an opaque cover, slides off to the right while its inner
+   box slides left by as much, so the old chart holds still and is wiped
+   away left to right. Both are transforms, so the GPU does the work. */
+.stonk-plot-cover {
+  position: absolute;
+  inset: 0; /* the whole box: the dates hang below their chart a little */
+  overflow: hidden;
+  background: var(--sheet-bg);
+  animation: stonk-sweep 0.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.stonk-plot-cover__inner {
+  animation: stonk-sweep-back 0.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.stonk-plot-cover,
+.stonk-plot-cover__inner {
+  will-change: transform;
+}
+
+@keyframes stonk-sweep {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes stonk-sweep-back {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-100%);
+  }
+}
