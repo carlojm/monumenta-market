@@ -38,8 +38,11 @@
 
 /* Text fields only: the hidden file pickers behind "Add icon" and "Add
    screenshots" (ShopImages.css) stay 1px, or they'd stick out past the
-   card's edge and let the page scroll sideways on phones. */
-.shop-edit__field input:not([type="file"], [type="radio"]),
+   card's edge and let the page scroll sideways on phones. Not the color
+   swatch either: it keeps its size (App.css), which this rule would win
+   against when this file loads after App.css, as it does now that each
+   page's styles come with its own code (12/29). */
+.shop-edit__field input:not([type="file"], [type="radio"], [type="color"]),
 .shop-edit__field textarea {
   width: 100%;
   font: inherit;
