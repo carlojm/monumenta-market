@@ -1,4 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import * as Plot from '@observablehq/plot';
 import { formatCount, formatPrice } from '../lib/stonks';
 import { Unit } from './StonkAmount';
@@ -49,7 +50,9 @@ function StonkTip({ hover, seconds, candles, unit, volumeUnit }) {
     ? [['Open', d.o], ['High', d.h], ['Low', d.l], ['Close', d.c]]
     : [['Price', d.c]];
   return (
-    <div className={flip ? 'stonk-tip stonk-tip--flip' : 'stonk-tip'} style={{ '--x': `${x}px` }}>
+    <m.div className={flip ? 'stonk-tip stonk-tip--flip' : 'stonk-tip'} style={{ '--x': `${x}px` }}
+      initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
+      transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}>
       <p className="stonk-tip__time">{timeText(d.t, seconds)}</p>
       <dl className="stonk-tip__group">{prices.map(([name, n]) => row(name, formatPrice(n), unit))}</dl>
       <dl className="stonk-tip__group">
@@ -57,9 +60,16 @@ function StonkTip({ hover, seconds, candles, unit, volumeUnit }) {
         {row('Sold', formatCount(d.sell), volumeUnit, 'sold')}
         {row('Trades', formatCount(d.n))}
       </dl>
-    </div>
+    </m.div>
   );
 }
+
+// What each chart box last drew (candle size, style, and the candles'
+// count and first and last times): something new sweeps in, the same again
+// doesn't (a redraw for a new width, React running the ref callback twice
+// in development, or the same candles arriving as a new array). Kept by
+// box, outside the callback, so a re-run still knows.
+const drawnIn = new WeakMap();
 
 // One item's chart (12/29), drawn with Observable Plot: the price (a line,
 // or candles), and under it each candle's volume, bought above the line and
@@ -99,10 +109,13 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
   // click lets it follow again. Keys: left and right step a candle (from
   // the newest if there's no cursor yet), Escape clears it.
   // A finger dragging sideways moves it even when locked (and keeps it locked).
+  // Only a new candle re-renders: moving within one changes nothing.
   const onPointerMove = (e) => {
     if (!scale) return;
-    if (!at?.sticky) setActive({ i: pointerAt(e), points });
-    else if (e.pointerType === 'touch') setActive({ ...at, i: pointerAt(e) });
+    const i = pointerAt(e);
+    if (i === at?.i) return;
+    if (!at?.sticky) setActive({ i, points });
+    else if (e.pointerType === 'touch') setActive({ ...at, i });
   };
   const onPointerLeave = () => {
     if (!at?.sticky) setActive(null);
@@ -170,7 +183,34 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
           Plot.ruleY([0], { stroke: 'currentColor', className: 'stonk-plot__zero' }),
         ],
       });
-      box.replaceChildren(withoutStyle(priceChart), withoutStyle(volume));
+      // Both charts go in one frame. New data sweeps in from the left: the
+      // old frame lies over the new one and is slid off to the right inside
+      // a box moving the other way, so it stays put while its visible part
+      // shrinks (two opposite transforms: the GPU moves them, nothing is
+      // repainted each frame). It goes once the sweep ends. The first
+      // drawing sweeps in over a blank; a redraw for a new width just swaps.
+      const frame = document.createElement('div');
+      frame.className = 'stonk-plot-frame';
+      frame.append(withoutStyle(priceChart), withoutStyle(volume));
+      const shown = box.querySelector(':scope > .stonk-plot-frame');
+      const showing = `${seconds}|${candles}|${points.length}|${points[0].t}|${points.at(-1).t}`;
+      const fresh = drawnIn.get(box) !== showing;
+      drawnIn.set(box, showing);
+      if (fresh && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const cover = document.createElement('div');
+        cover.className = 'stonk-plot-cover';
+        const inner = document.createElement('div');
+        inner.className = 'stonk-plot-cover__inner';
+        if (shown) inner.append(shown);
+        cover.append(inner);
+        cover.addEventListener('animationend', () => cover.remove(), { once: true });
+        box.prepend(frame);
+        box.append(cover);
+      } else if (shown) {
+        shown.replaceWith(frame); // a sweep under way carries on
+      } else {
+        box.prepend(frame);
+      }
       setScale({ x: priceChart.scale('x'), width });
     };
     let lastWidth = 0;
@@ -198,7 +238,11 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onClick={onClick} onKeyDown={onKeyDown}>
       <div className="stonk-plot-box" ref={draw} />
       {d && <div className={cursorClass} style={{ '--x': `${px}px` }} />}
-      {d && <StonkTip hover={{ d, x: px, flip: px > scale.width / 2 }} seconds={seconds} candles={candles} unit={unit} volumeUnit={volumeUnit} />}
+      {/* One card that fades in and out; moving along, it just follows (keyed
+          the same throughout, so it isn't replaced at each candle). */}
+      <AnimatePresence>
+        {d && <StonkTip key="tip" hover={{ d, x: px, flip: px > scale.width / 2 }} seconds={seconds} candles={candles} unit={unit} volumeUnit={volumeUnit} />}
+      </AnimatePresence>
       <p id={volumeId} className="visually-hidden">{volumeLabel}</p>
     </div>
   );

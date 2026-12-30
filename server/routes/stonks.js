@@ -16,8 +16,15 @@ const router = express.Router();
 // browsers may keep them a few minutes.
 const KEEP = 'public, max-age=300';
 
+// Prices and volumes are worked out as floats (190.80331480121683); six
+// significant digits is more than the page ever shows, and makes the
+// biggest charts a fraction of the size. Whole numbers (times, counts)
+// pass through.
+const rounded = (key, value) => (typeof value === 'number' && !Number.isInteger(value) ? Number(value.toPrecision(6)) : value);
+const sendRounded = (res, body) => res.set('Cache-Control', KEEP).type('json').send(JSON.stringify(body, rounded));
+
 router.get('/stonks', (req, res) => {
-  res.set('Cache-Control', KEEP).json(listItems());
+  sendRounded(res, listItems());
 });
 
 router.get('/stonks/:name', (req, res) => {
@@ -38,7 +45,7 @@ router.get('/stonks/:name', (req, res) => {
   }
   const chart = itemChart(req.params.name, interval, days, span);
   if (!chart) return res.status(404).json({ error: 'No such item.' });
-  res.set('Cache-Control', KEEP).json(chart);
+  sendRounded(res, chart);
 });
 
 export default router;

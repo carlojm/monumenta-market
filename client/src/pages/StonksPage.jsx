@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { LazyMotion, MotionConfig } from 'motion/react';
+import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageTitle from '../components/PageTitle';
@@ -31,12 +31,17 @@ const START = 'P-gold';
 
 // Joined toggle buttons, like the market's List | Both | Map: the picked
 // one pressed. A button whose choice doesn't work right now is disabled.
+// The pressed button's background slides to the newly picked one: one
+// element with a layoutId, which motion moves from where it was to where
+// it's drawn next.
+const SLIDE = { type: 'tween', duration: 0.2, ease: [0.22, 1, 0.36, 1] };
 function Toggle({ label, labelId, options, value, onChange }) {
   return (
     <div className="stonks__toggle" role="group" aria-label={labelId ? undefined : label} aria-labelledby={labelId}>
       {options.map((o) => (
         <button key={o.key} type="button" aria-pressed={value === o.key} disabled={o.disabled} onClick={() => onChange(o.key)}>
-          {o.text ?? o.key}
+          {value === o.key && <m.span layoutId={`toggle-${labelId ?? label}`} className="stonks__toggle-pill" transition={SLIDE} />}
+          <span className="stonks__toggle-text">{o.text ?? o.key}</span>
         </button>
       ))}
     </div>
@@ -83,8 +88,15 @@ function Change({ value, than }) {
 // a way to the shops selling it.
 function ItemChart({ item, asOf, range, size, candles, setOption }) {
   const { data, error } = useResource(chartResource(item.name, size, range));
+  // While a new chart loads, the last one stays up (so the new one can
+  // sweep in over it, StonkPlot), its candle size going with it. Kept in
+  // state, updated as each chart arrives: React's "adjusting state while
+  // rendering" pattern, no effect needed.
+  const [lastChart, setLastChart] = useState(data);
+  if (data && data !== lastChart) setLastChart(data);
+  const chart = data ?? lastChart;
   const label = itemLabel(item);
-  const seconds = SIZES.find((s) => s.key === size).seconds;
+  const seconds = SIZES.find((s) => s.key === (chart?.interval ?? size)).seconds;
   // Custom starts as the window already shown, to change from there.
   const pickRange = (key) => {
     if (key !== CUSTOM) return setOption({ range: key, size: null, from: null, to: null });
@@ -92,7 +104,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
     const from = range.days ? dateKey(asOf - range.days * DAY) : dateKey(item.first_trade_at);
     return setOption({ range: CUSTOM, from, to: dateKey(asOf), size: null });
   };
-  const points = data?.points ?? [];
+  const points = chart?.points ?? [];
   const traded = points.some((p) => p.n > 0);
   const low = Math.min(...points.map((p) => p.l));
   const high = Math.max(...points.map((p) => p.h));
@@ -146,15 +158,28 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
           options={[{ key: 'line', text: 'Line' }, { key: 'candles', text: 'Candles' }]} />
       </div>
 
-      {range.custom && <CustomDates key={item.name} range={range} first={dateKey(item.first_trade_at)} last={dateKey(asOf)} setOption={setOption} />}
+      {/* The date row opens and closes rather than pushing the chart down at
+          once, the card's 16px gap opening with it (the margins). Its 4px of
+          padding, taken back by the margins once open, keeps the fields'
+          focus rings inside the clipped box (StonksPage.css). */}
+      <AnimatePresence initial={false}>
+        {range.custom && (
+          <m.div key="dates" className="stonks__dates-wrap"
+            initial={{ height: 0, opacity: 0, marginTop: -16, marginBottom: 0 }}
+            animate={{ height: 'auto', opacity: 1, marginTop: -4, marginBottom: -4 }}
+            exit={{ height: 0, opacity: 0, marginTop: -16, marginBottom: 0 }} transition={SLIDE}>
+            <CustomDates key={item.name} range={range} first={dateKey(item.first_trade_at)} last={dateKey(asOf)} setOption={setOption} />
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {error && <p className="stonks__empty">{error}</p>}
       {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
-      {!error && data && traded && (
+      {!error && chart && traded && (
         <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary}
           unit={item.currency} volumeUnit={volumeUnit(item)} />
       )}
-      {!error && !data && <div className="stonk-plot-box" />}
+      {!error && !chart && <div className="stonk-plot-box" />}
 
       {/* What the volume bars' colors mean, and where the numbers come from. */}
       <div className="stonks__foot">

@@ -205,10 +205,17 @@
    calendar icon says what they are). They look like the toggles above
    them: the same outline and height, no lifted shadow, and the focus ring
    a toggle button gets. */
+.stonks__dates-wrap {
+  overflow: hidden;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
 .stonks__dates {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
+  padding-block: 4px;
 }
 
 .stonks__dates label {
@@ -292,10 +299,25 @@
   color: var(--text);
 }
 
+.stonks__toggle button {
+  position: relative;
+}
+
 .stonks__toggle button[aria-pressed='true'] {
   color: var(--text);
   font-weight: 500;
+}
+
+/* The pressed background, its own element so it can slide (Toggle). */
+.stonks__toggle-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--code-bg);
+}
+
+.stonks__toggle-text {
+  position: relative;
 }
 
 .stonks__toggle button:disabled {

@@ -4,6 +4,8 @@
 
 /* Room for both charts before they're drawn, so nothing jumps. */
 .stonk-plot-box {
+  position: relative; /* for the sweep's cover, below */
+  overflow: clip; /* the cover leaving to the right */
   min-block-size: calc(260px + 96px + 28px);
 }
 
@@ -176,4 +178,45 @@
 
 .stonk-tip__swatch--sold {
   background: var(--copper);
+}
+
+/* New data sweeping in from the left (StonkPlot.jsx): the old frame, over
+   the new one on an opaque cover, slides off to the right while its inner
+   box slides left by as much, so the old chart holds still and is wiped
+   away left to right. Both are transforms, so the GPU does the work. */
+.stonk-plot-cover {
+  position: absolute;
+  inset: 0; /* the whole box: the dates hang below their chart a little */
+  overflow: hidden;
+  background: var(--sheet-bg);
+  animation: stonk-sweep 0.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.stonk-plot-cover__inner {
+  animation: stonk-sweep-back 0.6s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.stonk-plot-cover,
+.stonk-plot-cover__inner {
+  will-change: transform;
+}
+
+@keyframes stonk-sweep {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes stonk-sweep-back {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-100%);
+  }
 }
