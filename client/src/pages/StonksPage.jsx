@@ -1,10 +1,12 @@
 import { useDeferredValue, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageTitle from '../components/PageTitle';
 import StonkPlot from '../components/StonkPlot';
+import StonkAmount, { Unit } from '../components/StonkAmount';
 import { useResource } from '../lib/resource';
 import {
   DEFAULT_RANGE, RANGES, SIZES, chartResource, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
@@ -15,14 +17,6 @@ import './StonksPage.css';
 // is server/data/stonk-items.json's `order`). Synthetics (Indexes and
 // spreads) wait for a later version: StonkCo's recipes are still rough.
 const GROUPS = ['Currencies', 'Currency exchange', 'Materials', 'Delve materials', 'Fragments', 'Hunts', 'Consumables', 'Other'];
-
-// The region currency a number is in (cxp, ccs, ar), as the currency's
-// own 16px sprite; screen readers hear the abbreviation. Nothing when the
-// currency isn't known.
-function Unit({ currency }) {
-  if (!currency) return null;
-  return <img className="stonks__unit" src={`/stonk-icons/currency-${currency}.png`} alt={currency} title={currency} width={16} height={16} />;
-}
 
 // What a volume is counted in: the currency of the item's barrel. An
 // exchange view's volume is its source item's, in a currency we don't know.
@@ -49,6 +43,9 @@ function Toggle({ label, labelId, options, value, onChange }) {
   );
 }
 
+// When the newest trades are from: "Dec 22, 2026".
+const updatedText = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
 // A price change with what it compares to ("+3.2% vs yesterday"), or
 // nothing when there's no earlier price.
 function Change({ value, than }) {
@@ -58,7 +55,7 @@ function Change({ value, than }) {
 
 // The picked item: its price and week, the chart's options, the chart, and
 // a way to the shops selling it.
-function ItemChart({ item, range, size, candles, setOption }) {
+function ItemChart({ item, asOf, range, size, candles, setOption }) {
   const { data, error } = useResource(chartResource(item.name, size, range.days));
   const label = itemLabel(item);
   const seconds = SIZES.find((s) => s.key === size).seconds;
@@ -94,13 +91,13 @@ function ItemChart({ item, range, size, candles, setOption }) {
         <div className="stonks__stat-price">
           <dt>Price</dt>
           <dd>
-            <span className="stonks__price-now">{formatPrice(item.price)}<Unit currency={item.currency} /></span>
-            <Change value={item.change_1d} than="yesterday" />
+            <span className="stonks__price-now"><StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} /></span>
             <Change value={item.change_7d} than="last week" />
+            <Change value={item.change_30d} than="last month" />
           </dd>
         </div>
         <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
-        <div><dt>Volume this week</dt><dd><span>{formatCount(item.volume_7d)}<Unit currency={volumeUnit(item)} /></span></dd></div>
+        <div><dt>Volume this week</dt><dd><StonkAmount key={item.name} value={item.volume_7d} currency={volumeUnit(item)} format={formatCount} /></dd></div>
       </dl>
 
       <div className="stonks__options">
@@ -128,7 +125,7 @@ function ItemChart({ item, range, size, candles, setOption }) {
           <li className="stonks__legend-bought">Bought</li>
           <li className="stonks__legend-sold">Sold</li>
         </ul>
-        <span className="stonks__muted">Data from StonkCo</span>
+        {asOf && <span className="stonks__muted">Last updated {updatedText(asOf)}</span>}
       </div>
     </section>
   );
@@ -202,26 +199,40 @@ function StonksPage() {
     return next;
   }, { replace: true });
 
+  // LazyMotion: motion's features download separately (lib/motionFeatures.js,
+  // shared with the lander). MotionConfig: animations follow the system's
+  // reduce-motion setting.
   return (
+    <LazyMotion features={loadMotionFeatures} strict>
+    <MotionConfig reducedMotion="user">
     <div className="page">
       <PageTitle name="Stonks" />
       <Navbar />
       <main className="stonks">
         <div className="stonks__intro">
-          <h2>Stonks</h2>
-          <p className="stonks__muted">Prices from the StonkCo market plot</p>
+          <h2>StonkCo Stonk Charts</h2>
+          <p className="stonks__muted">
+            These prices are derived from StonkCo's transaction data. TCL processes their shop logs daily and these graphs
+            come directly from those transactions. By looking at the ratio of currency to materials in a barrel, we can
+            calculate the price of an item at a higher resolution than each barrel shows. The big graph shows price over
+            time and the small graph below it shows trade volume.
+          </p>
         </div>
         {error && <p className="stonks__empty">{error}</p>}
         {picked && (
           <div className="stonks__layout">
-            <ItemChart item={picked} range={range} size={size} candles={candles} setOption={setOption} />
+            <ItemChart item={picked} asOf={data.as_of} range={range} size={size} candles={candles} setOption={setOption} />
             <Picker items={items} picked={picked} />
           </div>
         )}
       </main>
       <Footer />
     </div>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
+
+const loadMotionFeatures = () => import('../lib/motionFeatures').then((mod) => mod.default);
 
 export default StonksPage;

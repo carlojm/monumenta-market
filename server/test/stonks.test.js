@@ -64,7 +64,7 @@ test('the list has each item\'s price and its week, measured back from the newes
   const thing = r.body.items.find((x) => x.name === 'Thing');
   assert.deepEqual(thing, {
     name: 'Thing', full: null, group: 'Other', currency: null, tags: [], order: 999, icon: null, synthetic: false, price: 9.5,
-    change_1d: null, change_7d: null, // nothing a day before
+    change_1d: null, change_7d: null, change_30d: null, // nothing a day before
     trades_7d: 5, volume_7d: 11, first_trade_at: T + 0.5 * H, last_trade_at: T + 4.1 * H,
   });
 });

@@ -12,7 +12,9 @@
 }
 
 .stonks__intro p {
-  margin: 0.25rem 0 1.5rem;
+  max-width: 70ch;
+  margin: 8px 0 24px;
+  line-height: 1.6;
 }
 
 .stonks__muted {
@@ -71,6 +73,32 @@
 
 .stonks__price-now .stonks__unit {
   vertical-align: -1px;
+}
+
+/* An amount that switches to hyper when tapped (StonkAmount.jsx): plain
+   text with a dotted underline, so it reads as something to press. */
+.stonk-amount {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The underline is a border: a text underline wouldn't reach into this
+   inline-block, and a border runs under the sprites too. */
+.stonk-amount__value {
+  display: inline-block;
+  padding-bottom: 2px;
+  border-bottom: 1px dotted var(--text-muted);
+  white-space: nowrap;
+}
+
+.stonk-amount:hover .stonk-amount__value {
+  border-bottom-color: var(--text);
 }
 
 /* Game sprites: sharp pixels, not blurred when scaled. An item without

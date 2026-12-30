@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import * as Plot from '@observablehq/plot';
 import { formatCount, formatPrice } from '../lib/stonks';
+import { Unit } from './StonkAmount';
 import './StonkPlot.css';
 
 const PRICE_HEIGHT = 260;
@@ -22,6 +23,34 @@ const withoutStyle = (svg) => {
   return svg;
 };
 
+// The hover card: a candle's time, then its numbers in three columns
+// (label, number lined up on the right, currency sprite), so figures
+// can be compared at a glance. Bought and Sold get the colors their bars use.
+function StonkTip({ hover, seconds, candles, unit, volumeUnit }) {
+  const { d, x, flip } = hover;
+  const row = (name, value, currency, swatch) => (
+    <div className="stonk-tip__row" key={name}>
+      <dt>{swatch && <span className={`stonk-tip__swatch stonk-tip__swatch--${swatch}`} />}{name}</dt>
+      <dd>{value}</dd>
+      <dd>{currency && <Unit currency={currency} />}</dd>
+    </div>
+  );
+  const prices = candles
+    ? [['Open', d.o], ['High', d.h], ['Low', d.l], ['Close', d.c]]
+    : [['Price', d.c]];
+  return (
+    <div className={flip ? 'stonk-tip stonk-tip--flip' : 'stonk-tip'} style={{ '--x': `${x}px` }}>
+      <p className="stonk-tip__time">{timeText(d.t, seconds)}</p>
+      <dl className="stonk-tip__group">{prices.map(([name, n]) => row(name, formatPrice(n), unit))}</dl>
+      <dl className="stonk-tip__group">
+        {row('Bought', formatCount(d.buy), volumeUnit, 'bought')}
+        {row('Sold', formatCount(d.sell), volumeUnit, 'sold')}
+        {row('Trades', formatCount(d.n))}
+      </dl>
+    </div>
+  );
+}
+
 // One item's chart (12/29), drawn with Observable Plot: the price (a line,
 // or candles), and under it each candle's volume, bought above the line and
 // sold below, on the same time axis. Hovering shows a candle's numbers.
@@ -30,9 +59,14 @@ const withoutStyle = (svg) => {
 //   points: the server's candles { t, o, h, l, c, v, buy, sell, n }
 //   seconds: the candle size
 //   label, volumeLabel: what screen readers hear for each chart
-//   unit, volumeUnit: the currencies (cxp, ccs, ar) the tooltip names, as
-//     lowercase text (no room for their sprites in a chart's text)
+//   unit, volumeUnit: the currencies (cxp, ccs, ar) for the hover card
 function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeUnit }) {
+  // The candle under the pointer, and which chart it's over: moving from
+  // one chart to the other, the old one's "nothing here" can arrive after
+  // the new one's candle, and shouldn't hide it.
+  const [hover, setHover] = useState(null);
+  const hoverFrom = useRef(null);
+
   // Drawn into the box when it appears, and again when its width changes
   // (a ref callback with a ResizeObserver, no effect needed).
   const draw = useCallback((box) => {
@@ -45,20 +79,13 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
       const inset = (width - MARGIN.marginLeft - MARGIN.marginRight) / points.length > 4 ? 1 : 0;
       const up = points.filter((d) => d.c >= d.o);
       const down = points.filter((d) => d.c < d.o);
+      // The dashed line under the pointer, in both charts.
+      const cursor = () => Plot.ruleX(points, Plot.pointerX({ x: mid, stroke: 'currentColor', className: 'stonk-plot__cursor' }));
       const body = (data, className) => Plot.rectY(data, {
         x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y1: 'o', y2: 'c',
         insetLeft: inset, insetRight: inset, fill: 'currentColor', stroke: 'currentColor', className,
       });
       const wick = (data, className) => Plot.ruleX(data, { x: mid, y1: 'l', y2: 'h', stroke: 'currentColor', className });
-      const price = (n) => (unit ? `${formatPrice(n)} ${unit}` : formatPrice(n));
-      const count = (n) => (volumeUnit ? `${formatCount(n)} ${volumeUnit}` : formatCount(n));
-      const tipText = (d) => [
-        timeText(d.t, seconds),
-        candles
-          ? `Open ${price(d.o)}\nHigh ${price(d.h)}\nLow ${price(d.l)}\nClose ${price(d.c)}`
-          : `Price ${price(d.c)}`,
-        `Bought ${count(d.buy)}\nSold ${count(d.sell)}\nTrades ${d.n}`,
-      ].join('\n');
 
       const priceChart = Plot.plot({
         width, height: PRICE_HEIGHT, ...MARGIN, marginBottom: 12, className: 'stonk-plot',
@@ -69,8 +96,7 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
           ...(candles
             ? [wick(up, 'stonk-plot__up'), body(up, 'stonk-plot__up'), wick(down, 'stonk-plot__down'), body(down, 'stonk-plot__down')]
             : [Plot.lineY(points, { x: mid, y: 'c', stroke: 'currentColor', strokeWidth: 1.75, className: 'stonk-plot__line' })]),
-          Plot.ruleX(points, Plot.pointerX({ x: mid, stroke: 'currentColor', className: 'stonk-plot__cursor' })),
-          Plot.tip(points, Plot.pointerX({ x: mid, y: candles ? 'h' : 'c', title: tipText, className: 'stonk-plot__tip' })),
+          cursor(),
         ],
       });
 
@@ -85,8 +111,24 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
           Plot.rectY(points, { x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y: 'buy', insetLeft: inset, insetRight: inset, fill: 'currentColor', className: 'stonk-plot__bought' }),
           Plot.rectY(points, { x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y: (d) => -d.sell, insetLeft: inset, insetRight: inset, fill: 'currentColor', className: 'stonk-plot__sold' }),
           Plot.ruleY([0], { stroke: 'currentColor', className: 'stonk-plot__zero' }),
+          cursor(),
         ],
       });
+      // Plot tells a chart which candle the pointer is nearest with an
+      // "input" event (chart.value); the card goes beside that candle,
+      // flipped to its left past the middle.
+      const follow = (chart) => chart.addEventListener('input', () => {
+        const d = chart.value;
+        if (d) {
+          hoverFrom.current = chart;
+          const at = chart.scale('x').apply(mid(d));
+          setHover({ d, x: at, flip: at > width / 2 });
+        } else if (hoverFrom.current === chart) {
+          setHover(null);
+        }
+      });
+      follow(priceChart);
+      follow(volume);
       box.replaceChildren(withoutStyle(priceChart), withoutStyle(volume));
     };
     let lastWidth = 0;
@@ -97,9 +139,14 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
     });
     observer.observe(box);
     return () => observer.disconnect();
-  }, [points, seconds, candles, label, volumeLabel, unit, volumeUnit]);
+  }, [points, seconds, candles, label, volumeLabel]);
 
-  return <div className="stonk-plot-box" ref={draw} />;
+  return (
+    <div className="stonk-plot-wrap">
+      <div className="stonk-plot-box" ref={draw} />
+      {hover && <StonkTip hover={hover} seconds={seconds} candles={candles} unit={unit} volumeUnit={volumeUnit} />}
+    </div>
+  );
 }
 
 export default StonkPlot;

@@ -254,8 +254,8 @@ function lastAtOrBefore(sorted, time) {
   return lo - 1;
 }
 
-// Every item with its latest price and how it moved over the last day and
-// week, measured back from the newest trade (StonkCo sends a day at a time,
+// Every item with its latest price and how it moved over the last day,
+// week and 30 days, measured back from the newest trade (StonkCo sends a day at a time,
 // so "now" is as of their last round). Real items also get their trades
 // and volume over the week. Synthetics use their hourly closes, and ones
 // whose parts have no trades yet are left out.
@@ -279,6 +279,7 @@ export function listItems() {
       name, ...about(name), synthetic: false, price: now,
       change_1d: change(now, at(asOf - DAY)),
       change_7d: change(now, at(asOf - 7 * DAY)),
+      change_30d: change(now, at(asOf - 30 * DAY)),
       trades_7d: ts.length - weekStart, volume_7d: volume7d,
       first_trade_at: ts[0], last_trade_at: ts[ts.length - 1],
     };
@@ -294,6 +295,7 @@ export function listItems() {
     items.push({
       ...entry, name, ...about(name), price: now,
       change_1d: change(now, then(asOf - DAY)), change_7d: change(now, then(asOf - 7 * DAY)),
+      change_30d: change(now, then(asOf - 30 * DAY)),
     });
   }
   for (const name of Object.keys(RECIPES)) {
@@ -310,6 +312,7 @@ export function listItems() {
       name, ...about(name), group: 'Indexes and spreads', synthetic: true, price: now,
       change_1d: change(now, closeAt(asOf - DAY)),
       change_7d: change(now, closeAt(asOf - 7 * DAY)),
+      change_30d: change(now, closeAt(asOf - 30 * DAY)),
       parts: Object.keys(RECIPES[name]),
     });
   }
