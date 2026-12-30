@@ -15,7 +15,7 @@
   overflow: visible;
   color: var(--text-muted);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 0.875rem; /* the card's text size (StonksPage.css) */
   font-variant-numeric: tabular-nums;
 }
 
@@ -56,13 +56,34 @@
   color: var(--border);
 }
 
+/* The cursor (StonkPlot): one line down both charts, stopping above the
+   dates. Dashed while it follows the pointer, solid once locked. */
 .stonk-plot__cursor {
-  color: var(--text-muted);
-  stroke-dasharray: 2 3;
+  position: absolute;
+  top: 8px;
+  /* the price chart below its top margin, and the volume chart above its
+     dates (PRICE_HEIGHT, VOLUME_HEIGHT and VOLUME_AXIS in StonkPlot.jsx) */
+  height: calc(260px - 8px + 96px - 28px);
+  left: var(--x);
+  border-left: 1px dashed var(--text-muted);
+  pointer-events: none;
+}
+
+.stonk-plot__cursor--locked {
+  border-left-style: solid;
 }
 
 .stonk-plot-wrap {
   position: relative;
+  cursor: crosshair;
+  /* Fingers: up and down still scroll the page, sideways scrubs the chart. */
+  touch-action: pan-y;
+  border-radius: 4px;
+}
+
+.stonk-plot-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 /* The hover card (StonkTip): over the top of the chart, beside the
@@ -78,7 +99,7 @@
   border-radius: 8px;
   background: var(--sheet-bg);
   color: var(--text);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -88,10 +109,23 @@
   right: calc(100% - var(--x) + 12px);
 }
 
+/* Phones: no room beside the cursor, so the card takes the top corner
+   away from it. */
+@media (max-width: 599.98px) {
+  .stonk-tip {
+    left: auto;
+    right: 0;
+  }
+
+  .stonk-tip--flip {
+    left: 0;
+    right: auto;
+  }
+}
+
 .stonk-tip__time {
   margin: 0 0 4px;
   color: var(--text-muted);
-  font-size: 12px;
 }
 
 /* Label, number, unit: one grid per group, so the numbers share a right edge. */

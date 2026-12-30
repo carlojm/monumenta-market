@@ -9,7 +9,7 @@ import StonkPlot from '../components/StonkPlot';
 import StonkAmount, { Unit } from '../components/StonkAmount';
 import { useResource } from '../lib/resource';
 import {
-  DEFAULT_RANGE, RANGES, SIZES, chartResource, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
+  CUSTOM, DEFAULT_RANGE, RANGES, SIZES, chartResource, customRange, dateKey, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
 } from '../lib/stonks';
 import './StonksPage.css';
 
@@ -46,6 +46,32 @@ function Toggle({ label, labelId, options, value, onChange }) {
 // When the newest trades are from: "Dec 22, 2026".
 const updatedText = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+const DAY = 86400;
+
+// A range as screen readers hear it in the charts' summaries: "30d", or a
+// custom one's dates ("Nov 1, 2026 to Dec 1, 2026").
+const dayText = (key) => new Date(`${key}T00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const rangeText = (range) => (range.custom ? `${dayText(range.from)} to ${dayText(range.to)}` : range.key);
+
+// A custom range's two dates, between the item's first trade and the newest.
+// The fields aren't tied to the address while typing (a year typed digit by
+// digit passes through 0002, 0020...): a date is only used once it's whole,
+// in bounds, and not past the other one.
+function CustomDates({ range, first, last, setOption }) {
+  const pick = (end) => (e) => {
+    const value = e.target.value;
+    const from = end === 'from' ? value : range.from;
+    const to = end === 'to' ? value : range.to;
+    if (value && from >= first && to <= last && from <= to) setOption({ from, to, size: null });
+  };
+  return (
+    <div className="stonks__dates">
+      <input type="date" aria-label="From" defaultValue={range.from} min={first} max={range.to} onChange={pick('from')} />
+      <input type="date" aria-label="To" defaultValue={range.to} min={range.from} max={last} onChange={pick('to')} />
+    </div>
+  );
+}
+
 // A price change with what it compares to ("+3.2% vs yesterday"), or
 // nothing when there's no earlier price.
 function Change({ value, than }) {
@@ -56,20 +82,27 @@ function Change({ value, than }) {
 // The picked item: its price and week, the chart's options, the chart, and
 // a way to the shops selling it.
 function ItemChart({ item, asOf, range, size, candles, setOption }) {
-  const { data, error } = useResource(chartResource(item.name, size, range.days));
+  const { data, error } = useResource(chartResource(item.name, size, range));
   const label = itemLabel(item);
   const seconds = SIZES.find((s) => s.key === size).seconds;
+  // Custom starts as the window already shown, to change from there.
+  const pickRange = (key) => {
+    if (key !== CUSTOM) return setOption({ range: key, size: null, from: null, to: null });
+    if (range.custom) return undefined;
+    const from = range.days ? dateKey(asOf - range.days * DAY) : dateKey(item.first_trade_at);
+    return setOption({ range: CUSTOM, from, to: dateKey(asOf), size: null });
+  };
   const points = data?.points ?? [];
   const traded = points.some((p) => p.n > 0);
   const low = Math.min(...points.map((p) => p.l));
   const high = Math.max(...points.map((p) => p.h));
   const summary = points.length
-    ? `${label} price${item.currency ? ` in ${item.currency}` : ''}, ${range.key}, ${size} candles: from ${formatPrice(points[0].o)} to ${formatPrice(points.at(-1).c)}, `
+    ? `${label} price${item.currency ? ` in ${item.currency}` : ''}, ${rangeText(range)}, ${size} candles: from ${formatPrice(points[0].o)} to ${formatPrice(points.at(-1).c)}, `
       + `between ${formatPrice(low)} and ${formatPrice(high)}`
     : '';
   const bought = points.reduce((n, p) => n + p.buy, 0);
   const sold = points.reduce((n, p) => n + p.sell, 0);
-  const volumeSummary = `Volume, ${range.key}: bought ${formatCount(bought)}, sold ${formatCount(sold)}`;
+  const volumeSummary = `Volume, ${rangeText(range)}: bought ${formatCount(bought)}, sold ${formatCount(sold)}`;
 
   return (
     <section className="stonks__chart" aria-labelledby="stonks-item">
@@ -77,12 +110,11 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
         <h3 id="stonks-item">
           <ItemIcon item={item} size={32} />
           {label}
-          {item.full && item.full !== item.name && <span className="stonks__muted"> {item.name}</span>}
         </h3>
         {/* The market, searching for the item, like the lander's "try" chips.
             An exchange view isn't an item: its search is the shops' tag. */}
         <Link to="/market" state={{ search: item.group === 'Currency exchange' ? item.tags[0] : label, layout: 'list' }}>
-          Shops selling this
+          Search the directory
         </Link>
       </div>
 
@@ -92,8 +124,11 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
           <dt>Price</dt>
           <dd>
             <span className="stonks__price-now"><StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} /></span>
-            <Change value={item.change_7d} than="last week" />
-            <Change value={item.change_30d} than="last month" />
+            {/* Together, so on a phone they wrap under the price as a pair. */}
+            <span className="stonks__changes">
+              <Change value={item.change_7d} than="last week" />
+              <Change value={item.change_30d} than="last month" />
+            </span>
           </dd>
         </div>
         <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
@@ -101,7 +136,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       </dl>
 
       <div className="stonks__options">
-        <Toggle label="Range" options={RANGES} value={range.key} onChange={(key) => setOption({ range: key, size: null })} />
+        <Toggle label="Range" options={[...RANGES, { key: CUSTOM, text: 'Custom' }]} value={range.key} onChange={pickRange} />
         <div className="stonks__option">
           <span id="stonks-size" className="stonks__muted">Candle size</span>
           <Toggle labelId="stonks-size" value={size} onChange={(key) => setOption({ size: key })}
@@ -110,6 +145,8 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
         <Toggle label="Chart style" value={candles ? 'candles' : 'line'} onChange={(key) => setOption({ style: key === 'line' ? null : key })}
           options={[{ key: 'line', text: 'Line' }, { key: 'candles', text: 'Candles' }]} />
       </div>
+
+      {range.custom && <CustomDates key={item.name} range={range} first={dateKey(item.first_trade_at)} last={dateKey(asOf)} setOption={setOption} />}
 
       {error && <p className="stonks__empty">{error}</p>}
       {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
@@ -176,7 +213,8 @@ function Picker({ items, picked }) {
 
 // The Stonks page (12/29): StonkCo's prices for every item they trade.
 // The picked item is in the address (/stonks/P-gold), with the chart's
-// options (?range=90d&size=8h&style=candles), so a chart can be shared.
+// options (?range=90d&size=8h&style=candles, or range=custom&from=…&to=…),
+// so a chart can be shared.
 function StonksPage() {
   const { data, error } = useResource(stonksResource);
   const { name } = useParams();
@@ -186,7 +224,9 @@ function StonksPage() {
   // chart.
   const picked = items.find((item) => item.name === name) ?? items.find((item) => item.name === START) ?? items[0];
 
-  const range = RANGES.find((r) => r.key === params.get('range')) ?? RANGES.find((r) => r.key === DEFAULT_RANGE);
+  // A custom range with missing or backwards dates falls back to 30d.
+  const range = (params.get('range') === CUSTOM && customRange(params.get('from'), params.get('to')))
+    || RANGES.find((r) => r.key === params.get('range')) || RANGES.find((r) => r.key === DEFAULT_RANGE);
   const fits = (key) => SIZES.some((s) => s.key === key) && picked && sizeFits(key, range, picked);
   const size = [params.get('size'), range.size, ...SIZES.map((s) => s.key)].find(fits) ?? range.size;
   const candles = params.get('style') === 'candles';
@@ -216,6 +256,9 @@ function StonksPage() {
             come directly from those transactions. By looking at the ratio of currency to materials in a barrel, we can
             calculate the price of an item at a higher resolution than each barrel shows. The big graph shows price over
             time and the small graph below it shows trade volume.
+          </p>
+          <p className="stonks__muted">
+            Hover/tap to see info at a given time. Use arrow keys to fine scrub through time.
           </p>
         </div>
         {error && <p className="stonks__empty">{error}</p>}

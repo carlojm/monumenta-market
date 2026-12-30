@@ -10,12 +10,14 @@ const json = (url) => fetch(url).then((res) => (res.ok ? res.json() : Promise.re
 export const stonksResource = createResource(() => json('/api/stonks'));
 
 // One chart per item, range and candle size, kept once loaded: going back
-// to one already seen shows it at once.
+// to one already seen shows it at once. A range is days back from the
+// newest trade (null for all of it), or a custom one's start and end.
 const charts = new Map();
-export function chartResource(name, size, days) {
-  const key = `${name}|${size}|${days ?? 'all'}`;
+export function chartResource(name, size, range) {
+  const span = range.custom ? { start: range.start, end: range.end } : range.days ? { days: range.days } : {};
+  const query = new URLSearchParams({ interval: size, ...span });
+  const key = `${name}|${query}`;
   if (!charts.has(key)) {
-    const query = new URLSearchParams({ interval: size, ...(days && { days }) });
     charts.set(key, createResource(() => json(`/api/stonks/${encodeURIComponent(name)}?${query}`)));
   }
   return charts.get(key);
@@ -40,6 +42,33 @@ export const SIZES = [
   { key: '1w', seconds: 7 * DAY },
 ];
 export const DEFAULT_RANGE = '30d';
+export const CUSTOM = 'custom';
+
+// Custom ranges are whole days in the reader's own time zone, kept in the
+// address as dates (?from=2026-11-01&to=2026-12-01, both days included).
+const pad = (n) => String(n).padStart(2, '0');
+export function dateKey(seconds) {
+  const d = new Date(seconds * 1000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+// Midnight starting a date, `after` days on (1: the midnight ending it).
+const midnight = (key, after = 0) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d + after).getTime() / 1000;
+};
+const isDate = (key) => /^\d{4}-\d{2}-\d{2}$/.test(key ?? '') && !Number.isNaN(midnight(key));
+
+// A custom range from the address's dates, or null when they're missing or
+// backwards. Its starting candle size suits its length, like the quick
+// ranges': hours for a week or so, a day each past four months.
+export function customRange(from, to) {
+  if (!isDate(from) || !isDate(to) || from > to) return null;
+  const start = midnight(from);
+  const end = midnight(to, 1);
+  const days = (end - start) / DAY;
+  const size = days <= 10 ? '1h' : days <= 45 ? '4h' : days <= 120 ? '8h' : '1d';
+  return { key: CUSTOM, custom: true, from, to, start, end, days, size };
+}
 
 // The server sends at most 2,000 candles (MAX_POINTS), and a handful is too
 // few to read as a chart, so a candle size only works for some ranges: a

@@ -324,7 +324,9 @@ export function listItems() {
 // the last `days` of them (counted back from the newest trade), or all, up
 // to MAX_POINTS (the newest; `trimmed` says some were left off). null if
 // there's no such item.
-export function itemChart(name, interval, days) {
+//   days: how far back from the newest trade; or span { start, end } (unix
+//   seconds, end not included) for a window of the reader's choosing
+export function itemChart(name, interval, days, span = null) {
   const { items, as_of: asOf } = listItems();
   const item = items.find((x) => x.name === name);
   if (!item) return null;
@@ -332,8 +334,9 @@ export function itemChart(name, interval, days) {
   const all = item.synthetic ? points(closesOf(name, interval))
     : view ? candlesOf(view.from, interval).map((d) => viewCandle(d, view.invert))
       : candlesOf(name, interval);
-  const from = days ? asOf - days * DAY : -Infinity;
-  const shown = all.filter((x) => x.t >= from);
+  const from = span ? span.start : days ? asOf - days * DAY : -Infinity;
+  const to = span ? span.end : Infinity;
+  const shown = all.filter((x) => x.t >= from && x.t < to);
   return {
     name, synthetic: item.synthetic, interval, as_of: asOf,
     trimmed: shown.length > MAX_POINTS, points: shown.slice(-MAX_POINTS),

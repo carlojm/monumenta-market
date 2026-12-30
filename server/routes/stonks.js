@@ -5,6 +5,7 @@
 //   GET /stonks                                   every item: price, change over a day, week and month
 //   GET /stonks/:name?interval=1d&days=30         one item's chart (interval: 1h 4h 8h 1d 1w;
 //                                                 days: how far back, or all of it)
+//   GET /stonks/:name?interval=4h&start=…&end=…   the same between two times (unix seconds)
 
 import express from 'express';
 import { INTERVALS, itemChart, listItems } from '../lib/stonks.js';
@@ -26,7 +27,16 @@ router.get('/stonks/:name', (req, res) => {
   if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
     return res.status(400).json({ error: 'days must be a whole number from 1 to 3650.' });
   }
-  const chart = itemChart(req.params.name, interval, days);
+  // A window: both ends, whole seconds, start first, ten years at most.
+  let span = null;
+  if (req.query.start !== undefined || req.query.end !== undefined) {
+    span = { start: Number(req.query.start), end: Number(req.query.end) };
+    if (!(Number.isInteger(span.start) && Number.isInteger(span.end) && span.start < span.end
+      && span.end - span.start <= 3650 * 86400)) {
+      return res.status(400).json({ error: 'start and end must be whole seconds, start first, ten years apart at most.' });
+    }
+  }
+  const chart = itemChart(req.params.name, interval, days, span);
   if (!chart) return res.status(404).json({ error: 'No such item.' });
   res.set('Cache-Control', KEEP).json(chart);
 });

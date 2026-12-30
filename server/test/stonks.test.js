@@ -96,6 +96,18 @@ test('days limits how far back, and bad requests say why', async () => {
   assert.equal((await as(null).get('/api/stonks/Thing?days=1.5')).status, 400);
 });
 
+test('start and end show a window, end not included', async () => {
+  const all = (await as(null).get('/api/stonks/Thing?interval=1h')).body.points;
+  const [start, end] = [all[1].t, all.at(-2).t];
+  const span = await as(null).get(`/api/stonks/Thing?interval=1h&start=${start}&end=${end}`);
+  assert.equal(span.status, 200, show(span));
+  assert.deepEqual(span.body.points.map((p) => p.t), all.slice(1, -2).map((p) => p.t));
+
+  assert.equal((await as(null).get(`/api/stonks/Thing?start=${start}`)).status, 400);
+  assert.equal((await as(null).get(`/api/stonks/Thing?start=${end}&end=${start}`)).status, 400);
+  assert.equal((await as(null).get('/api/stonks/Thing?start=1.5&end=9')).status, 400);
+});
+
 test('an exchange item shows as two hyper-currency views, and the item itself is hidden', async () => {
   addTrades([
     ['R2R3 Currency', T + 30 * H, 2, 10], // the first hour: only the price to open at
