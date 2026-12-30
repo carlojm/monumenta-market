@@ -23,9 +23,14 @@ const GROUPS = ['Currencies', 'Currency exchange', 'Materials', 'Delve materials
 const volumeUnit = (item) => (item.group === 'Currency exchange' ? null : item.currency);
 
 // An item's sprite, drawn at 2x its 16px pixels. Beside its name, so alt="".
-function ItemIcon({ item, size }) {
+// The list's (lazy) download as they scroll into view, not all 120 at once
+// ahead of the chart's data.
+function ItemIcon({ item, size, lazy = false }) {
   if (!item.icon) return <span className="stonks__icon" aria-hidden="true" />;
-  return <img className="stonks__icon" src={`/stonk-icons/${item.icon}`} alt="" width={size} height={size} />;
+  return (
+    <img className="stonks__icon" src={`/stonk-icons/${item.icon}`} alt="" width={size} height={size}
+      loading={lazy ? 'lazy' : undefined} decoding="async" />
+  );
 }
 const START = 'P-gold';
 
@@ -222,7 +227,7 @@ function Picker({ items, picked }) {
                 <li key={item.name}>
                   <Link to={{ pathname: `/stonks/${encodeURIComponent(item.name)}`, search: location.search }}
                     aria-current={item.name === picked.name ? 'page' : undefined} className="stonks__item">
-                    <ItemIcon item={item} size={24} />
+                    <ItemIcon item={item} size={24} lazy />
                     <span className="stonks__item-name">{itemLabel(item)}</span>
                     <span className="stonks__item-price">{formatPrice(item.price)}<Unit currency={item.currency} /></span>
                   </Link>

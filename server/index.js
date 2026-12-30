@@ -2,6 +2,7 @@ import { TEST_MODE } from './lib/env.js'; // first: settings (.env, or test mode
 import crypto from 'node:crypto';
 import express from 'express';
 import sharp from 'sharp';
+import compression from 'compression';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import path from 'path';
@@ -69,6 +70,15 @@ app.use(helmet({
       'upgrade-insecure-requests': null, // Fly already forces HTTPS, and this breaks local http tests
     },
   },
+}));
+// Responses go out gzipped when the browser accepts it (12/29): the site's
+// scripts, styles and API answers shrink by 70 to 90%. Not for the login
+// and admin routes, which carry account details: compressing a secret next
+// to text someone else controls can leak it through the size (the "BREACH"
+// attack), so those stay as they are.
+const PRIVATE_ROUTES = /^\/api\/(auth|admin)(\/|$)/;
+app.use(compression({
+  filter: (req, res) => !PRIVATE_ROUTES.test(req.path) && compression.filter(req, res),
 }));
 // Fly's health check (fly.toml) asks this every 30 seconds. Answering means
 // the app isn't frozen and can still read the database. Before the rate

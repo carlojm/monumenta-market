@@ -6,6 +6,7 @@ import {
   AboutPage, AccountPage, AdminPage, App, LanderPage, PrivacyPage, ReportPage, StonksPage, TermsPage,
 } from './lazyPages.js';
 import { setUpFrame } from './lib/frame.js';
+import { prefetchPages } from './lib/pageLoaders.js';
 import './index.css';
 import './App.css';
 
@@ -22,6 +23,7 @@ if (ios) {
 }
 
 setUpFrame();
+prefetchPages();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
