@@ -82,6 +82,7 @@
 /* An amount that switches to hyper when tapped (StonkAmount.jsx): plain
    text with a dotted underline, so it reads as something to press. */
 .stonk-amount {
+  position: relative; /* the outgoing figure is placed against the button while it leaves (popLayout) */
   display: inline-block;
   padding: 0;
   border: 0;

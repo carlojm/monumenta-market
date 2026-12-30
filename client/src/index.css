@@ -62,6 +62,7 @@ html {
      things, dusk for structure (borders). */
   --copper: #c17f5b; /* the art's midtones */
   --plum: #8f6e75; /* the art's shadows */
+  --match: oklch(0.68 0.09 355); /* search highlights: the sky fade's plum (below), apart from the gold of links */
   --dusk: #5e5569; /* darker shadows */
   /* Hairlines: the warm neutral with a hint of dusk (was #2b2823 alone;
      55% dusk on 12/29 was too loud). */

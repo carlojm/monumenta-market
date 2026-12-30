@@ -303,17 +303,20 @@
   margin-block-start: 0.125rem;
 }
 
-/* A tag the search or filter found: bolder, with a stronger tint. */
-.plot-card__tag--found {
+/* A tag the search or filter found: bolder, with a stronger tint (its own
+   color, or the search highlight's plum). Two classes, so it wins over a
+   plain chip's look (TagChips.css) whichever file loads last. */
+.plot-card__tags .plot-card__tag--found {
   font-weight: 600;
-  background: color-mix(in srgb, var(--tag-color, var(--accent)) 38%, transparent);
+  background: color-mix(in srgb, var(--tag-color, var(--match)) 38%, transparent);
   color: var(--text);
 }
 
-/* A tint of the accent, with the card's own text color: marks the words
-   without shouting over the rest. */
+/* A tint of the search highlight's plum (--match), with the card's own
+   text color: marks the words without shouting over the rest, and stands
+   apart from the gold of the links and buttons around it. */
 .plot-card mark {
-  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background-color: color-mix(in oklch, var(--match) 35%, transparent);
   color: var(--text);
   padding: 0 1px;
   border-radius: 2px;
