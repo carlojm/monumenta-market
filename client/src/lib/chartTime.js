@@ -22,3 +22,24 @@ export function hourTicks(from, to) {
     return newDay ? `${hourText(d)}\n${d.toLocaleString('en-US', { month: 'short', day: 'numeric' })}` : hourText(d);
   };
 }
+
+// Keeps a drawn chart's date labels inside it (`width` wide, labels in
+// `font`): one that would stick out past either end, centred on its tick,
+// is moved in just far enough to fit.
+const measure = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+export function keepLabelsIn(svg, width, font) {
+  if (!measure) return;
+  measure.font = font;
+  const axis = svg.querySelector('[aria-label="x-axis tick label"]');
+  if (!axis) return;
+  const shift = Number(/translate\(([-\d.]+)/.exec(axis.getAttribute('transform') ?? '')?.[1] ?? 0);
+  for (const text of axis.querySelectorAll('text')) {
+    const match = /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(text.getAttribute('transform') ?? '');
+    if (!match) continue;
+    const lines = text.querySelectorAll('tspan').length ? [...text.querySelectorAll('tspan')] : [text];
+    const half = Math.max(...lines.map((line) => measure.measureText(line.textContent).width)) / 2;
+    const x = Number(match[1]) + shift;
+    const fitted = Math.min(Math.max(x, half), width - half);
+    if (fitted !== x) text.setAttribute('transform', `translate(${fitted - shift},${match[2]})`);
+  }
+}

@@ -4,7 +4,7 @@ import * as Plot from '@observablehq/plot';
 import { shortDuration } from '../lib/visits';
 import { MAP_CATEGORIES, reportLabel } from '../lib/plots';
 import { statusAt, statusKind, stripColor } from '../lib/traffic';
-import { hourTicks, lowerAmPm } from '../lib/chartTime';
+import { hourTicks, keepLabelsIn, lowerAmPm } from '../lib/chartTime';
 import './StonkPlot.css';
 import './TrafficPlot.css';
 
@@ -255,6 +255,9 @@ function TrafficPlot({ bars, interval, metric, label, status = null, owners = fa
       frame.className = 'stonk-plot-frame';
       frame.append(withoutStyle(chart));
       if (status) frame.append(withoutStyle(drawStrip(status, width, xAxis, ends.at(-1), hatchId, margin)));
+      // The dates (under the bars, or under the strip) inside the card.
+      const style = getComputedStyle(box);
+      frame.querySelectorAll('svg').forEach((svg) => keepLabelsIn(svg, width, `${style.fontSize} ${style.fontFamily}`));
       const shown = box.querySelector(':scope > .stonk-plot-frame');
       const showing = `${metric}|${interval}|${bars.length}|${bars[0].t}|${bars.at(-1).t}`;
       const fresh = drawnIn.get(box) !== showing;

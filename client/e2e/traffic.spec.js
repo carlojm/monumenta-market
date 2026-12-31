@@ -210,3 +210,20 @@ test('visit length: the typical visit and the share in each group, once there ar
   await expect(page.locator('.visit-length__groups li')).toHaveText(['Under 1m0%', '1–5m100%', '5–15m0%', '15m+0%']);
   await expectNoProblems(page);
 });
+
+test('the heatmap scale: spread out or linear, from the map settings, remembered', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic');
+  await page.getByRole('button', { name: 'Map options' }).click();
+  const scale = page.getByRole('group', { name: 'Heatmap scale' });
+  await expect(scale.getByRole('button', { name: 'Spread out' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.map-board__note--line')).toHaveText('Quieter plots stand out more');
+  await scale.getByRole('button', { name: 'Linear' }).click();
+  await expect(page.locator('.map-board__note--line')).toHaveText('Colour follows the numbers directly');
+  expect(await page.evaluate(() => localStorage.getItem('map_heat_scale'))).toBe('linear');
+  // Not a heatmap (Reports, in the Map view): no scale.
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Map options' }).first().click();
+  await expect(page.getByRole('group', { name: 'Heatmap scale' })).toHaveCount(0);
+  await expectNoProblems(page);
+});

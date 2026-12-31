@@ -12,6 +12,7 @@ const KEYS = {
   icons: 'map_icons', // shop icons and guild tags in the squares (12/23)
 };
 const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status otherwise
+const SCALE_KEY = 'map_heat_scale'; // the heatmap's scale (12/31): 'linear', or log otherwise
 
 function read(key) {
   try {
@@ -34,6 +35,7 @@ let settings = {
   players: read(KEYS.players) !== 'off',
   icons: read(KEYS.icons) !== 'off',
   colorBy: read(COLORS_KEY) === 'visits' ? 'visits' : 'status',
+  heatScale: read(SCALE_KEY) === 'linear' ? 'linear' : 'log',
 };
 const listeners = new Set();
 
@@ -44,10 +46,11 @@ function subscribe(listener) {
 
 export const useMapSettings = () => useSyncExternalStore(subscribe, () => settings);
 
-// `name`: squares, players or icons (on or off), or colorBy.
+// `name`: squares, players or icons (on or off), colorBy or heatScale.
 export function setMapSetting(name, value) {
   settings = { ...settings, [name]: value };
   if (name === 'colorBy') write(COLORS_KEY, value);
+  else if (name === 'heatScale') write(SCALE_KEY, value);
   else write(KEYS[name], value ? 'on' : 'off');
   listeners.forEach((listener) => listener());
 }

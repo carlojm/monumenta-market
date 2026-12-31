@@ -3,7 +3,7 @@ import { AnimatePresence, m } from 'motion/react';
 import * as Plot from '@observablehq/plot';
 import { amountText, formatCount, formatPrice, hyperParts } from '../lib/stonks';
 import { Unit } from './StonkAmount';
-import { hourTicks, lowerAmPm } from '../lib/chartTime';
+import { hourTicks, keepLabelsIn, lowerAmPm } from '../lib/chartTime';
 import './StonkPlot.css';
 
 const PRICE_HEIGHT = 260;
@@ -209,6 +209,8 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
       const frame = document.createElement('div');
       frame.className = 'stonk-plot-frame';
       frame.append(withoutStyle(priceChart), withoutStyle(volume));
+      const style = getComputedStyle(box);
+      keepLabelsIn(volume, width, `${style.fontSize} ${style.fontFamily}`); // its dates inside the card
       const shown = box.querySelector(':scope > .stonk-plot-frame');
       const showing = `${seconds}|${candles}|${points.length}|${points[0].t}|${points.at(-1).t}`;
       const fresh = drawnIn.get(box) !== showing;

@@ -13,6 +13,7 @@ import WhatsNew from './components/WhatsNew';
 import TrafficList from './components/TrafficList';
 import TrafficChart from './components/TrafficChart';
 import { NO_TRAFFIC, heatColors, trafficListResource, trafficMatches } from './lib/traffic';
+import { useMapSettings } from './lib/mapSettings';
 import LayoutSwitch from './components/LayoutSwitch';
 import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
@@ -212,8 +213,9 @@ function App() {
   const trafficPlots = useMemo(() => (trafficSearch ? plots.filter((p) => trafficMatches(p, trafficSearch)) : plots),
     [plots, trafficSearch]);
   const trafficMatchIds = useMemo(() => (trafficSearch ? new Set(trafficPlots.map((p) => p.id)) : null), [trafficPlots, trafficSearch]);
-  const trafficHeat = useMemo(() => (trafficView ? heatColors(plots, trafficShown?.places, trafficSort) : null),
-    [trafficView, plots, trafficShown, trafficSort]);
+  const { heatScale } = useMapSettings();
+  const trafficHeat = useMemo(() => (trafficView ? heatColors(plots, trafficShown?.places, trafficSort, heatScale) : null),
+    [trafficView, plots, trafficShown, trafficSort, heatScale]);
 
   // "Show all" (12/23) holds for this search and these filters; a new one
   // starts again at the first 40 (PlotCards).

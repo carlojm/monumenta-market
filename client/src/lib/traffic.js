@@ -3,7 +3,7 @@
 // reader's own hours and days: their browser's time zone goes with each
 // request.
 import { createResource } from './resource';
-import { NO_VISITS_COLOR, heat } from './visits';
+import { NO_VISITS_COLOR, heat, heatShare } from './visits';
 import { cardNames, reportLabel } from './plots';
 import { timeAgo } from './reports';
 
@@ -81,14 +81,13 @@ export function trafficMatches(plot, search) {
 }
 
 // The heatmap in Traffic (12/31): each plot's colour for the list's range
-// and sort ('visits' or 'time'): plot id -> colour. On a log scale, so the
-// few busiest plots don't leave every other one looking empty. Nobody
-// came: the grey.
-export function heatColors(plots, places, by) {
+// and sort ('visits' or 'time'): plot id -> colour, on the map settings'
+// scale ('log' or 'linear', lib/visits.js heatShare). Nobody came: the grey.
+export function heatColors(plots, places, by, scale) {
   const field = by === 'time' ? 'seconds' : 'visits';
   const n = (plot) => places?.[plot.id]?.[field] ?? 0;
-  const top = Math.log1p(Math.max(0, ...plots.map(n)));
-  return new Map(plots.map((plot) => [plot.id, n(plot) && top ? heat(Math.log1p(n(plot)) / top) : NO_VISITS_COLOR]));
+  const top = Math.max(0, ...plots.map(n));
+  return new Map(plots.map((plot) => [plot.id, n(plot) && top ? heat(heatShare(n(plot), top, scale)) : NO_VISITS_COLOR]));
 }
 
 // The list's rows: every plot with its numbers (zero when nobody came),

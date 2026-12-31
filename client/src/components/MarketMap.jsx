@@ -25,7 +25,7 @@ import './MarketMap.css';
 // colour). The map is a heatmap while it's given, whatever the Mode.
 function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBeside = false, heatColors = null }) {
   // Shared with the settings panel (lib/mapSettings.js).
-  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy } = useMapSettings();
+  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy, heatScale } = useMapSettings();
   const { src } = useMapImage();
   const live = usePlayers();
   const { account } = useAccount();
@@ -39,7 +39,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBesi
         {showSquares && plots.map((plot) => {
           const dimmed = highlightIds && !highlightIds.has(plot.id);
           const matched = highlightIds && !dimmed;
-          const color = heatColors ? heatColors.get(plot.id) : heat ? heatColor(plot, most) : statusColor(plot);
+          const color = heatColors ? heatColors.get(plot.id) : heat ? heatColor(plot, most, heatScale) : statusColor(plot);
           return (
             <button
               key={plot.id}
@@ -123,6 +123,7 @@ const STEPS = `linear-gradient(to right, ${SCORE_STEPS.map((s, i) => {
 }).join(', ')})`;
 const HEAT = `linear-gradient(to right, ${HEAT_SCALE.join(', ')})`;
 const MODES = [['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]];
+const HEAT_SCALES = [['log', 'Spread out'], ['linear', 'Linear']];
 const QUIET = MAP_CATEGORIES.find((c) => c.key === 'quiet').color;
 
 const KEYS = {
@@ -193,7 +194,7 @@ const pickColors = (next) => setMapSetting('colorBy', next);
 // screen readers. Reads and changes the shared settings
 // (lib/mapSettings.js), so either place updates the map.
 export function MapSettings({ id, plots, withKey = false, fixed = false }) {
-  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy } = useMapSettings();
+  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy, heatScale } = useMapSettings();
   const { showing, dynmap } = useMapImage();
   const live = usePlayers();
   const me = useAccount().account?.name;
@@ -211,6 +212,19 @@ export function MapSettings({ id, plots, withKey = false, fixed = false }) {
               {colorBy === 'visits'
                 ? 'Plot overlay squares are colored based on Dynmap data fetched twice a minute'
                 : 'Plot overlay squares are colored based on player reported shop activity'}
+            </span>
+          </div>
+        </>
+      )}
+      {/* The heatmap's scale (12/31), whenever the squares are one. */}
+      {(fixed || colorBy === 'visits') && (
+        <>
+          <span className="map-board__label">Scale</span>
+          <div className="map-board__control">
+            <Switch label="Heatmap scale" value={heatScale} onChange={(v) => setMapSetting('heatScale', v)}
+              options={HEAT_SCALES} />
+            <span className="map-board__note map-board__note--line">
+              {heatScale === 'linear' ? 'Colour follows the numbers directly' : 'Quieter plots stand out more'}
             </span>
           </div>
         </>

@@ -51,10 +51,16 @@ export const NO_VISITS_COLOR = '#4a463f';
 export const heat = (t) => `oklch(${(0.42 + 0.46 * t).toFixed(3)} ${(0.09 + 0.09 * t).toFixed(3)} ${(40 + 45 * t).toFixed(1)})`;
 export const HEAT_SCALE = [0, 0.25, 0.5, 0.75, 1].map(heat); // the legend's gradient
 
-export function heatColor(plot, max) {
+// Where n sits between nothing and the most (max), 0 to 1, on the map
+// settings' heatmap scale (12/31): 'log' spreads the low end out, so the
+// few busiest plots don't leave the rest looking empty; 'linear' keeps
+// colour in step with the numbers (twice the visits, twice as far along).
+export const heatShare = (n, max, scale) => (scale === 'linear' ? n / max : Math.log1p(n) / Math.log1p(max));
+
+export function heatColor(plot, max, scale) {
   const n = plot.visits?.recent ?? 0;
   if (!n || !max) return NO_VISITS_COLOR;
-  return heat(Math.sqrt(n) / Math.sqrt(max));
+  return heat(heatShare(n, max, scale));
 }
 
 export const maxRecent = (plots) => Math.max(0, ...plots.map((p) => p.visits?.recent ?? 0));
