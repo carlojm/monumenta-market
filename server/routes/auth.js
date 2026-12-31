@@ -15,9 +15,14 @@ import {
   passwordProblem, publicAccount, refreshSession, startSession,
 } from '../lib/auth.js';
 import { accountHeadIfDue } from '../lib/heads.js';
+import { setVisitHistory, visitHistoryOn } from '../lib/visitLog.js';
 import { claimByIp, loginByIp, loginByName } from '../lib/rateLimits.js';
 
 const router = express.Router();
+
+// The account as the site sees it, with whether its visit history is on
+// (12/31, lib/visitLog.js; the account page's toggle).
+const accountJson = (account) => ({ ...publicAccount(account), visit_history: visitHistoryOn(account.uuid) });
 
 const findCode = db.prepare(`
   SELECT * FROM verify_codes
@@ -79,7 +84,7 @@ router.post('/claim', claimByIp, async (req, res) => {
   if (result.error) return res.status(400).json({ error: result.error });
   startSession(res, result.accountId);
   res.status(result.created ? 201 : 200).json({
-    account: publicAccount(getAccount.get(result.accountId)),
+    account: accountJson(getAccount.get(result.accountId)),
     created: result.created,
   });
 });
@@ -97,7 +102,7 @@ router.post('/login', loginByIp, loginByName, async (req, res) => {
   if (account.banned_at) return res.status(403).json({ error: 'This account has been banned.' });
 
   startSession(res, account.id);
-  res.json({ account: publicAccount(account) });
+  res.json({ account: accountJson(account) });
 });
 
 router.post('/logout', (req, res) => {
@@ -110,7 +115,7 @@ router.get('/me', (req, res) => {
   if (!req.account) return res.json({ account: null });
   refreshSession(req, res);
   accountHeadIfDue(req.account.id); // in the background: the next page load shows it
-  res.json({ account: publicAccount(req.account) });
+  res.json({ account: accountJson(req.account) });
 });
 
 // The logged-in account's comments, newest first, with the shop each is on
@@ -130,12 +135,22 @@ router.get('/me/comments', (req, res) => {
   res.json(myComments.all(req.account.id));
 });
 
+// Turns the account's visit history on or off (12/31). Body: { on }. Off
+// deletes the history and stops recording (lib/visitLog.js).
+router.put('/me/visit-history', (req, res) => {
+  if (!req.account) return res.status(401).json({ error: 'Not logged in' });
+  if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'on must be true or false' });
+  setVisitHistory(req.account.uuid, req.body.on);
+  res.json({ visit_history: req.body.on });
+});
+
 // Deletes the logged-in account. Body: { confirm_name } must match the
 // account's name. Their comments and votes stay but become Anonymous; their
 // sessions are removed. Staff log entries and mod log entries keep the name as
 // plain text, so history still says who made a change. Their page edits stay
 // in each page's history without a name; suggestions still waiting for review
-// are withdrawn.
+// are withdrawn. With { delete_visits: true }, their visit history is
+// deleted and no longer recorded too; otherwise it stays (12/31).
 const deleteAccount = db.transaction((accountId) => {
   db.prepare("UPDATE revisions SET status = 'withdrawn' WHERE author_id = ? AND status = 'pending'").run(accountId);
   db.prepare('UPDATE revisions SET author_id = NULL WHERE author_id = ?').run(accountId);
@@ -157,6 +172,7 @@ router.delete('/me', (req, res) => {
   if (typed !== req.account.name.toLowerCase()) {
     return res.status(400).json({ error: 'Type your Minecraft name exactly to confirm.' });
   }
+  if (req.body?.delete_visits === true) setVisitHistory(req.account.uuid, false);
   deleteAccount(req.account.id);
   endSession(req, res); // clears the cookie
   res.json({ deleted: true });

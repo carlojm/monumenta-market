@@ -6,21 +6,20 @@ import PageTitle from '../components/PageTitle';
 
 // Terms and Privacy (12/23): adapted from the 37signals policies
 // (github.com/basecamp/policies, CC BY 4.0, which asks for the credit line at
-// the end). Same reading column as About. Change LAST_UPDATED with any real
-// change to either text.
-const LAST_UPDATED = 'December 23, 2026';
+// the end). Same reading column as About. Each page has its own date
+// (`updated`): change it with any real change to that text.
 
 // Where questions and takedowns go: the Report a problem form.
 const Report = () => <Link to="/report">Report a problem</Link>;
 
-function LegalPage({ title, children }) {
+function LegalPage({ title, updated, children }) {
   return (
     <div className="page">
       <PageTitle name={title} />
       <Navbar />
       <main className="about-page">
         <h2>{title}</h2>
-        <p className="about-page__muted">Last updated: {LAST_UPDATED}</p>
+        <p className="about-page__muted">Last updated: {updated}</p>
         {children}
         <hr />
         <p className="about-page__muted">
@@ -35,7 +34,7 @@ function LegalPage({ title, children }) {
 
 export function TermsPage() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" updated="December 23, 2026">
       <p>
         Thank you for using the Monumenta Market Directory / Lofy. This is a free fan project run by one person, not a company, and
         it is not affiliated with Team Monumenta, Mojang or Minecraft. These terms keep things fair for everyone who uses it.
@@ -136,10 +135,11 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy">
+    <LegalPage title="Privacy policy" updated="December 30, 2026">
       <p>
-        The site is built to know as little about you as possible. You can browse without an account. There are no ads, no
-        analytics and no tracking, and we never sell your data.
+        The site is built to know as little about you as possible. You can browse without an account. There are no ads and
+        no analytics or tracking of how you use the site, and we never sell your data. In the game, we keep a history of
+        visits to the market island (see Players on the map).
       </p>
 
       <h3>What we collect and why</h3>
@@ -174,9 +174,21 @@ export function PrivacyPage() {
 
       <h4>Players on the map</h4>
       <p>
-        The map can show players who are on the market island right now, from Monumenta's public Dynmap. We don't store
-        where players have been. We count how many players visit each plot per day, without recording who. Follow
-        mode and the Open Shop I'm In buttons take your position from the same data.
+        The map can show players who are on the market island right now, from Monumenta's public Dynmap. Follow mode and
+        the Open Shop I'm In buttons take your position from the same data.
+      </p>
+      <p>
+        We also keep a history of visits to the market. Every 30 seconds, we note which plot each player on the island is
+        standing in. Each visit is stored with the player's UUID, the plot, and when the visit started and ended. We keep
+        this history indefinitely.
+      </p>
+      <p>
+        Visit stats on the site only show aggregate totals, such as how many people visited a shop. They never show who.
+        If you are signed in with a linked account, you can see your own visit history data.
+      </p>
+      <p>
+        To opt out, turn off visit history on your account page. Your visit history is deleted and your visits are no
+        longer recorded for the aggregate data. Without an account, use <Report />.
       </p>
 
       <h4>In your browser</h4>
@@ -191,6 +203,7 @@ export function PrivacyPage() {
         they can review them, and keep a private log of changes and comments that shows who made them. Only the admin sees
         emails left on problem reports.
       </p>
+      <p>Your visit history is shown only to you. The admin can access it in the database, as with all data the site keeps.</p>
       <p>We use a few services to run the site:</p>
       <ul>
         <li><strong>Fly.io</strong> hosts the site and its database in the United States.</li>
@@ -198,7 +211,10 @@ export function PrivacyPage() {
           <strong>Cloudflare R2</strong> stores uploaded images, player heads and database backups. Your browser loads
           images from it.
         </li>
-        <li><strong>Mojang</strong> is asked for player names and skins by our server using your UUID.</li>
+        <li>
+          <strong>Mojang</strong> is asked for player names and skins by our server using your UUID, and for the UUID of
+          each player seen on the market island, using their name.
+        </li>
         <li>
           <strong>Monumenta's Dynmap</strong> is where our server gets the map image and the players on the island. Your
           browser never contacts it.
@@ -226,6 +242,10 @@ export function PrivacyPage() {
           Your edits stay in each shop's history, with your name removed. Suggestions still waiting for review are withdrawn.
         </li>
         <li>The moderators' private log keeps your name on past changes, and a copy of comments you posted or deleted.</li>
+        <li>
+          Your visit history is deleted and your visits stop being recorded if you decide to opt out before account
+          deletion.
+        </li>
       </ul>
       <p>
         Nightly backups are kept for 30 days, and one a month is kept for a year, so deleted data can remain in backups for

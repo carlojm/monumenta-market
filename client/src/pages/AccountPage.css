@@ -438,6 +438,33 @@
 }
 
 /* Delete account */
+.account-visits {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.account-visits .account-note {
+  margin-block: 0.4rem 0;
+}
+
+/* A checkbox with its words beside it (12/31). Two classes, so it beats
+   .account-form label's column inside the delete form. */
+.account-check.account-check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start; /* the box beside the first line when the words wrap */
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.account-check input {
+  flex: none;
+  margin: 0.2em 0 0;
+  accent-color: var(--accent);
+}
+
 .account-delete {
   margin-top: 2rem;
   padding-top: 1.25rem;

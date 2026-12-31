@@ -144,6 +144,31 @@ export function createSchema() {
     );
   `);
 
+  // Visit history (12/31, lib/visitLog.js): each visit to a plot, or to the
+  // island as a whole, by player UUID. Never names. Kept indefinitely; a
+  // player who opts out (people.opted_out_at) has their visits deleted and
+  // isn't recorded again. Times are unix seconds; `seconds` is the time
+  // actually seen there (30 a sample), which can be less than end - start
+  // when a short gap joined one visit. `own`: the visitor ran the shop then.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS people (
+      id INTEGER PRIMARY KEY,
+      uuid TEXT NOT NULL UNIQUE,               -- 32 hex digits, no dashes
+      opted_out_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS visits (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+      place TEXT NOT NULL,                     -- a plot id, or '_island'
+      start INTEGER NOT NULL,
+      end INTEGER NOT NULL,
+      seconds INTEGER NOT NULL,
+      own INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS visits_place ON visits(place, start);
+    CREATE INDEX IF NOT EXISTS visits_person ON visits(person_id, place, start);
+  `);
+
   // The Dynmap map image (12/23, lib/dynmapMap.js): each saved image, newest
   // last. checked_at moves on each daily run, even when nothing changed.
   db.exec(`

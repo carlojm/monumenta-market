@@ -11,6 +11,9 @@
 // dropped when the day (UTC) changes. A restart forgets them, so someone
 // already counted that day could be counted again.
 //
+// The visit history (who, by UUID, lib/visitLog.js) is fed from the same
+// samples.
+//
 // Everything is counted twice: with the shop's owner and maintainers (_all)
 // and without them (building in your own shop isn't foot traffic). The site
 // shows the version without.
@@ -20,7 +23,9 @@
 // player visiting on three days counts three times there.
 
 import db from '../db/init.js';
+import { TEST_MODE } from './env.js';
 import { onPlayersPolled, playersEnabled } from './livePlayers.js';
+import { recordVisits } from './visitLog.js';
 
 const SAMPLE_MS = Number(process.env.VISITS_SAMPLE_MS) || 30_000; // tests sample faster
 const SAMPLE_SECONDS = 30; // what one sample counts for, however often tests take them
@@ -75,6 +80,13 @@ let today = null;
 let seen = new Map(); // plot id -> Set of lower-case names seen there today (memory only)
 let lastSample = 0; // when the last sample was taken (ms)
 
+// The visit history's clock. Tests sample many times a second, so there
+// (VISITS_TEST_CLOCK) each sample is 30 seconds after the last, from now.
+const testClock = TEST_MODE && process.env.VISITS_TEST_CLOCK === '1';
+let testSamples = 0;
+const clockStart = Date.now();
+const visitClock = () => (testClock ? new Date(clockStart + testSamples++ * SAMPLE_SECONDS * 1000) : new Date());
+
 // One sample: counts who's standing where right now.
 export const sampleVisits = db.transaction((players, now = new Date()) => {
   const day = dayOf(now);
@@ -85,11 +97,13 @@ export const sampleVisits = db.transaction((players, now = new Date()) => {
   }
   const plots = plotsWithPeople.all();
   const counts = new Map(); // plot id -> numbers to add
+  const seenNow = []; // for the visit history (lib/visitLog.js)
   for (const player of players) {
     const plot = plotAt(plots, player.x, player.z);
-    if (!plot) continue;
     const name = player.name.toLowerCase();
-    const own = runsIt(plot, name);
+    const own = plot ? runsIt(plot, name) : false;
+    seenNow.push({ name: player.name, plot: plot?.id ?? null, own });
+    if (!plot) continue;
     const c = counts.get(plot.id) ?? { plot: plot.id, day, visitors: 0, seconds: 0, visitors_all: 0, seconds_all: 0 };
     const here = seen.get(plot.id) ?? new Set();
     c.seconds_all += SAMPLE_SECONDS;
@@ -106,6 +120,7 @@ export const sampleVisits = db.transaction((players, now = new Date()) => {
     addDay.run(c);
     addTotal.run(c);
   }
+  return seenNow;
 });
 
 // Samples on the live list's polls, at most once every 30 seconds: the
@@ -117,7 +132,7 @@ export function startPlotVisits() {
   onPlayersPolled((players) => {
     if (Date.now() - lastSample < SAMPLE_MS - 1000) return;
     lastSample = Date.now();
-    sampleVisits(players);
+    recordVisits(sampleVisits(players), visitClock());
   });
 }
 
