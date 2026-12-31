@@ -610,9 +610,12 @@ dialog.plot-detail__dialog:focus {
    it's never slower than switching instantly. A CSS animation runs when an
    element is created, and the card is made anew for each shop (its key,
    App.jsx). Parts that arrive later (comments, history) fade in the same
-   way. Not while the layout switch morphs the page: that's its own fade. */
+   way. data-fade is set once, when the card is made (App.jsx's cardShown),
+   and not while the layout switch morphs the page (that's its own fade):
+   a rule that started matching after the switch would fade the open card
+   again, a flicker. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-switching]) .plot-detail__sheet--inline > * {
+  [data-fade] .plot-detail__sheet--inline > * {
     animation: card-swap 0.15s ease-out backwards;
   }
 }

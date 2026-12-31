@@ -116,6 +116,9 @@ function App() {
     const pane = el.closest('section');
     if (pane) pane.scrollTop = 0;
     lastOpened.current = el.dataset.plotId;
+    // The new shop fades in (PlotDetail.css), unless the layout switch is
+    // morphing the page. Set here, once, so it never turns on later.
+    if (!('switching' in document.documentElement.dataset)) el.dataset.fade = '';
   }, []);
   const listBack = useCallback((el) => {
     if (!el || !lastOpened.current) return;

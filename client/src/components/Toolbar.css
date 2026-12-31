@@ -138,6 +138,13 @@
   padding-top: 0.5rem;
 }
 
+/* Optical alignment (12/30): a pill's round end only touches the left edge
+   at its middle, so a chip lined up exactly with the search box looks
+   further right. Pulled 2px left, it looks lined up. */
+.filters__chips {
+  margin-inline-start: -2px;
+}
+
 .filters__chip {
   display: inline-flex;
   flex: none;
