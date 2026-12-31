@@ -36,6 +36,15 @@
   padding-block-start: 4px; /* on the name's line */
 }
 
+/* Quiet links, like the shop card's See traffic: muted, white on hover. */
+.traffic-chart__links a {
+  color: var(--text-muted);
+}
+
+.traffic-chart__links a:hover {
+  color: var(--text);
+}
+
 /* A row of figures, each with a small muted label over it. */
 .traffic-chart__stats {
   display: flex;
@@ -55,27 +64,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Range at the start, then (the whole market) Inside shops | Whole
-   island; Maintainers and Time | Visitors together at the end. */
+/* The options: two rows, both from the start (TrafficChart.jsx). */
 .traffic-chart__options {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.traffic-chart__options > :last-child {
-  margin-inline-start: auto;
-}
-
-.traffic-chart__view {
-  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
 
-/* Narrow: one control per row, its buttons sharing the width. */
+.traffic-chart__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Maintainers' eye beside its word. */
+.traffic-chart__eye {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Narrow: Range and Area each take the width, their buttons sharing it;
+   Time | Visitors takes what Maintainers leaves. */
 @container (max-width: 30rem) {
-  .traffic-chart__options > * {
+  .traffic-chart__options,
+  .traffic-chart__row {
+    align-self: stretch;
+  }
+
+  .traffic-chart__row:not(.traffic-chart__row--view) > .chart-toggle {
     flex-basis: 100%;
   }
 
@@ -88,12 +106,11 @@
     padding: 0 6px;
   }
 
-  /* Maintainers keeps its own width; Time | Visitors takes the rest of the row. */
-  .traffic-chart__view > .chart-toggle:last-child {
+  .traffic-chart__row--view > .chart-toggle:first-child {
     flex: 1;
   }
 
-  .traffic-chart__view > .chart-toggle:not(:last-child) button {
+  .traffic-chart__row--view > .chart-toggle:not(:first-child) button {
     padding: 0 12px;
   }
 
@@ -148,10 +165,18 @@
   background-image: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.45) 0 1.5px, transparent 1.5px 4px);
 }
 
-/* Busiest times and Visit length, folded away under the chart until
-   opened, closer to each other than to the chart. */
+/* Busiest times and Visit length, folded away under a hairline until
+   opened, 8px apart; each one's content 12px under its title, which says
+   what it covers ("Last 4 weeks") in muted text at the end. */
+.traffic-chart__patterns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
 .traffic-chart__more summary {
-  inline-size: fit-content;
   cursor: pointer;
   color: var(--text-muted);
 }
@@ -162,8 +187,10 @@
 
 .traffic-chart__more[open] summary {
   margin-block-end: 12px;
+  color: var(--text);
 }
 
-.traffic-chart__more + .traffic-chart__more {
-  margin-block-start: -8px;
+.traffic-chart__meta {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
 }

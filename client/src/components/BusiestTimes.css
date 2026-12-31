@@ -30,7 +30,7 @@
 }
 
 .busiest__grid thead th {
-  block-size: 20px;
+  block-size: 16px;
   padding: 0;
   font-weight: 400;
   text-align: start;
@@ -64,7 +64,7 @@
 }
 
 .busiest__grid tbody td {
-  block-size: 14px;
+  block-size: 12px;
   padding: 0;
   border-radius: 2px;
   background: color-mix(in oklch, var(--text) 5%, transparent);

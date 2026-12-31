@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LazyMotion, MotionConfig } from 'motion/react';
+import { Eye, EyeClosed } from 'lucide-react';
 import { ChartToggle } from './ChartToggle';
 import TrafficPlot from './TrafficPlot';
 import BusiestTimes from './BusiestTimes';
 import VisitLength from './VisitLength';
 import { useResource } from '../lib/resource';
-import { RANGES, RANGE_TEXT, stripColor, trafficChartResource, trafficLine } from '../lib/traffic';
+import { NO_TRAFFIC, RANGES, RANGE_TEXT, stripColor, trafficChartResource, trafficLine, trafficWeekResource, weekSpan } from '../lib/traffic';
 import { MAP_CATEGORIES, cardNames } from '../lib/plots';
 import { shortDuration } from '../lib/visits';
 import './TrafficChart.css';
@@ -18,7 +19,6 @@ const METRICS = [{ key: 'time', text: 'Time' }, { key: 'visits', text: 'Visitors
 const STRIP_KEY = MAP_CATEGORIES.filter((c) => c.key !== 'quiet');
 // The whole market's chart: inside the plots only, or anywhere on the island.
 const AREAS = [{ key: '_shops', text: 'Inside shops' }, { key: '_island', text: 'Whole island' }];
-const OWNERS = [{ key: 'owners', text: 'Maintainers' }];
 
 // Traffic's chart card (12/31), laid out like the Stonks page's: the name,
 // its totals for the range, the options, then the bars. `plot`: the picked
@@ -38,6 +38,18 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
   const totals = places?.[place];
   // The island's visits have no owners: everyone there is a visitor.
   const canOwn = place !== '_island';
+  // What the two fold-outs cover ("Last 4 weeks"), said once on each
+  // title line, once their data is in.
+  const { data: week } = useResource(weekOpen || lengthOpen ? trafficWeekResource(place) : NO_TRAFFIC);
+  const span = week && week.days >= 7 ? weekSpan(week.days) : null;
+  const meta = span && <span className="traffic-chart__meta">{span[0].toUpperCase() + span.slice(1)}</span>;
+  // Maintainers: one button with an open or closed eye, like the map's
+  // Show buttons, so on and off read at a glance.
+  const OwnersIcon = owners ? Eye : EyeClosed;
+  const ownersOption = [{
+    key: 'owners',
+    text: <span className="traffic-chart__eye"><OwnersIcon size={14} aria-hidden="true" />Maintainers</span>,
+  }];
   const { data, error } = useResource(trafficChartResource(place, range));
   // While a new chart loads, the last one stays up (so the new one can
   // sweep in over it, as on the Stonks page). React's "adjusting state
@@ -72,14 +84,17 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
             <div><dt>{range === '24h' ? 'Visitors' : 'Visits'}</dt><dd>{(totals?.visits ?? 0).toLocaleString('en')}</dd></div>
           </dl>
 
+          {/* Two rows, both from the start: what's counted (range, and
+              where, for the whole market), then what the bars show. */}
           <div className="traffic-chart__options">
-            <ChartToggle label="Range" options={RANGE_OPTIONS} value={range} onChange={onRange} />
-            {!plot && <ChartToggle label="Area" options={AREAS} value={area} onChange={setArea} />}
-            {/* What the bars show, together at the end (one row on phones). */}
-            <div className="traffic-chart__view">
-              {/* One button, pressed while the owners show. */}
-              {canOwn && <ChartToggle label="Maintainers" options={OWNERS} value={owners ? 'owners' : null} onChange={() => setOwners((o) => !o)} />}
+            <div className="traffic-chart__row">
+              <ChartToggle label="Range" options={RANGE_OPTIONS} value={range} onChange={onRange} />
+              {!plot && <ChartToggle label="Area" options={AREAS} value={area} onChange={setArea} />}
+            </div>
+            <div className="traffic-chart__row traffic-chart__row--view">
               <ChartToggle label="Chart shows" options={METRICS} value={metric} onChange={onMetric} />
+              {/* One button, pressed while the owners show. */}
+              {canOwn && <ChartToggle label="Maintainers" options={ownersOption} value={owners ? 'owners' : null} onChange={() => setOwners((o) => !o)} />}
             </div>
           </div>
 
@@ -105,14 +120,17 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
             </ul>
           )}
           {!error && !chart && <div className="traffic-chart__empty" />}
-          <details className="traffic-chart__more" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
-            <summary>Busiest times</summary>
-            {weekOpen && <BusiestTimes place={place} metric={metric} />}
-          </details>
-          <details className="traffic-chart__more" onToggle={(e) => setLengthOpen(e.currentTarget.open)}>
-            <summary>Visit length</summary>
-            {lengthOpen && <VisitLength place={place} />}
-          </details>
+          {/* The usual patterns, under a hairline: apart from the chart. */}
+          <div className="traffic-chart__patterns">
+            <details className="traffic-chart__more" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
+              <summary>Busiest times{weekOpen && meta}</summary>
+              {weekOpen && <BusiestTimes place={place} metric={metric} />}
+            </details>
+            <details className="traffic-chart__more" onToggle={(e) => setLengthOpen(e.currentTarget.open)}>
+              <summary>Visit length{lengthOpen && meta}</summary>
+              {lengthOpen && <VisitLength place={place} />}
+            </details>
+          </div>
         </section>
       </MotionConfig>
     </LazyMotion>

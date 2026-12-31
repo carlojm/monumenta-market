@@ -57,3 +57,11 @@
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+
+/* Narrow: the four groups in two rows of two, lined up. */
+@container (max-width: 30rem) {
+  .visit-length__groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

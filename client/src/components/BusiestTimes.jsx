@@ -89,8 +89,8 @@ function BusiestTimes({ place, metric }) {
       </table>
       <p className="busiest__line">
         {hover
-          ? `${dayName(hover.d, 'long')} ${hourName(hover.h)}: ${text(grid[hover.d][hover.h])} on average in the ${span}`
-          : `Busiest: ${dayName(top.d, 'long')} ${hourName(top.h)}, ${text(top.n)} on average in the ${span}`}
+          ? `${dayName(hover.d, 'long')} ${hourName(hover.h)}: ${text(grid[hover.d][hover.h])} on average`
+          : `Busiest: ${dayName(top.d, 'long')} ${hourName(top.h)}, ${text(top.n)} on average`}
       </p>
     </div>
   );

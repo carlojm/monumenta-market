@@ -1,5 +1,5 @@
 import { useResource } from '../lib/resource';
-import { trafficWeekResource, weekSpan } from '../lib/traffic';
+import { trafficWeekResource } from '../lib/traffic';
 import { heat, shortDuration } from '../lib/visits';
 import './VisitLength.css';
 
@@ -37,7 +37,7 @@ function VisitLength({ place }) {
   return (
     <div className="visit-length">
       <p className="visit-length__line">
-        Typical visit: {lengthText(median)}, from {visits.toLocaleString('en')} visits in the {weekSpan(data.days)}
+        Typical visit: {lengthText(median)}, from {visits.toLocaleString('en')} visits
       </p>
       <div className="visit-length__bar" aria-hidden="true">
         {GROUPS.map((g, i) => groups[i] > 0 && (

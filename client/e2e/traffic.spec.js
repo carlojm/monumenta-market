@@ -181,9 +181,9 @@ test('busiest times: a week of hours, folded away until opened', async ({ browse
   const grid = page.getByRole('table', { name: /Busiest times, visitors per hour on average, last 10 days/ });
   await expect(grid.locator('tbody tr')).toHaveCount(7);
   await expect(grid.locator('thead th')).toHaveCount(24);
-  await expect(page.locator('.busiest__line')).toHaveText(/^Busiest: \w+day \d+[ap]m, [\d.]+ visitors? on average in the last 10 days$/);
+  await expect(page.locator('.busiest__line')).toHaveText(/^Busiest: \w+day \d+[ap]m, [\d.]+ visitors? on average$/);
   await grid.locator('td[style*="oklch"]').first().hover();
-  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day \d+[ap]m: [\d.]+ visitors? on average in the last 10 days$/);
+  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day \d+[ap]m: [\d.]+ visitors? on average$/);
   // A finger dragged across the grid: its events all go to the first
   // square, but the square under it is the one picked, and stays picked.
   const cells = grid.locator('tbody td');
@@ -215,7 +215,7 @@ test('visit length: the typical visit and the share in each group, once there ar
   db.close();
   await page.goto('/traffic/corridors-3');
   await page.getByText('Visit length', { exact: true }).click();
-  await expect(page.locator('.visit-length__line')).toHaveText(/^Typical visit: 1m 30s, from 12 visits in the last \d+ (days|weeks)$/);
+  await expect(page.locator('.visit-length__line')).toHaveText('Typical visit: 1m 30s, from 12 visits');
   await expect(page.locator('.visit-length__groups li')).toHaveText(['Under 1m0%', '1–5m100%', '5–15m0%', '15m+0%']);
   await expectNoProblems(page);
 });
