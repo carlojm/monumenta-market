@@ -5,6 +5,7 @@ import Footer from '../components/Footer';
 import Navbar from '../components/Navbar';
 import YourEdits from '../components/YourEdits';
 import { loadMyComments } from '../lib/myActivity';
+import { forget, loadOnce } from '../lib/loadOnce';
 import { useAccount } from '../lib/account';
 import { formatDate, timeAgo } from '../lib/reports';
 import { displayName } from '../lib/plots';
@@ -286,13 +287,15 @@ const COMMENTS_PAGE = 10; // 12/21: was 20; ten at a time reads easier
 
 // The logged-in account's comments. Each links to its plot's card; deleting
 // asks for confirmation inline. Mounted when its section first opens, so the
-// list loads then (useState's initializer, no effect), with Suspense inside.
+// list loads then (lib/loadOnce.js, no effect), with Suspense inside.
 function YourComments() {
-  const [first] = useState(() => loadMyComments());
+  const [first] = useState(() => loadOnce('comments', loadMyComments));
   return (
-    <Suspense fallback={<p className="account-note">Loading…</p>}>
-      <CommentList first={first} />
-    </Suspense>
+    <div ref={forget('comments')}>
+      <Suspense fallback={<p className="account-note">Loading…</p>}>
+        <CommentList first={first} />
+      </Suspense>
+    </div>
   );
 }
 

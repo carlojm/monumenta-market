@@ -20,6 +20,12 @@ test.beforeAll(() => {
 
 const rows = (page) => page.locator('.traffic__cards > li');
 const stats = (row) => row.locator('.plot-card__stats dd');
+// Starts the page on 24h (the default is 30d, 1/1; this file's visits are
+// all from today, before the log's first full day, so daily ranges show
+// only the older counts). A range picked later still sticks.
+const on24h = (page) => page.addInitScript(() => {
+  if (!localStorage.getItem('map_heat_range')) localStorage.setItem('map_heat_range', '24h');
+});
 const metric = (page, name) => page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name });
 
 test('Traffic | Map only shows only in Map, Traffic first; the list ranks by the chart\'s Time | Visitors; a name opens the plot', async ({ browser }) => {
@@ -31,6 +37,11 @@ test('Traffic | Map only shows only in Map, Traffic first; the list ranks by the
   await expect(page, 'Map opens on Traffic').toHaveURL(/\/traffic$/);
   await expect(page.getByRole('navigation', { name: 'View' }).getByRole('link')).toHaveText(['Traffic', 'Map only']);
   await expect(page.getByRole('link', { name: 'Traffic' })).toHaveAttribute('aria-current', 'page');
+
+  // It starts on 30 days (the heatmap's range, 1/1); this test reads 24h.
+  const range = page.getByRole('group', { name: 'Range', exact: true });
+  await expect(range.getByRole('button', { name: '30d' })).toHaveAttribute('aria-pressed', 'true');
+  await range.getByRole('button', { name: '24h' }).click();
 
   // Visitors (different people) for 24h, busiest first, ranked, the
   // number it's ranked by first.
@@ -109,6 +120,7 @@ test('Traffic | Map only shows only in Map, Traffic first; the list ranks by the
 
 test("Traffic's address opens the Map layout", async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/market');
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await page.goto('/traffic');
@@ -125,6 +137,7 @@ test("a shop's chart has its reported status as a strip, with a key, in words fo
   db.prepare("INSERT INTO reports (plot_id, shop_id, activity, lock, created_at) VALUES ('corridors-1', ?, 'active', 'locked', datetime('now', '-3 days'))").run(shop);
   db.close();
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/traffic/corridors-1');
   await expect(page.locator('.traffic-plot__strip')).toBeVisible();
   await expect(page.locator('.traffic-chart__key')).toHaveText(/Reported\s*Active\s*Locked\s*Inactive/);
@@ -145,6 +158,7 @@ test('the whole market: Inside shops or Whole island; Maintainers stacks the sho
   visit.run(51, 'corridors-1', now - 3000, now - 2400, 600, 1); // the owner
   db.close();
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/traffic');
   const area = page.getByRole('group', { name: 'Area' });
   await expect(area.getByRole('button', { name: 'Inside shops' })).toHaveAttribute('aria-pressed', 'true');
@@ -174,6 +188,7 @@ test('busiest times: a week of hours, folded away until opened', async ({ browse
   visit.run(61, 'corridors-1', now - 3 * 3600, now - 3 * 3600 + 300, 300, 0);
   db.close();
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/traffic/corridors-1');
   const more = page.getByText('Busiest times', { exact: true });
   await expect(page.locator('.busiest__grid')).toHaveCount(0);
@@ -204,6 +219,7 @@ test('busiest times: a week of hours, folded away until opened', async ({ browse
 
 test('visit length: the typical visit and the share in each group, once there are enough', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/traffic/corridors-2');
   await page.getByText('Visit length', { exact: true }).click();
   await expect(page.locator('.visit-length__note')).toHaveText('Too few visits yet to tell');
@@ -222,6 +238,7 @@ test('visit length: the typical visit and the share in each group, once there ar
 
 test('the heatmap scale: log, sqrt or linear, from the map settings, remembered', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.goto('/traffic');
   await page.getByRole('button', { name: 'Map options' }).click();
   const scale = page.getByRole('group', { name: 'Heatmap scale' });
@@ -244,7 +261,7 @@ test("the heatmap's range: Traffic's range, in the map settings too, remembered;
   const heatRange = page.getByRole('group', { name: 'Heatmap range' });
   const chartRange = page.getByRole('group', { name: 'Range', exact: true });
   await expect(heatRange.getByRole('button')).toHaveText(['24h', '7d', '30d', '90d', 'Lifetime']);
-  await expect(heatRange.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(heatRange.getByRole('button', { name: '30d' })).toHaveAttribute('aria-pressed', 'true');
   // Either one moves both.
   await heatRange.getByRole('button', { name: '7d' }).click();
   await expect(chartRange.getByRole('button', { name: '7d' })).toHaveAttribute('aria-pressed', 'true');
@@ -270,6 +287,7 @@ test("the heatmap's range: Traffic's range, in the map settings too, remembered;
 
 test("the layout switch's animation lands on Traffic, not Map only first", async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
+  await on24h(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();

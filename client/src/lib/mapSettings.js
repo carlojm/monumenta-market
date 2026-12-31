@@ -16,7 +16,7 @@ const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status oth
 const SCALE_KEY = 'map_heat_scale'; // the heatmap's scale (12/31): 'sqrt' or 'linear', or log otherwise
 const SCALES = ['log', 'sqrt', 'linear'];
 // The heatmap's range (12/31), the same one as Traffic's chart and list:
-// '24h' (the default), '7d', '30d', '90d' or 'all'.
+// '24h', '7d', '30d' (the default, 1/1), '90d' or 'all'.
 const RANGE_KEY = 'map_heat_range';
 
 function read(key) {
@@ -41,7 +41,7 @@ let settings = {
   icons: read(KEYS.icons) !== 'off',
   colorBy: read(COLORS_KEY) === 'visits' ? 'visits' : 'status',
   heatScale: SCALES.includes(read(SCALE_KEY)) ? read(SCALE_KEY) : 'log',
-  range: RANGES.includes(read(RANGE_KEY)) ? read(RANGE_KEY) : '24h',
+  range: RANGES.includes(read(RANGE_KEY)) ? read(RANGE_KEY) : '30d',
 };
 const listeners = new Set();
 
