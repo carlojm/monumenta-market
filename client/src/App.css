@@ -235,16 +235,40 @@
   animation-duration: 120ms;
 }
 
+/* The map's key and settings (12/31) move on their own, the same way: in
+   the map's picture they were scaled with it, the old and new text
+   stretched over each other. Named the same under the map and beside it
+   (Map only), they move between the two. */
+.map-board {
+  view-transition-name: market-map-board;
+}
+
+::view-transition-group(market-map-board) {
+  overflow: clip;
+}
+
+::view-transition-old(market-map-board),
+::view-transition-new(market-map-board) {
+  inline-size: auto;
+  block-size: auto;
+}
+
+::view-transition-old(market-map-board) {
+  animation-duration: 120ms;
+}
+
 /* A panel that leaves or arrives (:only-child: it has no picture on the
    other side) takes turns with the one that moves (12/29), so they never
    overlap: it leaves quickly, before the other slides over its place, and
    arrives only once the other has slid out of the way. */
 ::view-transition-old(market-map-pane):only-child,
+::view-transition-old(market-map-board):only-child,
 ::view-transition-old(market-list-pane):only-child {
   animation-duration: 100ms;
 }
 
 ::view-transition-new(market-map-pane):only-child,
+::view-transition-new(market-map-board):only-child,
 ::view-transition-new(market-list-pane):only-child {
   animation-duration: 180ms;
   animation-delay: 160ms;
@@ -325,7 +349,8 @@
     padding: 1.25rem 2rem;
   }
 
-  .app-main__map .market-map {
+  .app-main__map .market-map,
+  .app-main__map .map-board {
     max-width: min(100%, calc(60svh * 0.875));
   }
 
@@ -347,7 +372,8 @@
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   }
 
-  .app-main[data-layout='map'] .app-main__map .market-map {
+  .app-main[data-layout='map'] .app-main__map .market-map,
+  .app-main[data-layout='map'] .app-main__map .map-board {
     max-width: min(100%, calc(min(100svh - 10rem, 72svh) * 0.875));
   }
 

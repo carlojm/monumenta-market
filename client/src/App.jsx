@@ -13,7 +13,7 @@ import WhatsNew from './components/WhatsNew';
 import TrafficList from './components/TrafficList';
 import TrafficChart from './components/TrafficChart';
 import { NO_TRAFFIC, heatColors, trafficListResource, trafficMatches } from './lib/traffic';
-import { useMapSettings } from './lib/mapSettings';
+import { setMapSetting, useMapSettings } from './lib/mapSettings';
 import LayoutSwitch from './components/LayoutSwitch';
 import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
@@ -31,6 +31,9 @@ import { displayName } from './lib/plots';
 
 // How long typing has to pause before the search runs (see `searchText`).
 const SEARCH_PAUSE_MS = 260;
+
+// Traffic's range is the heatmap's (lib/mapSettings.js).
+const pickRange = (range) => setMapSetting('range', range);
 
 function App() {
   // The plots and the tag list load when the page first shows (lib/resource.js).
@@ -78,7 +81,16 @@ function App() {
   // Traffic (12/31): the Map layout's other side (Map | Traffic), its own
   // address too: /traffic, and /traffic/:place for one plot's numbers.
   const { place: trafficPlace } = useParams();
-  const trafficView = location.pathname === '/traffic' || location.pathname.startsWith('/traffic/');
+  const atTraffic = location.pathname === '/traffic' || location.pathname.startsWith('/traffic/');
+  // A layout pick that goes into or out of Traffic (pickLayout): where it's
+  // going, 'traffic' or 'market', until the address gets there. React Router
+  // makes the address change in a transition (low priority), so without
+  // this the layout switch's animation would catch the page in between
+  // (Map only, then Traffic a moment later). Cleared once the address
+  // arrives (adjusting state while rendering, no effect).
+  const [switchingTo, setSwitchingTo] = useState(null);
+  if (switchingTo && (switchingTo === 'traffic') === atTraffic) setSwitchingTo(null);
+  const trafficView = switchingTo ? switchingTo === 'traffic' : atTraffic;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   // List | Both | Map (12/29): which panels show. Read once from this
   // browser (the state initializer), saved again on each pick. A lander
@@ -97,15 +109,27 @@ function App() {
       setLayout(next);
       saveLayout(next);
       // Map opens on Traffic (12/31); Map only is its other tab.
-      if (next === 'map' && !trafficView) navigate('/traffic');
-      if (trafficView && next !== 'map') navigate('/market');
+      if (next === 'map' && !trafficView) {
+        setSwitchingTo('traffic');
+        navigate('/traffic');
+      }
+      if (trafficView && next !== 'map') {
+        setSwitchingTo('market');
+        navigate('/market');
+      }
     };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
     // Marked while it runs, so a list the switch brings back doesn't also
     // roll its cards in (lib/rollIn.js): the panel's fade is enough.
     const root = document.documentElement;
     root.dataset.switching = '';
-    document.startViewTransition(() => flushSync(apply)).finished.finally(() => delete root.dataset.switching);
+    // After drawing, lists that size their batch by their columns
+    // (PlotCards) are told to measure now: the new picture is taken as this
+    // returns, before their resize observers would report.
+    document.startViewTransition(() => {
+      flushSync(apply);
+      document.dispatchEvent(new Event('layoutswitch'));
+    }).finished.finally(() => delete root.dataset.switching);
   };
   // Where the page was scrolled to when a card opened, to go back to.
   const listScroll = useRef(0);
@@ -208,13 +232,16 @@ function App() {
   // What's new: the kinds of update the Show menu picked.
   const [kinds, setKinds] = useState(ALL_KINDS);
   // Traffic: the list's range, sort and search, and its numbers. Kept here,
-  // as the map's heatmap follows them too. While a range loads for the
-  // first time, the last one's numbers stay (React's "adjusting state while
-  // rendering" pattern, no effect needed). Nothing loads outside Traffic.
-  const [trafficRange, setTrafficRange] = useState('24h');
+  // as the map's heatmap follows them too. The range is the map's saved one
+  // (12/31), so the heatmap's Range and Traffic's move together. While a
+  // range loads for the first time, the last one's numbers stay (React's
+  // "adjusting state while rendering" pattern, no effect needed). They load
+  // in Traffic, and wherever the map shows its heatmap.
+  const { heatScale, range: trafficRange, colorBy } = useMapSettings();
   const [trafficSort, setTrafficSort] = useState('visits');
   const [trafficQuery, setTrafficQuery] = useState('');
-  const traffic = useResource(trafficView ? trafficListResource(trafficRange) : NO_TRAFFIC);
+  const mapHeat = !trafficView && layout !== 'list' && colorBy === 'visits';
+  const traffic = useResource(trafficView || mapHeat ? trafficListResource(trafficRange) : NO_TRAFFIC);
   const [trafficShown, setTrafficShown] = useState(traffic.data);
   if (traffic.data && traffic.data !== trafficShown) setTrafficShown(traffic.data);
   const trafficPlot = plots.find((p) => p.id === trafficPlace) ?? null;
@@ -222,12 +249,15 @@ function App() {
   const trafficPlots = useMemo(() => (trafficSearch ? plots.filter((p) => trafficMatches(p, trafficSearch)) : plots),
     [plots, trafficSearch]);
   const trafficMatchIds = useMemo(() => (trafficSearch ? new Set(trafficPlots.map((p) => p.id)) : null), [trafficPlots, trafficSearch]);
-  const { heatScale } = useMapSettings();
   // Traffic's map has a Mode of its own, starting on Visitors (its
   // heatmap), so the saved one (often Reports) doesn't hide it.
   const [trafficMode, setTrafficMode] = useState('visits');
-  const trafficHeat = useMemo(() => (trafficView ? heatColors(plots, trafficShown?.places, trafficSort, heatScale) : null),
-    [trafficView, plots, trafficShown, trafficSort, heatScale]);
+  // The heatmap's colours: by Traffic's sort there, by visitors elsewhere.
+  // Until the first numbers come, none (the map has its 30-day colours).
+  const trafficHeat = useMemo(() => {
+    if (trafficView) return heatColors(plots, trafficShown?.places, trafficSort, heatScale);
+    return mapHeat && trafficShown ? heatColors(plots, trafficShown.places, 'visits', heatScale) : null;
+  }, [trafficView, mapHeat, plots, trafficShown, trafficSort, heatScale]);
 
   // How many cards "Show more" (12/31) has brought into the list, for this
   // search and these filters; a new one starts again at the first batch
@@ -310,7 +340,7 @@ function App() {
       sort={trafficSort} query={trafficQuery} onQuery={setTrafficQuery}
       data={trafficShown} loading={!traffic.data && !traffic.error} error={traffic.error}
       chart={(
-        <TrafficChart plot={trafficPlot} range={trafficRange} onRange={setTrafficRange} metric={trafficSort} onMetric={setTrafficSort}
+        <TrafficChart plot={trafficPlot} range={trafficRange} onRange={pickRange} metric={trafficSort} onMetric={setTrafficSort}
           places={trafficShown?.places} />
       )} />
   ) : <MapSettings id="map-settings" plots={plots} withKey />;

@@ -11,7 +11,8 @@
 /* Desktop: shrink the map so the whole island fits in the window height
    (224 x 256 image, so width = height * 0.875). */
 @media (min-width: 900px) {
-  .market-map {
+  .market-map,
+  .map-board {
     max-width: min(100%, calc((100svh - 8rem) * 0.875));
   }
 }
@@ -106,7 +107,8 @@
 
 /* --- The board under the map (12/23, MapBoard): the key and an options
    button on one line, and the options (who's online last) folding open. Same
-   width as the map; small, muted type; everything on a 4px rhythm. --- */
+   width as the map (each width rule for the map names the board too);
+   small, muted type; everything on a 4px rhythm. --- */
 .map-board {
   max-width: 500px;
   margin: 0 auto;

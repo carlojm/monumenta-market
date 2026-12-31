@@ -176,15 +176,22 @@ function PlotCards({ rows, shownCount, onShowMore, searchResults, tagMatches, ta
   // How many columns the cards are in (PlotCards.css), for the batch size.
   const [columns, setColumns] = useState(1);
   // The list itself, for Show more's focus, its columns (a ResizeObserver,
-  // as its width changes), and its roll-in (lib/rollIn.js).
+  // as its width changes), and its roll-in (lib/rollIn.js). A layout switch
+  // (App) asks for the columns at once: its view transition pictures the
+  // new layout before the observer reports, and Both to List showed Both's
+  // 15 cards in 3 columns, then jumped to 45 as it ended.
   const attachList = useCallback((list) => {
     listRef.current = list;
     const stop = rollIn(list);
-    const observer = new ResizeObserver(() => setColumns(columnsOf(list)));
+    const measure = () => setColumns(columnsOf(list));
+    const measureNow = () => flushSync(measure);
+    const observer = new ResizeObserver(measure);
     observer.observe(list);
+    document.addEventListener('layoutswitch', measureNow);
     return () => {
       stop();
       observer.disconnect();
+      document.removeEventListener('layoutswitch', measureNow);
       listRef.current = null;
     };
   }, []);

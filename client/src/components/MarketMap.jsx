@@ -10,6 +10,7 @@ import { XAERO_DATE, setMapSource, useMapImage } from '../lib/mapImage';
 import { timeAgo } from '../lib/reports';
 import { HEAT_SCALE, NO_VISITS_COLOR, heatColor, maxRecent } from '../lib/visits';
 import { MAP_CATEGORIES, SCORE_STEPS, displayName, ringColor, statusColor } from '../lib/plots';
+import { RANGES, RANGE_TEXT } from '../lib/traffic';
 import './MarketMap.css';
 
 // `highlightIds`: the plots that match the search and filters (null = all).
@@ -127,6 +128,8 @@ const STEPS = `linear-gradient(to right, ${SCORE_STEPS.map((s, i) => {
 const HEAT = `linear-gradient(to right, ${HEAT_SCALE.join(', ')})`;
 const MODES = [['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]];
 const HEAT_SCALES = [['log', 'Log'], ['sqrt', 'Sqrt'], ['linear', 'Linear']];
+// Traffic's ranges (24h ... Lifetime).
+const HEAT_RANGES = RANGES.map((key) => [key, RANGE_TEXT[key]]);
 const QUIET = MAP_CATEGORIES.find((c) => c.key === 'quiet').color;
 
 const KEYS = {
@@ -198,7 +201,7 @@ const pickColors = (next) => setMapSetting('colorBy', next);
 // screen readers. Reads and changes the shared settings
 // (lib/mapSettings.js), so either place updates the map.
 export function MapSettings({ id, plots, withKey = false, mode }) {
-  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy: savedMode, heatScale } = useMapSettings();
+  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy: savedMode, heatScale, range } = useMapSettings();
   // Traffic's own Mode, or the saved one.
   const colorBy = mode?.value ?? savedMode;
   const onMode = mode?.onChange ?? pickColors;
@@ -218,9 +221,15 @@ export function MapSettings({ id, plots, withKey = false, mode }) {
             : 'Plot overlay squares are colored based on player reported shop activity'}
         </span>
       </div>
-      {/* The heatmap's scale (12/31), whenever the squares are one. */}
+      {/* The heatmap's range and scale (12/31), whenever the squares are
+          one. The range is Traffic's too (App). */}
       {colorBy === 'visits' && (
         <>
+          <span className="map-board__label">Range</span>
+          <div className="map-board__control">
+            <Switch label="Heatmap range" value={range} onChange={(v) => setMapSetting('range', v)}
+              options={HEAT_RANGES} />
+          </div>
           <span className="map-board__label">Heatmap</span>
           <div className="map-board__control">
             <Switch label="Heatmap scale" value={heatScale} onChange={(v) => setMapSetting('heatScale', v)}

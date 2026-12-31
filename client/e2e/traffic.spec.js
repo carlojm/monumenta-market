@@ -236,3 +236,62 @@ test('the heatmap scale: log, sqrt or linear, from the map settings, remembered'
   await expect(page.getByRole('group', { name: 'Heatmap scale' })).toHaveCount(0);
   await expectNoProblems(page);
 });
+
+test("the heatmap's range: Traffic's range, in the map settings too, remembered; the map's heatmap follows it outside Traffic", async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic');
+  await page.getByRole('button', { name: 'Map options' }).click();
+  const heatRange = page.getByRole('group', { name: 'Heatmap range' });
+  const chartRange = page.getByRole('group', { name: 'Range', exact: true });
+  await expect(heatRange.getByRole('button')).toHaveText(['24h', '7d', '30d', '90d', 'Lifetime']);
+  await expect(heatRange.getByRole('button', { name: '24h' })).toHaveAttribute('aria-pressed', 'true');
+  // Either one moves both.
+  await heatRange.getByRole('button', { name: '7d' }).click();
+  await expect(chartRange.getByRole('button', { name: '7d' })).toHaveAttribute('aria-pressed', 'true');
+  await chartRange.getByRole('button', { name: '90d' }).click();
+  await expect(heatRange.getByRole('button', { name: '90d' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('map_heat_range'))).toBe('90d');
+
+  // Both, Visitors: the squares are coloured by the range's visits, so
+  // corridors-1 (visited today) isn't "no visits" grey, and changing the range
+  // reloads the numbers.
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Both', exact: true }).click();
+  await page.getByRole('button', { name: 'Map options' }).click();
+  await page.getByRole('group', { name: 'Color squares by' }).getByRole('button', { name: 'Visitors' }).click();
+  await expect(heatRange.getByRole('button', { name: '90d' })).toHaveAttribute('aria-pressed', 'true');
+  const square = page.locator('.market-map__plot[aria-label$="(corridors-1)"]');
+  await expect.poll(() => square.evaluate((el) => el.style.getPropertyValue('--plot-color'))).not.toBe('#4a463f');
+  const loaded = page.waitForRequest((r) => r.url().includes('/api/traffic?range=24h'));
+  await heatRange.getByRole('button', { name: '24h' }).click();
+  await loaded;
+  await expectNoProblems(page);
+});
+
+test("the layout switch's animation lands on Traffic, not Map only first", async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/market');
+  await expect(page.locator('.plot-card__open').first()).toBeVisible();
+  // What the page is when the View Transition takes its "after" picture.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => start(() => {
+      update();
+      window.afterSwitch = {
+        chart: !!document.querySelector('.traffic-chart'),
+        mode: document.querySelector('[role="group"][aria-label="Mode"] [aria-pressed="true"]')?.getAttribute('aria-label'),
+      };
+    });
+  });
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.afterSwitch)).toEqual({ chart: true, mode: 'Visitors' });
+  await expect(page).toHaveURL(/\/traffic$/);
+
+  // And back out: List, with no Traffic left in the picture.
+  await page.evaluate(() => { window.afterSwitch = null; });
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.afterSwitch?.chart)).toBe(false);
+  await expect(page).toHaveURL(/\/market$/);
+  await expectNoProblems(page);
+});

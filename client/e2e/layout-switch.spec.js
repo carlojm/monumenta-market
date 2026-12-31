@@ -176,3 +176,24 @@ test('with motion on: the cards roll in and end up shown; the switch still lands
   await expect.poll(() => cards.nth(0).evaluate((li) => getComputedStyle(li).opacity), 'cards shown again').toBe('1');
   await expectNoProblems(page);
 });
+
+test("Both to List: the switch's after picture already has List's cards, so the list doesn't shrink mid-animation", async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/market');
+  await pick(page, 'Both');
+  const cards = page.locator('.app-main__rows .plot-cards > li');
+  await expect(cards, "Both: one column's batch").toHaveCount(15);
+  // How many cards there are when the View Transition takes its picture.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => start(() => {
+      update();
+      window.atPicture = document.querySelectorAll('.app-main__rows .plot-cards > li').length;
+    });
+  });
+  await pick(page, 'List');
+  await expect(cards, "List: three columns' batch").toHaveCount(45);
+  expect(await page.evaluate(() => window.atPicture)).toBe(45);
+  await expectNoProblems(page);
+});
