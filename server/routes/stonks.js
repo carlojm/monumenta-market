@@ -1,7 +1,7 @@
 // server/routes/stonks.js
 //
-// The Stonks page's data (12/29), mounted at /api. Read-only for now;
-// StonkCo's daily upload comes next.
+// The Stonks page's data (12/29), mounted at /api. StonkCo's uploads are
+// in stonkUpload.js.
 //   GET /stonks                                   every item: price, change over a day, week and month
 //   GET /stonks/:name?interval=1d&days=30         one item's chart (interval: 1h 4h 8h 1d 1w;
 //                                                 days: how far back, or all of it)

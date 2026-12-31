@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Palette, Search } from 'lucide-react';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -74,9 +74,30 @@ function Change({ value, than }) {
   return text && <span className="stonks__change">{text} vs {than}</span>;
 }
 
+// The candles' and volume bars' colors (1/1): gold and copper, the site's
+// own, or green and red, for those used to them from other charts. The
+// palette button under the chart steps through them. A link's own
+// (?colors=green) comes first, so a shared chart looks the same; without
+// one, the last one picked in this browser. Gold, the default, stays out of
+// the address, like the other options. Down candles stay hollow and sold bars below the line
+// in both, so neither rests on color alone.
+const SCHEMES = [
+  { key: 'gold', text: 'gold and copper' },
+  { key: 'green', text: 'green and red' },
+];
+const SCHEME_KEY = 'stonk_colors';
+
+function readScheme() {
+  try {
+    return SCHEMES.find((s) => s.key === localStorage.getItem(SCHEME_KEY)) ?? SCHEMES[0];
+  } catch {
+    return SCHEMES[0]; // storage blocked: the default
+  }
+}
+
 // The picked item: its price and week, the chart's options, the chart, and
 // a way to the shops selling it.
-function ItemChart({ item, asOf, range, size, candles, setOption }) {
+function ItemChart({ item, asOf, range, size, candles, colors, setOption }) {
   const { data, error } = useResource(chartResource(item.name, size, range));
   // While a new chart loads, the last one stays up (so the new one can
   // sweep in over it, StonkPlot), its candle size going with it. Kept in
@@ -90,6 +111,18 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   // the hover card's numbers with them. Kept when another item is picked.
   const [hyper, setHyper] = useState(false);
   const toggleHyper = () => setHyper((h) => !h);
+  const [saved, setSaved] = useState(readScheme);
+  const scheme = SCHEMES.find((s) => s.key === colors) ?? saved;
+  const nextScheme = () => {
+    const next = SCHEMES[(SCHEMES.indexOf(scheme) + 1) % SCHEMES.length];
+    setSaved(next);
+    setOption({ colors: next === SCHEMES[0] ? null : next.key });
+    try {
+      localStorage.setItem(SCHEME_KEY, next.key);
+    } catch {
+      // storage blocked: kept for this visit only
+    }
+  };
   const seconds = SIZES.find((s) => s.key === (chart?.interval ?? size)).seconds;
   // Custom starts as the window already shown, to change from there.
   const pickRange = (key) => {
@@ -111,7 +144,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   const volumeSummary = `Volume, ${rangeText(range)}: bought ${formatCount(bought)}, sold ${formatCount(sold)}`;
 
   return (
-    <section className="stonks__chart" aria-labelledby="stonks-item">
+    <section className={`stonks__chart stonks__chart--${scheme.key}`} aria-labelledby="stonks-item">
       <div className="stonks__head">
         <h3 id="stonks-item">
           <ItemIcon item={item} size={32} />
@@ -154,8 +187,8 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
           <Toggle labelId="stonks-size" value={size} onChange={(key) => setOption({ size: key })}
             options={SIZES.map((s) => ({ key: s.key, disabled: !sizeFits(s.key, range, item) }))} />
         </div>
-        <Toggle label="Chart style" value={candles ? 'candles' : 'line'} onChange={(key) => setOption({ style: key === 'line' ? null : key })}
-          options={[{ key: 'line', text: 'Line' }, { key: 'candles', text: 'Candles' }]} />
+        <Toggle label="Chart style" value={candles ? 'candles' : 'line'} onChange={(key) => setOption({ style: key === 'candles' ? null : key })}
+          options={[{ key: 'candles', text: 'Candles' }, { key: 'line', text: 'Line' }]} />
       </div>
 
       {/* The date row opens and closes rather than pushing the chart down at
@@ -181,12 +214,20 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       )}
       {!error && !chart && <div className="stonk-plot-box" />}
 
-      {/* What the volume bars' colors mean, and where the numbers come from. */}
+      {/* What the colors mean, the colors' button, and where the numbers
+          come from. */}
       <div className="stonks__foot">
-        <ul className="stonks__legend" aria-hidden="true">
-          <li className="stonks__legend-bought">Bought</li>
-          <li className="stonks__legend-sold">Sold</li>
-        </ul>
+        <div className="stonks__key">
+          <ul className="stonks__legend" aria-hidden="true">
+            <li className="stonks__legend-bought">Bought</li>
+            <li className="stonks__legend-sold">Sold</li>
+            {candles && <li className="stonks__legend-quiet">No trades</li>}
+          </ul>
+          <button type="button" className="stonks__colors" onClick={nextScheme}
+            aria-label={`Colors: ${scheme.text}`} title={`Colors: ${scheme.text}`}>
+            <Palette size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
         {asOf && <span className="stonks__muted">Last updated {updatedText(asOf)}</span>}
       </div>
     </section>
@@ -271,7 +312,7 @@ function Picker({ items, picked }) {
 
 // The Stonks page (12/29): StonkCo's prices for every item they trade.
 // The picked item is in the address (/stonks/P-gold), with the chart's
-// options (?range=90d&size=8h&style=candles, or range=custom&from=…&to=…),
+// options (?range=90d&size=8h&style=line&colors=green, or range=custom&from=…&to=…),
 // so a chart can be shared.
 function StonksPage() {
   const { data, error } = useResource(stonksResource);
@@ -287,7 +328,9 @@ function StonksPage() {
     || RANGES.find((r) => r.key === params.get('range')) || RANGES.find((r) => r.key === DEFAULT_RANGE);
   const fits = (key) => SIZES.some((s) => s.key === key) && picked && sizeFits(key, range, picked);
   const size = [params.get('size'), range.size, ...SIZES.map((s) => s.key)].find(fits) ?? range.size;
-  const candles = params.get('style') === 'candles';
+  // Candles unless the link says line (1/1, StonkCo's pick; older links'
+  // style=candles still reads the same).
+  const candles = params.get('style') !== 'line';
   // Options are kept in the address without adding to the history.
   const setOption = (changes) => setParams((next) => {
     for (const [key, value] of Object.entries(changes)) {
@@ -344,7 +387,7 @@ function StonksPage() {
         {error && <p className="stonks__empty">{error}</p>}
         {picked && (
           <div className="stonks__layout">
-            <ItemChart item={picked} asOf={data.as_of} range={range} size={size} candles={candles} setOption={setOption} />
+            <ItemChart item={picked} asOf={data.as_of} range={range} size={size} candles={candles} colors={params.get('colors')} setOption={setOption} />
             <Picker items={items} picked={picked} />
           </div>
         )}

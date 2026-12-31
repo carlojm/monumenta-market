@@ -38,6 +38,15 @@ export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&a
 // How wide a line of text draws, in pixels (Pango, through sharp, with the
 // same fonts), for placing what comes after it: SVG can't say "just after
 // this text" itself.
+// How far a text's first ink sits right of where it's drawn (a glyph's side
+// bearing): subtract it to line the ink up with an edge.
+export async function inkLeft(text, size, weight = 400, family = SANS) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(size * (text.length + 2))}" height="${size * 2}">
+  <text x="${size}" y="${size * 1.5}" font-family="${family}" font-weight="${weight}" font-size="${size}">${esc(text)}</text></svg>`;
+  const { info } = await sharp(Buffer.from(svg)).trim({ background: '#00000000', threshold: 0 }).toBuffer({ resolveWithObject: true });
+  return -info.trimOffsetLeft - size;
+}
+
 export async function textWidth(text, size, weight = 400, family = SANS) {
   const markup = `<span font_family="${family}" font_weight="${weight}" font_size="${Math.round(size * 768)}">${esc(text)}</span>`;
   const { width } = await sharp({ text: { text: markup, dpi: 96, rgba: true } }).metadata();

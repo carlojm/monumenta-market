@@ -3,7 +3,7 @@
 // that have their own preview: a Stonks chart, with its image. Every other
 // page keeps index.html's own title.
 import { listItems } from '../lib/stonks.js';
-import { OPTION_KEYS, formatPrice, itemLabel } from './stonks.js';
+import { OPTION_KEYS } from './stonks.js';
 
 // Attribute-safe text.
 const attr = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,23 +23,22 @@ export function pageMeta(pathname, query, origin) {
     // The newest trade's time: a new day's trades make a new address, so
     // chat apps don't keep showing yesterday's image.
     keep.set('v', String(asOf));
-    const label = itemLabel(item);
-    // No description: the image shows the change, range and date.
+    // Only the small site name over the image (1/1): the image itself says
+    // the item, price, change, range and date, big. No title, no description.
     return {
       site: 'lofy x StonkCo',
-      title: `${label} ${formatPrice(item.price)}${item.currency ?? ''}`,
-      tab: label,
       image: `${origin}/og/stonks/${encodeURIComponent(name)}.png?${keep}`,
     };
   }
   return null;
 }
 
-// index.html with a preview's tags added (and its title as the tab's).
+// index.html with a preview's tags added. Its <title> comes out: with no
+// og:title, chat apps fall back to it, and the page sets its own tab title
+// once it loads (PageTitle), so only those apps ever read it.
 export function withMeta(html, meta) {
   const tags = [
     ['og:site_name', meta.site],
-    ['og:title', meta.title],
     ['og:image', meta.image],
     ['og:image:width', '1200'],
     ['og:image:height', '630'],
@@ -47,6 +46,6 @@ export function withMeta(html, meta) {
   // Discord and others show a big image only with this.
   tags.push('<meta name="twitter:card" content="summary_large_image">');
   return html
-    .replace(/<title>[^<]*<\/title>/, `<title>${attr(meta.tab)} | lofy</title>`)
+    .replace(/\s*<title>[^<]*<\/title>/, '')
     .replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
 }
