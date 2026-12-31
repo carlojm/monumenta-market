@@ -3,6 +3,7 @@ import { AnimatePresence, m } from 'motion/react';
 import * as Plot from '@observablehq/plot';
 import { amountText, formatCount, formatPrice, hyperParts } from '../lib/stonks';
 import { Unit } from './StonkAmount';
+import { hourTicks, lowerAmPm } from '../lib/chartTime';
 import './StonkPlot.css';
 
 const PRICE_HEIGHT = 260;
@@ -13,9 +14,9 @@ const MARGIN = { marginLeft: 0, marginRight: 56, marginTop: 8 };
 
 const date = (t) => new Date(t * 1000);
 // A candle's time in the tooltip: hours for candles shorter than a day.
-const timeText = (t, seconds) => date(t).toLocaleString('en-US', seconds < 86400
+const timeText = (t, seconds) => lowerAmPm(date(t).toLocaleString('en-US', seconds < 86400
   ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-  : { month: 'short', day: 'numeric', year: 'numeric' });
+  : { month: 'short', day: 'numeric', year: 'numeric' }));
 
 // Plot puts a small <style> in each chart, and the site's security rules
 // (style-src 'self') block inline styles, so it comes out before the chart
@@ -163,7 +164,9 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
   const draw = useCallback((box) => {
     if (!box) return undefined;
     const middle = (d) => date(d.t + seconds / 2);
-    const x = { domain: [date(points[0].t), date(points.at(-1).t + seconds)], label: null };
+    const domain = [date(points[0].t), date(points.at(-1).t + seconds)];
+    const tickFormat = hourTicks(...domain); // "7pm" on short ranges (lib/chartTime.js)
+    const x = { domain, label: null, ...(tickFormat && { tickFormat }) };
     const render = () => {
       const width = box.clientWidth;
       // A pixel's gap between candles, unless they're too thin to spare it.

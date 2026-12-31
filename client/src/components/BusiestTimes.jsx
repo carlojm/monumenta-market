@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useResource } from '../lib/resource';
-import { trafficWeekResource } from '../lib/traffic';
+import { trafficWeekResource, weekSpan } from '../lib/traffic';
 import { heat, shortDuration } from '../lib/visits';
+import { hourText } from '../lib/chartTime';
 import './BusiestTimes.css';
 
 // The reader's first day of the week (0 is Sunday), from their language
@@ -20,7 +21,7 @@ const DAYS = Array.from({ length: 7 }, (_, i) => (START + i) % 7);
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 // January 4, 2026 was a Sunday.
 const dayName = (d, weekday) => new Date(Date.UTC(2026, 0, 4 + d)).toLocaleDateString('en-US', { weekday, timeZone: 'UTC' });
-const hourName = (h) => new Date(Date.UTC(2026, 0, 4, h)).toLocaleTimeString('en-US', { hour: 'numeric', timeZone: 'UTC' });
+const hourName = (h) => hourText(new Date(2026, 0, 4, h)); // "7pm"
 
 const visitorsText = (n) => `${n.toLocaleString('en', { maximumFractionDigits: 1 })} ${n === 1 ? 'visitor' : 'visitors'}`;
 const timeText = (s) => (s < 60 ? `${s}s` : shortDuration(s));
@@ -44,13 +45,20 @@ function BusiestTimes({ place, metric }) {
   for (const d of DAYS) for (const h of HOURS) if (grid[d][h] > top.n) top = { d, h, n: grid[d][h] };
   if (!top.n) return <p className="busiest__note">No visits in the last 4 weeks</p>;
 
-  const span = data.days >= 27.5 ? 'last 4 weeks' : `last ${Math.floor(data.days)} days`;
+  const span = weekSpan(data.days);
   // The map's heatmap colours (lib/visits.js), so busy looks the same everywhere.
   const color = (n) => (n ? heat(n / top.n) : undefined);
-  const over = (e) => {
-    const cell = e.target.closest('td[data-d]');
-    setHover(cell ? { d: Number(cell.dataset.d), h: Number(cell.dataset.h) } : null);
+  // The square under the pointer. Found by position, not by the event's
+  // target: a finger dragged across the grid keeps sending its events to
+  // the square it first touched.
+  const pick = (e) => {
+    const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest('td[data-d]');
+    if (cell) setHover({ d: Number(cell.dataset.d), h: Number(cell.dataset.h) });
+    else if (e.pointerType === 'mouse') setHover(null);
   };
+  // A mouse leaving puts the summary back; a lifted finger leaves its
+  // square picked, to read.
+  const leave = (e) => { if (e.pointerType === 'mouse') setHover(null); };
 
   return (
     <div className="busiest">
@@ -65,7 +73,7 @@ function BusiestTimes({ place, metric }) {
             ))}
           </tr>
         </thead>
-        <tbody onPointerOver={over} onPointerLeave={() => setHover(null)}>
+        <tbody onPointerDown={pick} onPointerMove={pick} onPointerLeave={leave}>
           {DAYS.map((d) => (
             <tr key={d}>
               <th scope="row"><abbr title={dayName(d, 'long')}>{dayName(d, 'short')}</abbr></th>

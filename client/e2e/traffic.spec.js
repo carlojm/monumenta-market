@@ -153,7 +153,6 @@ test('the whole market: Inside shops or Whole island; Maintainers stacks the sho
   await owners.click();
   await expect(owners).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.traffic-plot__own rect').first(), 'one bar, or two if the visit crosses the hour').toBeVisible();
-  await expect(page.locator('.traffic-chart__key').first()).toHaveText(/Visitors\s*Maintainers/);
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Maintainers/);
   await expectNoProblems(page);
 });
@@ -173,10 +172,41 @@ test('busiest times: a week of hours, folded away until opened', async ({ browse
   const grid = page.getByRole('table', { name: /Busiest times, visitors per hour on average, last 10 days/ });
   await expect(grid.locator('tbody tr')).toHaveCount(7);
   await expect(grid.locator('thead th')).toHaveCount(24);
-  await expect(page.locator('.busiest__line')).toHaveText(/^Busiest: \w+day \d+ [AP]M, [\d.]+ visitors? on average in the last 10 days$/);
+  await expect(page.locator('.busiest__line')).toHaveText(/^Busiest: \w+day \d+[ap]m, [\d.]+ visitors? on average in the last 10 days$/);
   await grid.locator('td[style*="oklch"]').first().hover();
-  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day \d+ [AP]M: [\d.]+ visitors? on average in the last 10 days$/);
+  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day \d+[ap]m: [\d.]+ visitors? on average in the last 10 days$/);
+  // A finger dragged across the grid: its events all go to the first
+  // square, but the square under it is the one picked, and stays picked.
+  const cells = grid.locator('tbody td');
+  const from = await cells.nth(0).boundingBox();
+  const to = await cells.nth(24 * 3 + 20).boundingBox(); // the fourth day, 8pm
+  const touch = (type, box) => cells.nth(0).dispatchEvent(type, {
+    pointerType: 'touch', bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2,
+  });
+  await touch('pointerdown', from);
+  await touch('pointermove', to);
+  await touch('pointerleave', to);
+  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day 8pm: /);
+  await expect(cells.nth(24 * 3 + 20)).toHaveClass('busiest__cell--on');
   await page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name: 'Time' }).click();
   await expect(page.locator('.busiest__grid')).toHaveAccessibleName(/time per hour/);
+  await expectNoProblems(page);
+});
+
+test('visit length: the typical visit and the share in each group, once there are enough', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic/corridors-2');
+  await page.getByText('Visit length', { exact: true }).click();
+  await expect(page.locator('.visit-length__note')).toHaveText('Too few visits yet to tell');
+
+  const db = writeDb(server);
+  const now = Math.floor(Date.now() / 1000);
+  const visit = db.prepare('INSERT INTO visits (visitor, place, start, end, seconds, own) VALUES (?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 12; i++) visit.run(700 + i, 'corridors-3', now - 7200 - i * 60, now - 7200 - i * 60 + 90, 90, 0);
+  db.close();
+  await page.goto('/traffic/corridors-3');
+  await page.getByText('Visit length', { exact: true }).click();
+  await expect(page.locator('.visit-length__line')).toHaveText(/^Typical visit: 1m 30s, from 12 visits in the last \d+ (days|weeks)$/);
+  await expect(page.locator('.visit-length__groups li')).toHaveText(['Under 1m0%', '1–5m100%', '5–15m0%', '15m+0%']);
   await expectNoProblems(page);
 });

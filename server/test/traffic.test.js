@@ -147,6 +147,8 @@ test("busiest times: the average hour per weekday, in the reader's week", async 
   assert.equal(week.visits[SUN][13], 1);
   assert.equal(week.visits[MON][12], 0, 'the hour still going on is left out');
   assert.equal(week.visits.flat().reduce((a, b) => a + b), 5);
+  // Visit lengths: 10, 10, 5 and 60 minutes (the owner's left out).
+  assert.deepEqual(week.lengths, { visits: 4, median: 600, groups: [0, 0, 3, 1] });
   // In New York, 10:00 UTC is 06:00.
   const ny = await get('/api/traffic/corridors-1/week?tz=America/New_York');
   assert.equal(ny.visits[MON][6], 2);

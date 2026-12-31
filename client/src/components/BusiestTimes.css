@@ -59,6 +59,10 @@
   text-decoration: none;
 }
 
+.busiest__grid tbody {
+  touch-action: none; /* a finger drags across the squares instead of scrolling */
+}
+
 .busiest__grid tbody td {
   block-size: 14px;
   padding: 0;

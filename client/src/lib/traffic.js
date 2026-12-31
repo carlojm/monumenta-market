@@ -44,9 +44,10 @@ export function trafficChartResource(place, range) {
   return charts.get(key);
 }
 
-// When a place is usually busy (GET /api/traffic/:place/week): { days,
-// visits: [7][24], seconds: [7][24] }, the average hour per weekday (0 is
-// Sunday) over the last four weeks. Kept, like the charts.
+// When a place is usually busy, and how long visits last (GET
+// /api/traffic/:place/week): { days, visits: [7][24], seconds: [7][24],
+// lengths: { visits, median, groups } }, over the last four weeks (the
+// average hour per weekday, 0 is Sunday). Kept, like the charts.
 const weeks = new Map();
 export function trafficWeekResource(place) {
   if (!weeks.has(place)) {
@@ -54,6 +55,10 @@ export function trafficWeekResource(place) {
   }
   return weeks.get(place);
 }
+
+// What that covers, in words: "last 4 weeks", or "last 10 days" while the
+// history is shorter.
+export const weekSpan = (days) => (days >= 27.5 ? 'last 4 weeks' : `last ${Math.floor(days)} days`);
 
 // Read in place of a range's numbers outside Traffic, so nothing loads.
 const NOTHING = { data: null, error: null };

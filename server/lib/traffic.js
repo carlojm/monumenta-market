@@ -344,6 +344,7 @@ export function plotTraffic(now = Math.floor(Date.now() / 1000)) {
 // --- Busiest times ---
 
 const WEEK_DAYS = 28;
+const LENGTH_GROUPS = [60, 300, 900]; // seconds: where each group ends
 const weeks = new Map(); // `${place}|${tz}` -> { to, result }
 const KEEP_WEEKS = 500;
 
@@ -353,7 +354,9 @@ const KEEP_WEEKS = 500;
 // visitors in an hour, `seconds[d][h]`: time spent in it; d is 0 for Sunday
 // (as Date.getDay), h is 0 to 23. The shops' own people are left out.
 // `days`: how many days that covers, so readers can tell when there's too
-// little to go on. Kept until the hour turns (or the history's start
+// little to go on. `lengths`: how long the visits that began then lasted
+// ({ visits, median, groups }: groups counts those under a minute, 1 to 5,
+// 5 to 15, and 15 minutes or more; LENGTH_GROUPS). Kept until the hour turns (or the history's start
 // moves, as when older visits are added).
 export function trafficWeek(place, tz, now = Math.floor(Date.now() / 1000)) {
   const to = hourStart(now, tz);
@@ -367,12 +370,14 @@ export function trafficWeek(place, tz, now = Math.floor(Date.now() / 1000)) {
   const seconds = grid();
   const from = first == null ? to : Math.max(to - WEEK_DAYS * DAY, hourStart(first, tz));
   const starts = from < to ? barStarts(from, to, 'hour', tz) : [];
+  const lengths = [];
   if (starts.length) {
     const ids = starts.map(() => new Set());
     const time = new Array(starts.length).fill(0);
     for (const v of placeVisits(place, from, to)) {
       if (v.own) continue;
       share(v, starts, to, (i, s) => { time[i] += s; ids[i].add(v.visitor); });
+      if (v.start >= from && v.start < to) lengths.push(v.seconds);
     }
     const hours = grid();
     starts.forEach((t, i) => {
@@ -391,7 +396,18 @@ export function trafficWeek(place, tz, now = Math.floor(Date.now() / 1000)) {
       }
     }
   }
-  const result = { place, days: Math.round(((to - from) / DAY) * 10) / 10, visits, seconds };
+  lengths.sort((a, b) => a - b);
+  const mid = lengths.length >> 1;
+  const groups = [0, 0, 0, 0];
+  for (const s of lengths) groups[LENGTH_GROUPS.filter((end) => s >= end).length] += 1;
+  const result = {
+    place, days: Math.round(((to - from) / DAY) * 10) / 10, visits, seconds,
+    lengths: {
+      visits: lengths.length,
+      median: lengths.length ? Math.round(lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2) : 0,
+      groups,
+    },
+  };
   if (weeks.size >= KEEP_WEEKS) weeks.clear();
   weeks.set(key, { to, first, result });
   return result;

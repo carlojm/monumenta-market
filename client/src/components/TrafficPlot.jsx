@@ -4,6 +4,7 @@ import * as Plot from '@observablehq/plot';
 import { shortDuration } from '../lib/visits';
 import { MAP_CATEGORIES, reportLabel } from '../lib/plots';
 import { statusAt, statusKind, stripColor } from '../lib/traffic';
+import { hourTicks, lowerAmPm } from '../lib/chartTime';
 import './StonkPlot.css';
 import './TrafficPlot.css';
 
@@ -17,16 +18,29 @@ const STRIP = 6; // the activity strip, under the bars (when there is one)
 const STRIP_GAP = 6;
 // The strip's colours: the map's (lib/plots.js MAP_CATEGORIES).
 const KIND_COLOR = Object.fromEntries(MAP_CATEGORIES.map((c) => [c.key === 'quiet' ? 'other' : c.key, c.color]));
-// Left 0: the chart lines up with the card's text. Right: the labels.
+// Left 0: the chart lines up with the card's text. Right: room for the
+// labels, measured each time it's drawn (labelRoom), so the chart is as
+// wide as the card allows.
 const MARGIN = { marginLeft: 0, marginRight: 56, marginTop: 8, marginBottom: AXIS };
+const TICK_PAD = 8;
 const HOUR = 3600;
 const DAY = 86400;
 
 const date = (t) => new Date(t * 1000);
 // A bar's time in the hover card: its hour, or its day.
-const barTime = (t, interval) => date(t).toLocaleString('en-US', interval === 'hour'
+const barTime = (t, interval) => lowerAmPm(date(t).toLocaleString('en-US', interval === 'hour'
   ? { month: 'short', day: 'numeric', hour: 'numeric' }
-  : { month: 'short', day: 'numeric', year: 'numeric' });
+  : { month: 'short', day: 'numeric', year: 'numeric' }));
+
+// How wide the y axis's labels are in a drawn chart (in the box's font),
+// plus their gap: the room they need on the right.
+const measure = document.createElement('canvas').getContext('2d');
+function labelRoom(chart, box) {
+  const style = getComputedStyle(box);
+  measure.font = `${style.fontSize} ${style.fontFamily}`;
+  const texts = [...chart.querySelectorAll('[aria-label="y-axis tick label"] text')].map((t) => t.textContent);
+  return Math.ceil(Math.max(0, ...texts.map((t) => measure.measureText(t).width))) + TICK_PAD + 2;
+}
 
 const count = (n) => n.toLocaleString('en');
 const withoutStyle = (svg) => {
@@ -88,14 +102,14 @@ function TrafficTip({ hover, interval, metric, reported, owners }) {
 
 // The strip: each reported status from its report to the next (or the
 // chart's end, `end`), over a faint track where nothing was reported yet.
-function drawStrip(status, width, xAxis, end, hatchId) {
+function drawStrip(status, width, xAxis, end, hatchId, margin) {
   const spans = status.map((s, i) => ({ ...s, end: Math.min(status[i + 1]?.t ?? end, end), kind: statusKind(s) }))
     .filter((s) => s.end > s.t);
   const rect = (rows, fill, className) => Plot.rect(rows, {
     x1: (s) => date(s.t), x2: (s) => date(s.end), y1: 0, y2: 1, fill, className,
   });
   const svg = Plot.plot({
-    width, height: STRIP + AXIS, ...MARGIN, marginTop: 0, className: 'stonk-plot',
+    width, height: STRIP + AXIS, ...margin, marginTop: 0, className: 'stonk-plot',
     x: xAxis,
     y: { axis: null, domain: [0, 1] },
     marks: [
@@ -205,14 +219,18 @@ function TrafficPlot({ bars, interval, metric, label, status = null, owners = fa
         x1: (d) => date(d.t), x2: (d) => date(d.end), y: field, insetLeft: inset, insetRight: inset, fill: 'currentColor', className,
       });
       const domain = [date(bars[0].t), date(ends.at(-1))];
-      const xAxis = { domain, label: null, ticks: Math.max(3, Math.floor(width / 90)), tickSize: 0, tickPadding: 8 };
+      const tickFormat = hourTicks(...domain);
+      const xAxis = {
+        domain, label: null, ticks: Math.max(3, Math.floor(width / 90)), tickSize: 0, tickPadding: TICK_PAD,
+        ...(tickFormat && { tickFormat }),
+      };
       // With a strip, the dates go under it instead of under the bars.
-      const chart = Plot.plot({
-        width, height: height(width) - (status ? AXIS - STRIP_GAP : 0), ...MARGIN,
+      const plot = (margin) => Plot.plot({
+        width, height: height(width) - (status ? AXIS - STRIP_GAP : 0), ...margin,
         ...(status && { marginBottom: STRIP_GAP }), className: 'stonk-plot',
         x: status ? { ...xAxis, axis: null } : xAxis,
         y: {
-          axis: 'right', grid: true, nice: true, label: null, ticks: 5, tickSize: 0, tickPadding: 8,
+          axis: 'right', grid: true, nice: true, label: null, ticks: 5, tickSize: 0, tickPadding: TICK_PAD,
           tickFormat: metric === 'time' ? shortDuration : count,
           // Whole visitors only, and some height on an empty chart.
           ...(metric === 'visits' && { domain: [0, Math.max(4, ...bars.map((b) => b.visits + (owners ? b.own_visits : 0)))] }),
@@ -228,11 +246,15 @@ function TrafficPlot({ bars, interval, metric, label, status = null, owners = fa
           Plot.ruleY([0], { stroke: 'currentColor', className: 'stonk-plot__zero' }),
         ],
       });
+      // Drawn once to see how wide its labels are, then again with just
+      // that much room for them.
+      const margin = { ...MARGIN, marginRight: labelRoom(plot(MARGIN), box) };
+      const chart = plot(margin);
       // New bars sweep in from the left, as on the Stonks chart.
       const frame = document.createElement('div');
       frame.className = 'stonk-plot-frame';
       frame.append(withoutStyle(chart));
-      if (status) frame.append(withoutStyle(drawStrip(status, width, xAxis, ends.at(-1), hatchId)));
+      if (status) frame.append(withoutStyle(drawStrip(status, width, xAxis, ends.at(-1), hatchId, margin)));
       const shown = box.querySelector(':scope > .stonk-plot-frame');
       const showing = `${metric}|${interval}|${bars.length}|${bars[0].t}|${bars.at(-1).t}`;
       const fresh = drawnIn.get(box) !== showing;

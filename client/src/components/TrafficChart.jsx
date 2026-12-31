@@ -4,6 +4,7 @@ import { LazyMotion, MotionConfig } from 'motion/react';
 import { ChartToggle } from './ChartToggle';
 import TrafficPlot from './TrafficPlot';
 import BusiestTimes from './BusiestTimes';
+import VisitLength from './VisitLength';
 import { useResource } from '../lib/resource';
 import { RANGES, RANGE_TEXT, stripColor, trafficChartResource, trafficLine } from '../lib/traffic';
 import { MAP_CATEGORIES, cardNames } from '../lib/plots';
@@ -30,8 +31,9 @@ const OWNERS = [{ key: 'owners', text: 'Maintainers' }];
 function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
   const [area, setArea] = useState('_shops');
   const [owners, setOwners] = useState(false);
-  // Busiest times loads once it's first opened.
+  // Busiest times and Visit length load once first opened.
   const [weekOpen, setWeekOpen] = useState(false);
+  const [lengthOpen, setLengthOpen] = useState(false);
   const place = plot?.id ?? area;
   const totals = places?.[place];
   // The island's visits have no owners: everyone there is a visitor.
@@ -87,13 +89,6 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
             <TrafficPlot bars={bars} interval={chart.interval} metric={metric} label={label} status={chart.status ?? null}
               owners={owners && canOwn} />
           )}
-          {/* With owners: what the bars' two colours are. */}
-          {!error && chart && visited && owners && canOwn && (
-            <ul className="traffic-chart__key" aria-hidden="true">
-              <li><span className="traffic-chart__swatch traffic-chart__swatch--visitors" />Visitors</li>
-              <li><span className="traffic-chart__swatch traffic-chart__swatch--owners" />Maintainers</li>
-            </ul>
-          )}
           {/* The strip's key, under the chart: what its colours mean, and
               that they're what players reported (the hover card says it in
               words, and screen readers hear it with each bar). */}
@@ -113,6 +108,10 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
           <details className="traffic-chart__more" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
             <summary>Busiest times</summary>
             {weekOpen && <BusiestTimes place={place} metric={metric} />}
+          </details>
+          <details className="traffic-chart__more" onToggle={(e) => setLengthOpen(e.currentTarget.open)}>
+            <summary>Visit length</summary>
+            {lengthOpen && <VisitLength place={place} />}
           </details>
         </section>
       </MotionConfig>
