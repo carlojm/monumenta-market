@@ -966,8 +966,15 @@ dialog.plot-detail__dialog:focus {
   flex-direction: column;
 }
 
-/* On its own line, under the numbers, the content's width only. */
-.plot-detail__traffic {
+/* On its own line, under the numbers, the content's width only, in their
+   muted grey and size (not the gold of links). */
+.plot-detail__traffic,
+.plot-detail__traffic:visited {
   align-self: flex-start;
-  margin-block-start: 4px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.plot-detail__traffic:hover {
+  color: var(--text);
 }

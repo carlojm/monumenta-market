@@ -291,11 +291,11 @@ function App() {
   const hasRight = cardOpenOnDesktop || showList || settingsRight;
   const settings = trafficView ? (
     <TrafficList plots={trafficPlots} place={trafficPlace} range={trafficRange}
-      sort={trafficSort} onSort={setTrafficSort} query={trafficQuery} onQuery={setTrafficQuery}
+      sort={trafficSort} query={trafficQuery} onQuery={setTrafficQuery}
       data={trafficShown} loading={!traffic.data && !traffic.error} error={traffic.error}
       chart={(
         <TrafficChart plot={trafficPlot} range={trafficRange} onRange={setTrafficRange} metric={trafficSort} onMetric={setTrafficSort}
-          totals={trafficShown?.places[trafficPlot?.id ?? '_shops']} />
+          places={trafficShown?.places} />
       )} />
   ) : <MapSettings id="map-settings" plots={plots} withKey />;
 
@@ -311,12 +311,13 @@ function App() {
               {showList && isDesktop && tabs}
               {mapLayout && isDesktop && mapTabs}
               <LayoutSwitch layout={layout} onChange={pickLayout} stacked={!isDesktop} />
-              {/* Phones: under the layout switch, which has its own row. */}
-              {mapLayout && !isDesktop && mapTabs}
             </div>
           </div>
           {hasLeft && (
             <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}${settingsLeft ? ' app-main__map--stacked' : ''}`}>
+              {/* Phones: Map | Traffic above the map, as Shops | What's new
+                  sit above the list, so both are spaced the same. */}
+              {mapLayout && !isDesktop && mapTabs}
               {showMap && (
                 <MarketMap plots={plots} highlightIds={trafficView ? trafficMatchIds : highlightIds}
                   selectedId={trafficView ? trafficPlace : plotId} onSelectPlot={openPlot}

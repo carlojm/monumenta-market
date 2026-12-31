@@ -30,3 +30,17 @@
   margin: 6px 0 0;
   color: var(--text-muted);
 }
+
+/* The activity strip's track, where nothing was reported yet. */
+.traffic-plot__track {
+  color: var(--border);
+}
+
+/* The owners, stacked on the bars (Maintainers on). */
+.traffic-plot__own {
+  color: var(--plum);
+}
+
+.traffic-tip__swatch--owners {
+  background: var(--plum);
+}

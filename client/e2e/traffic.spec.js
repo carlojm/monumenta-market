@@ -18,9 +18,11 @@ test.beforeAll(() => {
   db.close();
 });
 
-const rows = (page) => page.locator('.traffic__table tbody tr');
+const rows = (page) => page.locator('.traffic__cards > li');
+const stats = (row) => row.locator('.plot-card__stats dd');
+const metric = (page, name) => page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name });
 
-test('Map | Traffic shows only in Map; the list sorts by its headings; a name opens the plot', async ({ browser }) => {
+test('Map | Traffic shows only in Map; the list ranks by the chart\'s Time | Visitors; a name opens the plot', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/market');
   await page.getByRole('button', { name: 'Both', exact: true }).click();
@@ -30,22 +32,25 @@ test('Map | Traffic shows only in Map; the list sorts by its headings; a name op
   await expect(page).toHaveURL(/\/traffic$/);
   await expect(page.getByRole('link', { name: 'Traffic' })).toHaveAttribute('aria-current', 'page');
 
-  // Visitors (different people) for 24h, busiest first.
-  await expect(page.getByRole('columnheader', { name: 'Visitors' })).toHaveAttribute('aria-sort', 'descending');
+  // Visitors (different people) for 24h, busiest first, ranked, the
+  // number it's ranked by first.
+  await expect(metric(page, 'Visitors')).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page).first().getByRole('link')).toHaveAttribute('data-plot-id', 'corridors-1');
-  await expect(rows(page).first().locator('td')).toHaveText(['6m', '3']);
+  await expect(rows(page).first().locator('.plot-card__rank')).toHaveText('Rank #1');
+  await expect(rows(page).first().getByRole('term')).toHaveText(['Visitors', 'Time']);
+  await expect(stats(rows(page).first())).toHaveText(['3', '6m']);
   // By time, the hour-long visit leads.
-  await page.locator('.traffic__table').getByRole('button', { name: 'Time' }).click();
-  await expect(page.getByRole('columnheader', { name: 'Time' })).toHaveAttribute('aria-sort', 'descending');
+  await metric(page, 'Time').click();
   await expect(rows(page).first().getByRole('link')).toHaveAttribute('data-plot-id', 'corridors-2');
-  await expect(rows(page).first().locator('td')).toHaveText(['1h', '1']);
+  await expect(stats(rows(page).first())).toHaveText(['1h', '1']);
+  await expect(rows(page).nth(2).locator('.plot-card__stats'), 'nobody came: no numbers').toHaveCount(0);
+  await expect(rows(page).nth(2).locator('.plot-card__rank'), 'and no place').toHaveCount(0);
   // Longer ranges add up days: Visits.
   await page.getByRole('button', { name: '90d' }).click();
   await expect(page.getByRole('button', { name: '90d' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('columnheader', { name: 'Visits' })).toBeVisible();
+  await expect(page.locator('.traffic-chart dt').last()).toHaveText('Visits');
 
-  // (The test data's older daily counts lead over 90 days.)
-  const plot2 = page.locator('.traffic__table [data-plot-id="corridors-2"]');
+  const plot2 = page.locator('.traffic__cards [data-plot-id="corridors-2"]');
   await plot2.click();
   await expect(page).toHaveURL(/\/traffic\/corridors-2$/);
   await expect(plot2).toHaveAttribute('aria-current', 'page');
@@ -64,8 +69,7 @@ test('Map | Traffic shows only in Map; the list sorts by its headings; a name op
   await expect(page).toHaveURL(/\/traffic$/);
   await expect(page.locator('#traffic-chart-title')).toHaveText('All shops');
   await expect(page.getByRole('link', { name: 'Open shop' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name: 'Time' }))
-    .toHaveAttribute('aria-pressed', 'true');
+  await expect(metric(page, 'Time')).toHaveAttribute('aria-pressed', 'true');
 
   // The first 40 rows, then the rest on request, focus on the first new one.
   await expect(rows(page)).toHaveCount(40);
@@ -102,5 +106,54 @@ test("Traffic's address opens the Map layout", async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page).first()).toBeVisible();
   await expect(page).toHaveTitle('Traffic | lofy');
+  await expectNoProblems(page);
+});
+
+test("a shop's chart has its reported status as a strip, with a key, in words for each bar", async ({ browser }) => {
+  const db = writeDb(server);
+  const shop = db.prepare("SELECT id FROM shops WHERE plot_id = 'corridors-1' AND closed_at IS NULL").pluck().get();
+  db.prepare('DELETE FROM reports WHERE shop_id = ?').run(shop);
+  db.prepare("INSERT INTO reports (plot_id, shop_id, activity, lock, created_at) VALUES ('corridors-1', ?, 'active', 'locked', datetime('now', '-3 days'))").run(shop);
+  db.close();
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic/corridors-1');
+  await expect(page.locator('.traffic-plot__strip')).toBeVisible();
+  await expect(page.locator('.traffic-chart__key')).toHaveText(/Reported\s*Active\s*Locked\s*Inactive/);
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Reported Active, locked/);
+  // The whole market has no strip.
+  await page.getByRole('link', { name: 'All shops' }).click();
+  await expect(page.getByRole('slider')).toBeVisible();
+  await expect(page.locator('.traffic-plot__strip')).toHaveCount(0);
+  await expect(page.locator('.traffic-chart__key')).toHaveCount(0);
+  await expectNoProblems(page);
+});
+
+test('the whole market: Inside shops or Whole island; Maintainers stacks the shops\' owners and maintainers on a shop\'s bars', async ({ browser }) => {
+  const db = writeDb(server);
+  const now = Math.floor(Date.now() / 1000);
+  const visit = db.prepare('INSERT INTO visits (visitor, place, start, end, seconds, own) VALUES (?, ?, ?, ?, ?, ?)');
+  visit.run(50, '_island', now - 4000, now - 400, 3600, 0);
+  visit.run(51, 'corridors-1', now - 3000, now - 2400, 600, 1); // the owner
+  db.close();
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic');
+  const area = page.getByRole('group', { name: 'Area' });
+  await expect(area.getByRole('button', { name: 'Inside shops' })).toHaveAttribute('aria-pressed', 'true');
+  await area.getByRole('button', { name: 'Whole island' }).click();
+  await expect(page.locator('#traffic-chart-title')).toHaveText('Whole island');
+  await expect(page.getByRole('group', { name: 'Maintainers' }), 'nobody owns the island').toHaveCount(0);
+  await area.getByRole('button', { name: 'Inside shops' }).click();
+  await expect(page.locator('#traffic-chart-title')).toHaveText('All shops');
+
+  await page.goto('/traffic/corridors-1');
+  await expect(page.getByRole('group', { name: 'Area' }), 'only for the whole market').toHaveCount(0);
+  const owners = page.getByRole('group', { name: 'Maintainers' }).getByRole('button');
+  await expect(owners).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.traffic-plot__own rect')).toHaveCount(0);
+  await owners.click();
+  await expect(owners).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.traffic-plot__own rect')).toHaveCount(1);
+  await expect(page.locator('.traffic-chart__key').first()).toHaveText(/Visitors\s*Maintainers/);
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Maintainers/);
   await expectNoProblems(page);
 });

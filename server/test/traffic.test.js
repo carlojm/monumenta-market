@@ -33,6 +33,13 @@ before(async () => {
   old.run('corridors-1', '2026-06-08', 3, 600);
   old.run('corridors-1', '2026-06-10', 2, 300);
   old.run('corridors-1', '2026-06-15', 99, 9999);
+  // Reports for corridors-1's shop: active and open long before, locked
+  // at 11:00 (the lock alone), the same again at 11:30 (nothing new).
+  const shop = db.prepare("SELECT id FROM shops WHERE plot_id = 'corridors-1' AND closed_at IS NULL").pluck().get();
+  const report = db.prepare("INSERT INTO reports (plot_id, shop_id, activity, lock, created_at) VALUES ('corridors-1', ?, ?, ?, ?)");
+  report.run(shop, 'active', 'unlocked', '2026-06-01 00:00:00');
+  report.run(shop, null, 'locked', '2026-06-15 11:00:00');
+  report.run(shop, 'active', 'locked', '2026-06-15 11:30:00');
   db.close();
 });
 after(() => server.stop());
@@ -73,9 +80,13 @@ test("hourly bars: a visit's time split across the hours it spans; visitors once
   assert.equal(chart.interval, 'hour');
   assert.equal(chart.bars.length, 24);
   const bar = (iso) => chart.bars.find((b) => b.t === at(iso));
-  assert.deepEqual(bar('2026-06-15T10:00:00Z'), { t: at('2026-06-15T10:00:00Z'), seconds: 600 + 1800, visits: 2 });
-  assert.deepEqual(bar('2026-06-15T11:00:00Z'), { t: at('2026-06-15T11:00:00Z'), seconds: 300 + 1800, visits: 2 });
-  assert.deepEqual(bar('2026-06-14T13:00:00Z'), { t: at('2026-06-14T13:00:00Z'), seconds: 600, visits: 1 });
+  // The owner's 10 minutes are counted apart.
+  assert.deepEqual(bar('2026-06-15T10:00:00Z'),
+    { t: at('2026-06-15T10:00:00Z'), seconds: 600 + 1800, visits: 2, own_seconds: 600, own_visits: 1 });
+  assert.deepEqual(bar('2026-06-15T11:00:00Z'),
+    { t: at('2026-06-15T11:00:00Z'), seconds: 300 + 1800, visits: 2, own_seconds: 0, own_visits: 0 });
+  assert.deepEqual(bar('2026-06-14T13:00:00Z'),
+    { t: at('2026-06-14T13:00:00Z'), seconds: 600, visits: 1, own_seconds: 0, own_visits: 0 });
   assert.equal(chart.bars.reduce((n, b) => n + b.seconds, 0), 5100);
 });
 
@@ -86,7 +97,7 @@ test("daily bars start at the reader's midnight; older days are marked", async (
   assert.equal(chart.bars.at(-1).t, at('2026-06-15T04:00:00Z'), 'midnight in New York in June');
   assert.equal(chart.cutover, at('2026-06-11T00:00:00Z'));
   const june8 = chart.bars.find((b) => b.t === at('2026-06-08T04:00:00Z'));
-  assert.deepEqual(june8, { t: june8.t, seconds: 600, visits: 3, old: true });
+  assert.deepEqual(june8, { t: june8.t, seconds: 600, visits: 3, own_seconds: 0, own_visits: 0, old: true });
 });
 
 test('across daylight saving, every day still starts at midnight', async () => {
@@ -96,10 +107,26 @@ test('across daylight saving, every day still starts at midnight', async () => {
   assert.equal(starts.at(-1), '05', 'November: five');
 });
 
+test('the whole island is a place too: everyone on it, shops or not', async () => {
+  const chart = await get('/api/traffic/_island?range=24h&tz=UTC');
+  assert.equal(chart.bars.reduce((n, b) => n + b.seconds, 0), 4200);
+  assert.equal(chart.status, undefined);
+});
+
 test('All starts at the oldest day; the whole market is a place', async () => {
   const chart = await get('/api/traffic/_shops?range=all&tz=UTC');
   assert.equal(chart.bars[0].t, at('2026-06-08T00:00:00Z'));
   assert.equal(chart.bars.find((b) => b.t === at('2026-06-15T00:00:00Z')).visits, 2, 'visitors 100 and 200, once each');
+});
+
+test("a plot's chart has its shop's reported status; each part holds until changed", async () => {
+  const chart = await get('/api/traffic/corridors-1?range=24h&tz=UTC');
+  assert.deepEqual(chart.status, [
+    { t: chart.bars[0].t, activity: 'active', lock: 'unlocked' },
+    { t: at('2026-06-15T11:00:00Z'), activity: 'active', lock: 'locked' },
+  ]);
+  const market = await get('/api/traffic/_shops?range=24h&tz=UTC');
+  assert.equal(market.status, undefined, 'the whole market has none');
 });
 
 test('bad ranges, zones and plots are refused', async () => {

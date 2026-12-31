@@ -55,7 +55,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Range at the start, Time | Visitors at the end. */
+/* Range at the start, then (the whole market) Inside shops | Whole
+   island; Maintainers and Time | Visitors together at the end. */
 .traffic-chart__options {
   display: flex;
   flex-wrap: wrap;
@@ -65,6 +66,11 @@
 
 .traffic-chart__options > :last-child {
   margin-inline-start: auto;
+}
+
+.traffic-chart__view {
+  display: flex;
+  gap: 8px;
 }
 
 /* Narrow: one control per row, its buttons sharing the width. */
@@ -82,8 +88,24 @@
     padding: 0 6px;
   }
 
+  /* Maintainers keeps its own width; Time | Visitors takes the rest of the row. */
+  .traffic-chart__view > .chart-toggle:last-child {
+    flex: 1;
+  }
+
+  .traffic-chart__view > .chart-toggle:not(:last-child) button {
+    padding: 0 12px;
+  }
+
   .traffic-chart .traffic-chart__empty {
     min-block-size: 150px;
+  }
+
+  /* All shops and Open shop: always on their own line under the name, so
+     they don't jump between beside it and under it with its length. */
+  .traffic-chart__links {
+    flex-basis: 100%;
+    padding-block-start: 0;
   }
 }
 
@@ -94,4 +116,42 @@
   min-block-size: 190px; /* the chart's height (TrafficPlot.jsx) */
   margin: 0;
   color: var(--text-muted);
+}
+
+/* The activity strip's key (TrafficChart.jsx), 8px under the chart. */
+.traffic-chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: -8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.traffic-chart__key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.traffic-chart__swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+/* With Maintainers on: the bars' two colours. */
+.traffic-chart__swatch--visitors {
+  background: var(--accent);
+}
+
+.traffic-chart__swatch--owners {
+  background: var(--plum);
+}
+
+/* Locked spans are hatched too (TrafficPlot.jsx), so the key shows it. */
+.traffic-chart__swatch--locked {
+  background-image: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.45) 0 1.5px, transparent 1.5px 4px);
 }

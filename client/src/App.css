@@ -188,6 +188,14 @@
   gap: 1rem;
 }
 
+/* Map | Traffic at the top of the map's column on phones: its own width,
+   and 0.5rem above the map like Shops | What's new above the search (the
+   margin takes back the column's gap). */
+.app-main__map--stacked > .view-switch {
+  align-self: flex-start;
+  margin-block-end: -0.5rem;
+}
+
 /* The layout switch's morph (App.jsx pickLayout, 12/29): each panel is
    named, so the browser animates it from its old place and size to its
    new one; the rest of the page cross-fades. A panel that comes or goes

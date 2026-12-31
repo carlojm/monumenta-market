@@ -87,3 +87,44 @@ export function trafficRows(plots, places, by) {
   return rows.sort((a, b) => b[first] - a[first] || b[second] - a[second]
     || a.plot.zone.localeCompare(b.plot.zone) || a.plot.id.localeCompare(b.plot.id, 'en', { numeric: true }));
 }
+
+// Each visited plot's place in the list (like the Shops list's
+// leaderboards, lib/visits.js visitRanks), across the whole market:
+// plot id -> 1, 2, 2, 4 ..., equal numbers sharing a place. By `by`
+// ('visits' or 'time'); plots with none have no place.
+export function trafficRanks(places, by) {
+  const field = by === 'time' ? 'seconds' : 'visits';
+  const ranked = Object.entries(places ?? {}).filter(([id, n]) => !id.startsWith('_') && n[field] > 0)
+    .sort((a, b) => b[1][field] - a[1][field]);
+  const ranks = new Map();
+  ranked.forEach(([id, n], i) => {
+    const prev = ranked[i - 1];
+    ranks.set(id, prev && prev[1][field] === n[field] ? ranks.get(prev[0]) : i + 1);
+  });
+  return ranks;
+}
+
+// The activity strip (12/31): a reported status's kind, as the map colours
+// squares (lib/plots.js mapCategory): 'active', 'locked' (active but
+// locked), 'inactive', or 'other' (WIP, unclear). The lock alone, with no
+// activity reported yet, is 'other' too.
+export function statusKind(s) {
+  if (s.activity === 'inactive') return 'inactive';
+  if (s.activity === 'active') return s.lock === 'locked' ? 'locked' : 'active';
+  return 'other';
+}
+
+// The status in force at time t (unix seconds), or null before the first
+// report: `spans` is the chart's `status`, [{ t, activity, lock }].
+export function statusAt(spans, t) {
+  let found = null;
+  for (const s of spans ?? []) {
+    if (s.t > t) break;
+    found = s;
+  }
+  return found;
+}
+
+// The strip's colours (the map's), toned down so they sit quietly beside
+// the bars: mixed with the card's background.
+export const stripColor = (color) => `color-mix(in oklch, ${color} 75%, var(--sheet-bg))`;

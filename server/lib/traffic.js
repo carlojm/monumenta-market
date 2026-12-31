@@ -94,8 +94,9 @@ function barAt(starts, t) {
 const firstVisit = db.prepare('SELECT MIN(start) AS t FROM visits');
 // Visits overlapping [from, to). A visit lasts a day at most (its visitor
 // ID does), so only those starting up to two days earlier can.
-const COLUMNS = 'visitor, place, start, end, seconds';
-const OVERLAP = 'own = 0 AND start >= @from - 172800 AND start < @to AND end > @from';
+// `own`: the visitor ran the shop then (counted apart, 12/31).
+const COLUMNS = 'visitor, place, start, end, seconds, own';
+const OVERLAP = 'start >= @from - 172800 AND start < @to AND end > @from';
 const visitsBetween = db.prepare(`SELECT ${COLUMNS} FROM visits WHERE ${OVERLAP}`);
 const visitsAt = {
   one: db.prepare(`SELECT ${COLUMNS} FROM visits WHERE place = @place AND ${OVERLAP}`),
@@ -103,7 +104,10 @@ const visitsAt = {
 };
 const placeVisits = (place, from, to) => (place === '_shops'
   ? visitsAt._shops.all({ from, to }) : visitsAt.one.all({ place, from, to }));
-const oldDays = db.prepare('SELECT plot_id AS place, day, visitors, seconds FROM plot_visits WHERE day >= ? AND day < ?');
+// The older counts kept owners in the _all numbers: theirs is the difference.
+const oldDays = db.prepare(`SELECT plot_id AS place, day, visitors, seconds,
+    MAX(0, visitors_all - visitors) AS own_visitors, MAX(0, seconds_all - seconds) AS own_seconds
+  FROM plot_visits WHERE day >= ? AND day < ?`);
 const firstOldDay = db.prepare('SELECT MIN(day) AS day FROM plot_visits');
 
 const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -129,7 +133,8 @@ function share(v, starts, to, add) {
 }
 
 // One of the reader's days, [from, to): each place's time and different
-// visitors, '_shops' included: Map place -> { seconds, visits }. A day that
+// visitors, '_shops' included, and the same for the shops' own people:
+// Map place -> { seconds, visits, own_seconds, own_visits }. A day that
 // can't change any more (it ended over 25 hours ago: no visit still going
 // on reaches into it) is worked out once and kept; days are kept by their
 // times, so readers whose midnights match share them.
@@ -139,12 +144,17 @@ const KEEP_DAYS = 20000; // about 50 years of one zone's days; more zones share 
 function dayNumbers(from, to, cutover, now) {
   const key = `${from}|${to}|${cutover}`;
   if (days.has(key)) return days.get(key);
-  const seconds = new Map();
-  const ids = new Map();
+  const numbers = new Map(); // place -> { seconds, ids, own_seconds, own_ids }
   const add = (place, v, s) => {
-    seconds.set(place, (seconds.get(place) ?? 0) + s);
-    if (!ids.has(place)) ids.set(place, new Set());
-    ids.get(place).add(v.visitor);
+    if (!numbers.has(place)) numbers.set(place, { seconds: 0, ids: new Set(), own_seconds: 0, own_ids: new Set() });
+    const n = numbers.get(place);
+    if (v.own) {
+      n.own_seconds += s;
+      n.own_ids.add(v.visitor);
+    } else {
+      n.seconds += s;
+      n.ids.add(v.visitor);
+    }
   };
   for (const v of visitsBetween.all({ from, to })) {
     if (v.start < cutover) continue;
@@ -153,7 +163,9 @@ function dayNumbers(from, to, cutover, now) {
       if (v.place !== '_island') add('_shops', v, s);
     });
   }
-  const out = new Map([...seconds].map(([place, s]) => [place, { seconds: s, visits: ids.get(place).size }]));
+  const out = new Map([...numbers].map(([place, n]) => [place, {
+    seconds: n.seconds, visits: n.ids.size, own_seconds: n.own_seconds, own_visits: n.own_ids.size,
+  }]));
   if (to < now - DAY - HOUR) {
     if (days.size >= KEEP_DAYS) days.clear();
     days.set(key, out);
@@ -161,7 +173,46 @@ function dayNumbers(from, to, cutover, now) {
   return out;
 }
 
-// The older daily counts for UTC days in [fromDay, toDay): [{ place, day, visitors, seconds }].
+// The activity strip (12/31): the plot's current shop's reported status
+// over the chart's span. Reports can say the activity, the lock or both;
+// each part holds until a later report changes it.
+const currentShop = db.prepare('SELECT id FROM shops WHERE plot_id = ? AND closed_at IS NULL').pluck();
+const reportsSince = db.prepare(`SELECT activity, lock, created_at FROM reports
+  WHERE shop_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at, id`);
+const lastBefore = {
+  activity: db.prepare(`SELECT activity FROM reports WHERE shop_id = ? AND created_at < ? AND activity IS NOT NULL
+    ORDER BY created_at DESC, id DESC LIMIT 1`).pluck(),
+  lock: db.prepare(`SELECT lock FROM reports WHERE shop_id = ? AND created_at < ? AND lock IS NOT NULL
+    ORDER BY created_at DESC, id DESC LIMIT 1`).pluck(),
+};
+// SQLite's 'YYYY-MM-DD HH:MM:SS' (UTC) and unix seconds.
+const sqlTime = (t) => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
+const unixOf = (text) => Date.parse(`${text.replace(' ', 'T')}Z`) / 1000;
+
+// The shop's status from `from` to `now`: [{ t, activity, lock }], each
+// holding until the next (the first at `from`, when an earlier report said
+// something), or null for a plot without a shop.
+function statusSpans(plotId, from, now) {
+  const shop = currentShop.get(plotId);
+  if (!shop) return null;
+  const since = sqlTime(from);
+  let activity = lastBefore.activity.get(shop, since) ?? null;
+  let lock = lastBefore.lock.get(shop, since) ?? null;
+  const spans = activity || lock ? [{ t: from, activity, lock }] : [];
+  for (const r of reportsSince.all(shop, since, sqlTime(now))) {
+    activity = r.activity ?? activity;
+    lock = r.lock ?? lock;
+    const t = unixOf(r.created_at);
+    const last = spans.at(-1);
+    if (last && last.activity === activity && last.lock === lock) continue; // nothing new
+    if (last?.t === t) Object.assign(last, { activity, lock });
+    else spans.push({ t, activity, lock });
+  }
+  return spans;
+}
+
+// The older daily counts for UTC days in [fromDay, toDay):
+// [{ place, day, visitors, seconds, own_visitors, own_seconds }].
 const olderCounts = (fromDay, toDay) => oldDays.all(fromDay, toDay);
 
 // One place's bars. `now`: unix seconds.
@@ -178,16 +229,25 @@ export function trafficChart(place, range, tz, now = Math.floor(Date.now() / 100
     if (from === Infinity) return { place, range, interval, cutover: null, bars: [] };
   }
   const starts = barStarts(from, now, interval, tz);
-  const bars = starts.map((t) => ({ t, seconds: 0, visits: 0, old: false }));
+  const bars = starts.map((t) => ({ t, seconds: 0, visits: 0, own_seconds: 0, own_visits: 0, old: false }));
   let cutover = null;
 
   if (interval === 'hour') {
     // The history only (the older counts are by day), straight from it.
     const ids = bars.map(() => new Set());
+    const ownIds = bars.map(() => new Set());
     for (const v of placeVisits(place, starts[0], now)) {
-      share(v, starts, now, (i, s) => { bars[i].seconds += s; ids[i].add(v.visitor); });
+      share(v, starts, now, (i, s) => {
+        if (v.own) {
+          bars[i].own_seconds += s;
+          ownIds[i].add(v.visitor);
+        } else {
+          bars[i].seconds += s;
+          ids[i].add(v.visitor);
+        }
+      });
     }
-    bars.forEach((b, i) => { b.visits = ids[i].size; });
+    bars.forEach((b, i) => { b.visits = ids[i].size; b.own_visits = ownIds[i].size; });
   } else {
     cutover = cutoverTime();
     starts.forEach((t, i) => {
@@ -199,13 +259,21 @@ export function trafficChart(place, range, tz, now = Math.floor(Date.now() / 100
         if (!inPlace(place, d.place)) continue;
         const i = barAt(starts, dayMiddle(d.day));
         if (i < 0) continue;
-        Object.assign(bars[i], { seconds: bars[i].seconds + d.seconds, visits: bars[i].visits + d.visitors, old: true });
+        const b = bars[i];
+        Object.assign(b, {
+          seconds: b.seconds + d.seconds, visits: b.visits + d.visitors,
+          own_seconds: b.own_seconds + d.own_seconds, own_visits: b.own_visits + d.own_visitors, old: true,
+        });
       }
     }
   }
   return {
     place, range, interval, cutover: Number.isFinite(cutover) ? cutover : null,
-    bars: bars.map((b) => ({ t: b.t, seconds: Math.round(b.seconds), visits: b.visits, ...(b.old && { old: true }) })),
+    ...(!place.startsWith('_') && { status: statusSpans(place, starts[0], now) }),
+    bars: bars.map((b) => ({
+      t: b.t, seconds: Math.round(b.seconds), visits: b.visits,
+      own_seconds: Math.round(b.own_seconds), own_visits: b.own_visits, ...(b.old && { old: true }),
+    })),
   };
 }
 
