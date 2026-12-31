@@ -41,7 +41,6 @@ const PAUSE_MS = TEST_MODE ? 0 : 1500; // between shops: up to 3 requests each, 
 // Off in TEST_MODE unless a test gives a fake Mojang: every save would
 // otherwise try (and log a failure).
 export const headsEnabled = /^https?:\/\//.test(PROFILES_URL);
-export const nameLookupsEnabled = /^https?:\/\//.test(NAMES_URL); // uuidForName, the same way
 
 const COPY = HEAD_COPY; // its wording (lib/headCopy.js)
 
@@ -111,15 +110,6 @@ export async function findPlayer({ name, uuid }) {
   if (!profile || !MC_NAME.test(profile.name ?? '')) return null;
   const skin = skinUrl(profile);
   return { uuid: id, name: profile.name, skin: skin ?? new URL(STEVE_SKIN, TEXTURES_URL).href, isDefault: !skin };
-}
-
-// A player's UUID from their name (12/31, for lib/visitLog.js): one
-// request, the first half of findPlayer. null if there's no such player;
-// throws MojangBusy when asked to slow down.
-export async function uuidForName(name) {
-  if (!MC_NAME.test(name ?? '')) return null;
-  const found = await getJson(`${NAMES_URL}/${encodeURIComponent(name)}`);
-  return plainUuid(found?.id);
 }
 
 // The face (and hat layer) from a 64x64 skin (or an old 64x32 one), as the

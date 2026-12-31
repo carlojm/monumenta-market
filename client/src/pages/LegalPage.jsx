@@ -138,8 +138,8 @@ export function PrivacyPage() {
     <LegalPage title="Privacy policy" updated="December 30, 2026">
       <p>
         The site is built to know as little about you as possible. You can browse without an account. There are no ads and
-        no analytics or tracking of how you use the site, and we never sell your data. In the game, we keep a history of
-        visits to the market island (see Players on the map).
+        no analytics or tracking of how you use the site, and we never sell your data. In the game, we count visits to the
+        market island without recording who (see Players on the map).
       </p>
 
       <h3>What we collect and why</h3>
@@ -179,16 +179,11 @@ export function PrivacyPage() {
       </p>
       <p>
         We also keep a history of visits to the market. Every 30 seconds, we note which plot each player on the island is
-        standing in. Each visit is stored with the player's UUID, the plot, and when the visit started and ended. We keep
-        this history indefinitely.
-      </p>
-      <p>
-        Visit stats on the site only show aggregate totals, such as how many people visited a shop. They never show who.
-        If you are signed in with a linked account, you can see your own visit history data.
-      </p>
-      <p>
-        To opt out, turn off visit history on your account page. Your visit history is deleted and your visits are no
-        longer recorded for the aggregate data. Without an account, use <Report />.
+        standing in. Each visit is stored with the plot, when it started and ended, and a random ID. These IDs help us
+        track stats like unique visitors to each shop per day. Which player has which ID is kept only in our server's
+        memory, never saved, and is forgotten after an 8-hour break or 24 hours at most; after that, the same player gets a
+        new ID. IDs are never stored with a name or a player UUID, so the history can't be traced back to anyone. We keep
+        this history indefinitely to display in aggregate on the activity charts and market heatmap.
       </p>
 
       <h4>In your browser</h4>
@@ -203,7 +198,6 @@ export function PrivacyPage() {
         they can review them, and keep a private log of changes and comments that shows who made them. Only the admin sees
         emails left on problem reports.
       </p>
-      <p>Your visit history is shown only to you. The admin can access it in the database, as with all data the site keeps.</p>
       <p>We use a few services to run the site:</p>
       <ul>
         <li><strong>Fly.io</strong> hosts the site and its database in the United States.</li>
@@ -211,10 +205,7 @@ export function PrivacyPage() {
           <strong>Cloudflare R2</strong> stores uploaded images, player heads and database backups. Your browser loads
           images from it.
         </li>
-        <li>
-          <strong>Mojang</strong> is asked for player names and skins by our server using your UUID, and for the UUID of
-          each player seen on the market island, using their name.
-        </li>
+        <li><strong>Mojang</strong> is asked for player names and skins by our server using your UUID.</li>
         <li>
           <strong>Monumenta's Dynmap</strong> is where our server gets the map image and the players on the island. Your
           browser never contacts it.
@@ -242,10 +233,6 @@ export function PrivacyPage() {
           Your edits stay in each shop's history, with your name removed. Suggestions still waiting for review are withdrawn.
         </li>
         <li>The moderators' private log keeps your name on past changes, and a copy of comments you posted or deleted.</li>
-        <li>
-          Your visit history is deleted and your visits stop being recorded if you decide to opt out before account
-          deletion.
-        </li>
       </ul>
       <p>
         Nightly backups are kept for 30 days, and one a month is kept for a year, so deleted data can remain in backups for

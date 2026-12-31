@@ -210,7 +210,6 @@ function LoggedInView({ account }) {
           </div>
         )}
 
-        <VisitHistory account={account} />
         <DeleteAccount account={account} />
       </section>
       <section className="account-home__activity">
@@ -226,50 +225,12 @@ function LoggedInView({ account }) {
   );
 }
 
-// Visit history on or off (12/31, server/lib/visitLog.js). Off deletes the
-// history right away and stops recording; the note says so before the click.
-function VisitHistory({ account }) {
-  const { setAccount } = useAccount();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  const toggle = async (e) => {
-    const on = e.target.checked;
-    setBusy(true);
-    setError(null);
-    const res = await fetch('/api/auth/me/visit-history', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ on }),
-    });
-    setBusy(false);
-    if (!res.ok) return setError('Could not save that. Please try again.');
-    setAccount({ ...account, visit_history: on });
-  };
-
-  return (
-    <section className="account-visits">
-      <h3>Visit history</h3>
-      <label className="account-check">
-        <input type="checkbox" checked={account.visit_history !== false} disabled={busy} onChange={toggle}
-          aria-describedby="visit-history-note" />
-        Record my visits to the market
-      </label>
-      <p id="visit-history-note" className="account-note">
-        Turning this off deletes your visit history and stops future recording.
-      </p>
-      {error && <p className="account-form__error" role="alert">{error}</p>}
-    </section>
-  );
-}
-
 // Asks for the Minecraft name to be typed before deleting, since it can't be undone.
 function DeleteAccount({ account }) {
   const { setAccount } = useAccount();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
-  const [deleteVisits, setDeleteVisits] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const matches = typed.trim().toLowerCase() === account.name.toLowerCase();
@@ -281,7 +242,7 @@ function DeleteAccount({ account }) {
     const res = await fetch('/api/auth/me', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm_name: typed, delete_visits: deleteVisits }),
+      body: JSON.stringify({ confirm_name: typed }),
     });
     if (!res.ok) {
       setBusy(false);
@@ -304,12 +265,6 @@ function DeleteAccount({ account }) {
             <li>You're logged out everywhere, and this can't be undone.</li>
             <li>You can link your Minecraft account again later as a new account.</li>
           </ul>
-          {account.visit_history !== false && (
-            <label className="account-check">
-              <input type="checkbox" checked={deleteVisits} onChange={(e) => setDeleteVisits(e.target.checked)} />
-              Also delete my visit history and stop recording my visits
-            </label>
-          )}
           <label>
             <span>Type <strong>{account.name}</strong> to confirm</span>
             <input type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
