@@ -348,6 +348,47 @@ textarea:focus-visible {
 }
 
 /* Hidden on screen but still read by screen readers (e.g. "Report sent"). */
+/* Fold-outs (1/1, <details class="fold">): a chevron before the title in
+   place of the browser's triangle, turning down as it opens. The title
+   is muted, white on hover and while open. Spacing is each page's own. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary:hover,
+.fold[open] > summary {
+  color: var(--text);
+}
+
+.fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.fold > summary > svg {
+  flex: none;
+}
+
+.fold[open] > summary > svg {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold > summary > svg {
+    transition: rotate 200ms ease-out;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -11,10 +11,62 @@
   margin: 0;
 }
 
-.stonks__intro p {
+.stonks__intro {
   max-width: 70ch;
-  margin: 8px 0 24px;
+  margin-block-end: 24px;
+}
+
+.stonks__intro p {
+  margin: 8px 0 16px;
   line-height: 1.6;
+}
+
+/* The two notes (1/1), folded away under hairlines (.fold, index.css: the
+   chevron and colours). */
+.stonks__notes {
+  border-block: 1px solid var(--border);
+}
+
+.stonks__note + .stonks__note {
+  border-block-start: 1px solid var(--border);
+}
+
+.stonks__note summary {
+  padding-block: 10px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.stonks__note ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 14px 24px; /* lined up with the title's words */
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.stonks__note li::marker {
+  color: var(--copper);
+}
+
+/* Opening slides down where the browser can animate to "auto"; elsewhere
+   it just opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .stonks__note {
+    interpolate-size: allow-keywords;
+  }
+
+  .stonks__note::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+
+  .stonks__note[open]::details-content {
+    block-size: auto;
+  }
 }
 
 .stonks__muted {
@@ -29,7 +81,7 @@
 
 @media (min-width: 900px) {
   .stonks__layout {
-    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
   }
 }
 
@@ -122,7 +174,15 @@
   block-size: 24px;
 }
 
-.stonks__head a {
+/* Search the directory: a quiet link, like the Traffic card's, muted and
+   white on hover. */
+.stonks__directory,
+.stonks__directory:visited {
+  color: var(--text-muted);
+}
+
+.stonks__directory:hover {
+  color: var(--text);
 }
 
 /* A row of figures, each with a small muted label over it. */
@@ -320,21 +380,86 @@
   background: var(--copper);
 }
 
-/* --- The item list. On desktop it scrolls on its own, beside the chart. */
+/* --- The item list (1/1): a card like the chart's, beside it on desktop,
+   as tall as it is (contain: size leaves the list's own height out of the
+   row's, so the chart sets it and the list stretches to it), its items
+   scrolling inside. Under the chart on phones, as long as its category. */
 .stonks__picker {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
 }
 
 @media (min-width: 900px) {
-  .stonks__picker {
-    position: sticky;
-    top: 1rem;
-    max-block-size: calc(100dvh - 2rem);
-    overflow-y: auto;
-    padding-inline-end: 0.25rem;
+  .stonks__layout {
+    align-items: stretch;
   }
+
+  .stonks__picker {
+    contain: size;
+  }
+
+  .stonks__list {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    margin-inline-end: -8px; /* the scrollbar in the card's padding */
+    padding-inline-end: 4px;
+  }
+}
+
+/* The categories: small outlined buttons that wrap, the picked one filled,
+   like the map settings' toggles. */
+.stonks__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stonks__groups button {
+  min-block-size: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-chip);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.stonks__groups button:hover {
+  color: var(--text);
+}
+
+.stonks__groups button[aria-pressed='true'] {
+  background: var(--code-bg);
+  color: var(--text);
+}
+
+.stonks__groups button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .stonks__groups button {
+    min-block-size: 36px;
+  }
+}
+
+.stonks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stonks__none {
+  margin: 0;
+  padding: 8px;
 }
 
 .stonks__search {

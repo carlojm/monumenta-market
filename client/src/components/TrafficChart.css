@@ -176,21 +176,11 @@
   border-block-start: 1px solid var(--border);
 }
 
-.traffic-chart__more summary {
-  cursor: pointer;
-  color: var(--text-muted);
-}
-
-.traffic-chart__more summary:hover {
-  color: var(--text);
-}
-
+/* The chevron and colours: .fold (index.css). */
 .traffic-chart__more[open] summary {
   margin-block-end: 12px;
-  color: var(--text);
 }
 
 .traffic-chart__meta {
-  margin-inline-start: 8px;
-  color: var(--text-muted);
+  color: var(--text-muted); /* 8px from the title: the summary's gap */
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LazyMotion, MotionConfig } from 'motion/react';
-import { Eye, EyeClosed } from 'lucide-react';
+import { ChevronRight, Eye, EyeClosed } from 'lucide-react';
 import { ChartToggle } from './ChartToggle';
 import TrafficPlot from './TrafficPlot';
 import BusiestTimes from './BusiestTimes';
@@ -122,12 +122,12 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
           {!error && !chart && <div className="traffic-chart__empty" />}
           {/* The usual patterns, under a hairline: apart from the chart. */}
           <div className="traffic-chart__patterns">
-            <details className="traffic-chart__more" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
-              <summary>Busiest times{weekOpen && meta}</summary>
+            <details className="traffic-chart__more fold" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
+              <summary><ChevronRight size={16} aria-hidden="true" />Busiest times{weekOpen && meta}</summary>
               {weekOpen && <BusiestTimes place={place} metric={metric} />}
             </details>
-            <details className="traffic-chart__more" onToggle={(e) => setLengthOpen(e.currentTarget.open)}>
-              <summary>Visit length{lengthOpen && meta}</summary>
+            <details className="traffic-chart__more fold" onToggle={(e) => setLengthOpen(e.currentTarget.open)}>
+              <summary><ChevronRight size={16} aria-hidden="true" />Visit length{lengthOpen && meta}</summary>
               {lengthOpen && <VisitLength place={place} />}
             </details>
           </div>
