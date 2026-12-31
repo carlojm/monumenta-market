@@ -44,6 +44,17 @@ export function trafficChartResource(place, range) {
   return charts.get(key);
 }
 
+// When a place is usually busy (GET /api/traffic/:place/week): { days,
+// visits: [7][24], seconds: [7][24] }, the average hour per weekday (0 is
+// Sunday) over the last four weeks. Kept, like the charts.
+const weeks = new Map();
+export function trafficWeekResource(place) {
+  if (!weeks.has(place)) {
+    weeks.set(place, createResource(() => json(`/api/traffic/${encodeURIComponent(place)}/week?tz=${encodeURIComponent(timeZone())}`)));
+  }
+  return weeks.get(place);
+}
+
 // Read in place of a range's numbers outside Traffic, so nothing loads.
 const NOTHING = { data: null, error: null };
 export const NO_TRAFFIC = { subscribe: () => () => {}, get: () => NOTHING };

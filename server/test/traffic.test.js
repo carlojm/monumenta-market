@@ -134,3 +134,26 @@ test('bad ranges, zones and plots are refused', async () => {
   assert.equal((await as(null).get('/api/traffic?tz=Mars/Olympus')).status, 400);
   assert.equal((await as(null).get('/api/traffic/no-such-plot')).status, 404);
 });
+
+test("busiest times: the average hour per weekday, in the reader's week", async () => {
+  // From the first visit (June 10, 08:00) to the last full hour (June 15, 12:00): 124 hours.
+  const week = await get('/api/traffic/corridors-1/week?tz=UTC');
+  assert.equal(week.days, 5.2);
+  const SUN = 0;
+  const MON = 1;
+  assert.equal(week.visits[MON][10], 2, 'visitors 100 and 200; the owner left out');
+  assert.equal(week.seconds[MON][10], 600 + 1800);
+  assert.equal(week.visits[MON][11], 2);
+  assert.equal(week.visits[SUN][13], 1);
+  assert.equal(week.visits[MON][12], 0, 'the hour still going on is left out');
+  assert.equal(week.visits.flat().reduce((a, b) => a + b), 5);
+  // In New York, 10:00 UTC is 06:00.
+  const ny = await get('/api/traffic/corridors-1/week?tz=America/New_York');
+  assert.equal(ny.visits[MON][6], 2);
+  assert.equal(ny.visits[MON][10], 0);
+  // The whole market and the island.
+  assert.equal((await get('/api/traffic/_shops/week?tz=UTC')).visits[MON][11], 2, 'visitor 200 once, across two shops');
+  assert.equal((await get('/api/traffic/_island/week?tz=UTC')).seconds[MON][10], 3600);
+  assert.equal((await as(null).get('/api/traffic/no-such-plot/week')).status, 404);
+  assert.equal((await as(null).get('/api/traffic/_shops/week?tz=Mars/Olympus')).status, 400);
+});

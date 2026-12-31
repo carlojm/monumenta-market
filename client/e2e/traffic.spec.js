@@ -152,8 +152,31 @@ test('the whole market: Inside shops or Whole island; Maintainers stacks the sho
   await expect(page.locator('.traffic-plot__own rect')).toHaveCount(0);
   await owners.click();
   await expect(owners).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.traffic-plot__own rect')).toHaveCount(1);
+  await expect(page.locator('.traffic-plot__own rect').first(), 'one bar, or two if the visit crosses the hour').toBeVisible();
   await expect(page.locator('.traffic-chart__key').first()).toHaveText(/Visitors\s*Maintainers/);
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Maintainers/);
+  await expectNoProblems(page);
+});
+
+test('busiest times: a week of hours, folded away until opened', async ({ browser }) => {
+  const db = writeDb(server);
+  const now = Math.floor(Date.now() / 1000);
+  const visit = db.prepare('INSERT INTO visits (visitor, place, start, end, seconds, own) VALUES (?, ?, ?, ?, ?, ?)');
+  visit.run(60, '_island', now - 10 * 86400, now - 10 * 86400 + 60, 60, 0); // over a week of history
+  visit.run(61, 'corridors-1', now - 3 * 3600, now - 3 * 3600 + 300, 300, 0);
+  db.close();
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/traffic/corridors-1');
+  const more = page.getByText('Busiest times', { exact: true });
+  await expect(page.locator('.busiest__grid')).toHaveCount(0);
+  await more.click();
+  const grid = page.getByRole('table', { name: /Busiest times, visitors per hour on average, last 10 days/ });
+  await expect(grid.locator('tbody tr')).toHaveCount(7);
+  await expect(grid.locator('thead th')).toHaveCount(24);
+  await expect(page.locator('.busiest__line')).toHaveText(/^Busiest: \w+day \d+ [AP]M, [\d.]+ visitors? on average in the last 10 days$/);
+  await grid.locator('td[style*="oklch"]').first().hover();
+  await expect(page.locator('.busiest__line')).toHaveText(/^\w+day \d+ [AP]M: [\d.]+ visitors? on average in the last 10 days$/);
+  await page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name: 'Time' }).click();
+  await expect(page.locator('.busiest__grid')).toHaveAccessibleName(/time per hour/);
   await expectNoProblems(page);
 });

@@ -16,6 +16,16 @@
   color: var(--accent);
 }
 
+/* Hollow bars: a see-through fill inside a solid edge, so a chart full
+   of them isn't a wall of bright gold. The maintainers' bars match. */
+.traffic-plot__bar rect,
+.traffic-plot__own rect {
+  fill-opacity: 0.3;
+  stroke: currentColor;
+  stroke-width: 1px;
+  shape-rendering: crispEdges; /* edges on whole pixels, so every bar looks the same */
+}
+
 /* Days from the older daily counts, before the visit history began. */
 .traffic-plot__bar--old {
   opacity: 0.4;
@@ -42,5 +52,6 @@
 }
 
 .traffic-tip__swatch--owners {
-  background: var(--plum);
+  border: 1px solid var(--plum);
+  background: color-mix(in oklch, var(--plum) 30%, transparent);
 }

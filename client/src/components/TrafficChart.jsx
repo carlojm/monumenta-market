@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { ChartToggle } from './ChartToggle';
 import TrafficPlot from './TrafficPlot';
+import BusiestTimes from './BusiestTimes';
 import { useResource } from '../lib/resource';
 import { RANGES, RANGE_TEXT, stripColor, trafficChartResource, trafficLine } from '../lib/traffic';
 import { MAP_CATEGORIES, cardNames } from '../lib/plots';
@@ -29,6 +30,8 @@ const OWNERS = [{ key: 'owners', text: 'Maintainers' }];
 function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
   const [area, setArea] = useState('_shops');
   const [owners, setOwners] = useState(false);
+  // Busiest times loads once it's first opened.
+  const [weekOpen, setWeekOpen] = useState(false);
   const place = plot?.id ?? area;
   const totals = places?.[place];
   // The island's visits have no owners: everyone there is a visitor.
@@ -107,6 +110,10 @@ function TrafficChart({ plot, range, onRange, metric, onMetric, places }) {
             </ul>
           )}
           {!error && !chart && <div className="traffic-chart__empty" />}
+          <details className="traffic-chart__more" onToggle={(e) => setWeekOpen(e.currentTarget.open)}>
+            <summary>Busiest times</summary>
+            {weekOpen && <BusiestTimes place={place} metric={metric} />}
+          </details>
         </section>
       </MotionConfig>
     </LazyMotion>

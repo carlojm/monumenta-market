@@ -340,3 +340,59 @@ export function plotTraffic(now = Math.floor(Date.now() / 1000)) {
   }
   return out;
 }
+
+// --- Busiest times ---
+
+const WEEK_DAYS = 28;
+const weeks = new Map(); // `${place}|${tz}` -> { to, result }
+const KEEP_WEEKS = 500;
+
+// When a place is usually busy: the last four weeks of full hours (or since
+// the history began), each put in its weekday and hour of the reader's
+// week, then averaged per weekday and hour. `visits[d][h]`: different
+// visitors in an hour, `seconds[d][h]`: time spent in it; d is 0 for Sunday
+// (as Date.getDay), h is 0 to 23. The shops' own people are left out.
+// `days`: how many days that covers, so readers can tell when there's too
+// little to go on. Kept until the hour turns (or the history's start
+// moves, as when older visits are added).
+export function trafficWeek(place, tz, now = Math.floor(Date.now() / 1000)) {
+  const to = hourStart(now, tz);
+  const first = firstVisit.get().t;
+  const key = `${place}|${tz}`;
+  const kept = weeks.get(key);
+  if (kept?.to === to && kept.first === first) return kept.result;
+
+  const grid = () => Array.from({ length: 7 }, () => new Array(24).fill(0));
+  const visits = grid();
+  const seconds = grid();
+  const from = first == null ? to : Math.max(to - WEEK_DAYS * DAY, hourStart(first, tz));
+  const starts = from < to ? barStarts(from, to, 'hour', tz) : [];
+  if (starts.length) {
+    const ids = starts.map(() => new Set());
+    const time = new Array(starts.length).fill(0);
+    for (const v of placeVisits(place, from, to)) {
+      if (v.own) continue;
+      share(v, starts, to, (i, s) => { time[i] += s; ids[i].add(v.visitor); });
+    }
+    const hours = grid();
+    starts.forEach((t, i) => {
+      const local = new Date((t + offsetAt(tz, t)) * 1000);
+      const d = local.getUTCDay();
+      const h = local.getUTCHours();
+      hours[d][h] += 1;
+      visits[d][h] += ids[i].size;
+      seconds[d][h] += time[i];
+    });
+    for (let d = 0; d < 7; d++) {
+      for (let h = 0; h < 24; h++) {
+        const n = hours[d][h] || 1;
+        visits[d][h] = Math.round((visits[d][h] / n) * 10) / 10;
+        seconds[d][h] = Math.round(seconds[d][h] / n);
+      }
+    }
+  }
+  const result = { place, days: Math.round(((to - from) / DAY) * 10) / 10, visits, seconds };
+  if (weeks.size >= KEEP_WEEKS) weeks.clear();
+  weeks.set(key, { to, first, result });
+  return result;
+}
