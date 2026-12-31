@@ -332,14 +332,15 @@
   }
 
   /* Map (12/29): the map's column is wider and the map grows to the pane's
-     height (the bar above and the pane's padding take about 10rem), with
+     height (the bar above and the pane's padding take about 10rem), up to
+     72% of the window's (12/31: the whole height felt too big), with
      its settings, or a shop's card, in the column beside it. */
   .app-main[data-layout='map'] {
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   }
 
   .app-main[data-layout='map'] .app-main__map .market-map {
-    max-width: min(100%, calc((100svh - 10rem) * 0.875));
+    max-width: min(100%, calc(min(100svh - 10rem, 72svh) * 0.875));
   }
 
   .app-error {

@@ -109,7 +109,7 @@ test('a setting changed in Map shows in Both too', async ({ browser }) => {
   await expectNoProblems(page);
 });
 
-test('phones: the switch never moves; the tabs stay with the list; the settings sit under the map', async ({ browser }) => {
+test('phones: the switch never moves; the tabs stay with the list; Map | Traffic and the settings sit under it in Map', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
@@ -128,7 +128,11 @@ test('phones: the switch never moves; the tabs stay with the list; the settings 
 
   await pick(page, 'Map');
   expect(await boxOf(group), 'the switch stays put in Map').toEqual(at);
-  await expect(tabs).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Shops' }), "the list's tabs go with it").toHaveCount(0);
+  // Map | Traffic in their place, under the layout switch (12/31).
+  const mapTabsBox = await tabs.boundingBox();
+  expect(mapTabsBox.y, 'Map | Traffic sit under the layout switch').toBeGreaterThan(at.y + 20);
+  await expect(tabs.getByRole('link', { name: 'Traffic' })).toBeVisible();
   const mapBox = await page.locator('.market-map').boundingBox();
   const settingsBox = await page.getByRole('region', { name: 'Map settings' }).boundingBox();
   expect(settingsBox.y, 'the settings are under the map').toBeGreaterThan(mapBox.y + mapBox.height);

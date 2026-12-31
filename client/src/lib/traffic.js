@@ -1,0 +1,70 @@
+// The Traffic tab (12/31): the market's foot traffic from the visit history
+// (server/lib/traffic.js, GET /api/traffic). Times are counted in the
+// reader's own hours and days: their browser's time zone goes with each
+// request.
+import { createResource } from './resource';
+import { NO_VISITS_COLOR, heat } from './visits';
+import { cardNames } from './plots';
+
+export const RANGES = ['24h', '7d', '30d', '90d', 'all'];
+export const RANGE_TEXT = { '24h': '24h', '7d': '7d', '30d': '30d', '90d': '90d', all: 'Lifetime' };
+
+// The browser's time zone ("America/New_York"); UTC if it won't say.
+export const timeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};
+
+const json = (url) => fetch(url).then((res) => (res.ok ? res.json() : Promise.reject(new Error('Could not load traffic.'))));
+
+// Every place's totals for one range: { range, places: { id: { seconds, visits } } }.
+// One resource per range, kept, so switching back shows the last numbers at
+// once while fresh ones load.
+const lists = new Map();
+export function trafficListResource(range) {
+  if (!lists.has(range)) {
+    lists.set(range, createResource(() => json(`/api/traffic?range=${range}&tz=${encodeURIComponent(timeZone())}`)));
+  }
+  return lists.get(range);
+}
+
+// Read in place of a range's numbers outside Traffic, so nothing loads.
+const NOTHING = { data: null, error: null };
+export const NO_TRAFFIC = { subscribe: () => () => {}, get: () => NOTHING };
+
+// "Lime, plot 1": where a plot is.
+export const placeLine = (plot) => `${plot.zone}, plot ${plot.id.split('-').at(-1)}`;
+
+// Whether a plot is what's typed in Traffic's search (lowercase): its
+// shop's name, owner or guild, or where it is.
+export function trafficMatches(plot, search) {
+  const { title, owner } = cardNames(plot.shop);
+  return [title, owner, plot.shop?.guild_name, placeLine(plot)].some((text) => text?.toLowerCase().includes(search));
+}
+
+// The heatmap in Traffic (12/31): each plot's colour for the list's range
+// and sort ('visits' or 'time'): plot id -> colour. On a log scale, so the
+// few busiest plots don't leave every other one looking empty. Nobody
+// came: the grey.
+export function heatColors(plots, places, by) {
+  const field = by === 'time' ? 'seconds' : 'visits';
+  const n = (plot) => places?.[plot.id]?.[field] ?? 0;
+  const top = Math.log1p(Math.max(0, ...plots.map(n)));
+  return new Map(plots.map((plot) => [plot.id, n(plot) && top ? heat(Math.log1p(n(plot)) / top) : NO_VISITS_COLOR]));
+}
+
+// The list's rows: every plot with its numbers (zero when nobody came),
+// sorted by `by` ('visits' or 'time'), most first; ties by the other
+// number, then by where the plot is.
+export function trafficRows(plots, places, by) {
+  const rows = plots.map((plot) => {
+    const n = places?.[plot.id];
+    return { plot, seconds: n?.seconds ?? 0, visits: n?.visits ?? 0 };
+  });
+  const [first, second] = by === 'time' ? ['seconds', 'visits'] : ['visits', 'seconds'];
+  return rows.sort((a, b) => b[first] - a[first] || b[second] - a[second]
+    || a.plot.zone.localeCompare(b.plot.zone) || a.plot.id.localeCompare(b.plot.id, 'en', { numeric: true }));
+}

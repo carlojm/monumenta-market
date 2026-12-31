@@ -59,6 +59,15 @@ test('30 days: visitors each day, added up, with the older counts before the cut
   assert.deepEqual(places._shops, { seconds: 5200 + 900, visits: 3 + 5, old: true });
 });
 
+test('7 and 90 days: days added up the same way, older counts only inside the range', async () => {
+  const week = (await get('/api/traffic?range=7d&tz=UTC')).places;
+  // From June 9: June 10's older count is in, June 8's isn't.
+  assert.deepEqual(week['corridors-1'], { seconds: 5100 + 300, visits: 3 + 2, old: true });
+  const chart = await get('/api/traffic/corridors-1?range=90d&tz=UTC');
+  assert.equal(chart.interval, 'day');
+  assert.equal(chart.bars.length, 90);
+});
+
 test("hourly bars: a visit's time split across the hours it spans; visitors once per hour", async () => {
   const chart = await get('/api/traffic/corridors-1?range=24h&tz=UTC');
   assert.equal(chart.interval, 'hour');
@@ -94,7 +103,6 @@ test('All starts at the oldest day; the whole market is a place', async () => {
 });
 
 test('bad ranges, zones and plots are refused', async () => {
-  assert.equal((await as(null).get('/api/traffic?range=7d')).status, 400, '7d is for charts');
   assert.equal((await as(null).get('/api/traffic/corridors-1?range=1y')).status, 400);
   assert.equal((await as(null).get('/api/traffic?tz=Mars/Olympus')).status, 400);
   assert.equal((await as(null).get('/api/traffic/no-such-plot')).status, 404);

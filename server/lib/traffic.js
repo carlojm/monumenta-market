@@ -22,8 +22,9 @@ import db from '../db/init.js';
 
 const HOUR = 3600;
 const DAY = 86400;
-export const LIST_RANGES = ['24h', '30d', 'all'];
-export const CHART_RANGES = ['24h', '7d', '30d', 'all'];
+export const RANGES = ['24h', '7d', '30d', '90d', 'all'];
+// The days a range covers, today included (24h is the last 24 hours instead).
+const RANGE_DAYS = { '7d': 7, '30d': 30, '90d': 90 };
 
 // --- Time zones ---
 
@@ -169,7 +170,7 @@ export function trafficChart(place, range, tz, now = Math.floor(Date.now() / 100
   let from;
   if (range === '24h') from = now - 23 * HOUR;
   else if (range === '7d') from = now - 167 * HOUR;
-  else if (range === '30d') from = now - 29 * DAY;
+  else if (RANGE_DAYS[range]) from = now - (RANGE_DAYS[range] - 1) * DAY;
   else {
     const oldest = firstOldDay.get().day;
     const first = firstVisit.get().t;
@@ -223,7 +224,8 @@ export function trafficList(range, tz, now = Math.floor(Date.now() / 1000)) {
   } else {
     // Days: different visitors each day, added up.
     const cutover = cutoverTime();
-    const from = range === '30d' ? now - 29 * DAY : Math.min(firstVisit.get().t ?? now, now);
+    const days = RANGE_DAYS[range];
+    const from = days ? now - (days - 1) * DAY : Math.min(firstVisit.get().t ?? now, now);
     const starts = barStarts(from, now, 'day', tz);
     starts.forEach((t, i) => {
       for (const [place, n] of dayNumbers(t, starts[i + 1] ?? now, cutover, now)) {
@@ -231,8 +233,8 @@ export function trafficList(range, tz, now = Math.floor(Date.now() / 1000)) {
         total(place).visits += n.visits;
       }
     });
-    if (cutover > (range === '30d' ? from : 0)) {
-      for (const d of olderCounts(range === '30d' ? utcDay(from) : '0000', utcDay(Math.min(cutover, now + DAY)))) {
+    if (cutover > (days ? from : 0)) {
+      for (const d of olderCounts(days ? utcDay(from) : '0000', utcDay(Math.min(cutover, now + DAY)))) {
         for (const place of [d.place, '_shops']) {
           Object.assign(total(place), {
             seconds: total(place).seconds + d.seconds, visits: total(place).visits + d.visitors, old: true,

@@ -46,7 +46,7 @@ export function visitRanks(plots, by) {
 // 30 days, brighter for more. Square roots, so one very busy plot doesn't
 // make every other one look empty. Plots nobody visited stay grey.
 export const NO_VISITS_COLOR = '#4a463f';
-const heat = (t) => `oklch(${(0.42 + 0.46 * t).toFixed(3)} ${(0.09 + 0.09 * t).toFixed(3)} ${(40 + 45 * t).toFixed(1)})`;
+export const heat = (t) => `oklch(${(0.42 + 0.46 * t).toFixed(3)} ${(0.09 + 0.09 * t).toFixed(3)} ${(40 + 45 * t).toFixed(1)})`;
 export const HEAT_SCALE = [0, 0.25, 0.5, 0.75, 1].map(heat); // the legend's gradient
 
 export function heatColor(plot, max) {

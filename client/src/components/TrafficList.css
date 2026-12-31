@@ -1,0 +1,168 @@
+/* The Traffic tab's list (TrafficList.jsx). */
+.traffic {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* The search (like the Stonks page's): the icon inside the field. */
+.traffic__search {
+  position: relative;
+  display: block;
+}
+
+.traffic__search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.traffic__search input {
+  inline-size: 100%;
+  padding-inline-start: 34px;
+}
+
+/* 24h | 7d | ... | Lifetime: joined buttons like List | Both | Map, but inside the
+   list, so no lifted shadow. */
+.traffic__toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.traffic__toggle button {
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  touch-action: manipulation;
+}
+
+.traffic__toggle button:hover {
+  color: var(--text);
+}
+
+.traffic__toggle button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
+}
+
+.traffic__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.15s ease-out;
+}
+
+/* A new range's numbers on their way. */
+.traffic__table[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.traffic__table th,
+.traffic__table td {
+  padding: 0.5rem;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+/* The text lines up with the search bar's edges. */
+.traffic__table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.traffic__table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.traffic__table thead th {
+  padding-block: 0 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.traffic__table .traffic__num {
+  inline-size: 1%; /* as narrow as the numbers; the name takes the rest */
+  text-align: end;
+  white-space: nowrap;
+}
+
+.traffic__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+}
+
+.traffic__sort:hover,
+[aria-sort] > .traffic__sort {
+  color: var(--text);
+}
+
+/* The arrow's place is kept on the other column, so the heading doesn't
+   shift when the sort moves. */
+.traffic__sort-off {
+  visibility: hidden;
+}
+
+.traffic__name {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.traffic__name:visited {
+  color: var(--text);
+}
+
+.traffic__name:hover {
+  text-decoration: underline;
+}
+
+.traffic__place {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* The plot whose chart is open: its row on a raised step, reaching a
+   little past the text at both ends (the shadows), into the list's margin. */
+.traffic__row--current > * {
+  background: var(--code-bg);
+}
+
+.traffic__row--current > :first-child {
+  box-shadow: -0.5rem 0 0 var(--code-bg);
+}
+
+.traffic__row--current > :last-child {
+  box-shadow: 0.5rem 0 0 var(--code-bg);
+}
+
+.traffic__row--current .traffic__name {
+  font-weight: 500;
+}
+
+@media (pointer: coarse) {
+  .traffic__toggle button {
+    min-block-size: var(--tap-target);
+  }
+}
