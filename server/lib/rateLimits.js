@@ -83,3 +83,7 @@ export const api = limit('api (ip)', {
   max: 300,
   message: (wait) => `Too many requests from your connection. Please wait ${wait} and try again.`,
 });
+
+// Link preview images (1/1, og/): drawn on request, so a flood of made-up
+// options can't keep the machine busy. Far more than a chat app asks for.
+export const previewImages = limit('preview images', { minutes: 1, max: 60 });

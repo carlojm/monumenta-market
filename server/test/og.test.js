@@ -1,0 +1,69 @@
+// Link previews (1/1, og/): a Stonks page's og: tags, filled in by the
+// server for chat apps, and its chart image, drawn on request.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import sharp from 'sharp';
+import { startServer } from './helpers/server.js';
+import { writeDb } from './helpers/api.js';
+
+// A stand-in for the built site: just the page the tags go into.
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'og-site-'));
+fs.writeFileSync(path.join(site, 'index.html'),
+  '<!doctype html><html><head><title>lofy | Monumenta market directory</title></head><body></body></html>');
+
+let server;
+before(async () => {
+  server = await startServer({ env: { CLIENT_DIST: site } });
+  // A month of Pulsating Gold trades, up and down.
+  const db = writeDb(server);
+  const insert = db.prepare('INSERT INTO stonk_trades (item, ts, price, volume) VALUES (?, ?, ?, ?)');
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 120; i += 1) insert.run('P-gold', now - (120 - i) * 6 * 3600, 30 + Math.sin(i / 5) * 2, 10 + (i % 7));
+  db.close();
+});
+after(() => server.stop());
+
+const page = (url) => fetch(`${server.url}${url}`).then(async (res) => ({ status: res.status, html: await res.text() }));
+const meta = (html, property) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)">`))?.[1];
+
+test("a Stonks page's tags: the item and price, and an image with the page's options", async () => {
+  const { status, html } = await page('/stonks/P-gold?range=7d&style=candles&size=4h');
+  assert.equal(status, 200);
+  assert.equal(meta(html, 'og:site_name'), 'lofy x StonkCo');
+  assert.match(meta(html, 'og:title'), /^Pulsating Gold \d+\.\d\dcxp$/);
+  assert.equal(meta(html, 'og:description'), undefined);
+  const image = new URL(meta(html, 'og:image').replaceAll('&amp;', '&'));
+  assert.equal(image.pathname, '/og/stonks/P-gold.png');
+  assert.equal(image.searchParams.get('range'), '7d');
+  assert.equal(image.searchParams.get('style'), 'candles');
+  assert.ok(image.searchParams.get('v'), "the newest trade's time, so a new day makes a new address");
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /<title>Pulsating Gold \| lofy<\/title>/);
+
+  // /stonks on its own shows Pulsating Gold, like the page.
+  assert.match(meta((await page('/stonks')).html, 'og:title'), /^Pulsating Gold /);
+});
+
+test('pages without a preview keep the plain page', async () => {
+  for (const url of ['/market', '/stonks/No-such-item', '/plot/corridors-1']) {
+    const { status, html } = await page(url);
+    assert.equal(status, 200, url);
+    assert.equal(meta(html, 'og:image'), undefined, url);
+    assert.match(html, /<title>lofy \| Monumenta market directory<\/title>/, url);
+  }
+});
+
+test('the image: a 1200x630 PNG for line or candles; an unknown item is a 404', async () => {
+  for (const query of ['', '?range=7d&style=candles&size=4h', '?range=custom&from=2020-01-01&to=2020-01-31']) {
+    const res = await fetch(`${server.url}/og/stonks/P-gold.png${query}`);
+    assert.equal(res.status, 200, query);
+    assert.equal(res.headers.get('content-type'), 'image/png', query);
+    const { width, height, format } = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+    assert.deepEqual({ width, height, format }, { width: 1200, height: 630, format: 'png' }, query);
+  }
+  assert.equal((await fetch(`${server.url}/og/stonks/No-such-item.png`)).status, 404);
+});

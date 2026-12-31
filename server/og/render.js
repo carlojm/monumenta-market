@@ -1,0 +1,45 @@
+// Link preview images (1/1): an SVG drawn here becomes a PNG with sharp,
+// on request (no stored files). sharp's SVG renderer finds fonts through
+// fontconfig and can't read the site's .woff/.woff2, so the same fonts sit
+// in og/fonts as OTF/TTF (Open Runde from its v1.0.1 release, identical to
+// the site's; Gemunu Libre unpacked from the site's .woff). A config file
+// written at startup points fontconfig at that folder and nothing else, so
+// images look the same everywhere, system fonts or not.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const FONTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts');
+const cacheDir = path.join(os.tmpdir(), 'lofy-fontconfig');
+const conf = path.join(os.tmpdir(), 'lofy-fonts.conf');
+fs.writeFileSync(conf, `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <dir>${FONTS}</dir>
+  <cachedir>${cacheDir}</cachedir>
+</fontconfig>
+`);
+// Read by fontconfig when sharp first draws text (not when it loads), so
+// any time before the first image.
+process.env.FONTCONFIG_FILE = conf;
+
+// The families as fontconfig names them, for font-family in the SVGs.
+export const SANS = 'Open Runde';
+export const WORDMARK = 'Gemunu Libre';
+
+// An SVG string to PNG bytes.
+export const toPng = (svg) => sharp(Buffer.from(svg)).png({ compressionLevel: 8 }).toBuffer();
+
+// Text for SVG: &, <, > and quotes escaped.
+export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// How wide a line of text draws, in pixels (Pango, through sharp, with the
+// same fonts), for placing what comes after it: SVG can't say "just after
+// this text" itself.
+export async function textWidth(text, size, weight = 400, family = SANS) {
+  const markup = `<span font_family="${family}" font_weight="${weight}" font_size="${Math.round(size * 768)}">${esc(text)}</span>`;
+  const { width } = await sharp({ text: { text: markup, dpi: 96, rgba: true } }).metadata();
+  return width;
+}
