@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { rollIn } from '../lib/rollIn';
@@ -160,32 +160,43 @@ export const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet,
 // - either way, the shop's category tags and any tags found, marked;
 // - neither: no box.
 // `starred`: the starred plot ids (starred from the shop's page).
-// The first FIRST_CARDS, then a "Show all" button (12/23), so the footer
-// is in reach. `all` lives in App: on desktop, opening a card moves this list
-// under the map (a new copy), and it must stay open there.
-const FIRST_CARDS = 40;
+// The first BATCH_ROWS rows of cards, then "Show more" (12/31, was Show
+// all) for as many again each time: 15, 30 or 45 cards as the list has 1,
+// 2 or 3 columns. The count shown (`shownCount`) lives in App: on desktop,
+// opening a card moves this list under the map (a new copy, one column
+// wide), and it must keep every card shown there.
+const BATCH_ROWS = 15;
+const columnsOf = (list) => getComputedStyle(list).gridTemplateColumns.split(' ').length;
 
 // `board`: while sorted by a visit leaderboard, { by: 'recent' | 'total',
 // ranks: plot id -> place }; null otherwise.
 // `showPlace`: sorted by Zone and plot, so each card says where it is.
-function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
+function PlotCards({ rows, shownCount, onShowMore, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
   const listRef = useRef(null);
-  // The list itself, for Show all's focus, and its roll-in (lib/rollIn.js).
+  // How many columns the cards are in (PlotCards.css), for the batch size.
+  const [columns, setColumns] = useState(1);
+  // The list itself, for Show more's focus, its columns (a ResizeObserver,
+  // as its width changes), and its roll-in (lib/rollIn.js).
   const attachList = useCallback((list) => {
     listRef.current = list;
     const stop = rollIn(list);
+    const observer = new ResizeObserver(() => setColumns(columnsOf(list)));
+    observer.observe(list);
     return () => {
       stop();
+      observer.disconnect();
       listRef.current = null;
     };
   }, []);
-  const shown = all ? rows : rows.slice(0, FIRST_CARDS);
+  const batch = BATCH_ROWS * columns;
+  const shown = rows.slice(0, Math.max(shownCount, batch));
   // Focus moves to the first card that wasn't there before, so keyboard and
   // screen reader users carry on from where they were. flushSync draws the
-  // new cards first, so there's a button to focus.
-  const showAll = () => {
-    flushSync(onShowAll);
-    listRef.current?.children[FIRST_CARDS]?.querySelector('.plot-card__open')?.focus();
+  // new cards first, so there's a card to focus.
+  const showMore = () => {
+    const from = shown.length;
+    flushSync(() => onShowMore(from + batch));
+    listRef.current?.children[from]?.querySelector('.plot-card__open')?.focus();
   };
   return (
     <>
@@ -205,7 +216,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
         })}
       </ul>
       {shown.length < rows.length && (
-        <button type="button" className="plot-cards__all" onClick={showAll}>Show all ({rows.length})</button>
+        <button type="button" className="plot-cards__all" onClick={showMore}>Show more ({rows.length - shown.length} left)</button>
       )}
     </>
   );

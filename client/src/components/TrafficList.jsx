@@ -8,16 +8,9 @@ import { shortDuration } from '../lib/visits';
 import './PlotCards.css';
 import './TrafficList.css';
 
-// The first cards, then "Show all (N)", like the Shops list (PlotCards).
-const FIRST_ROWS = 40;
-
-// On desktop the cards scroll on their own (TrafficList.css), so a plot
-// picked on the map may be out of view: its card is brought into view
-// when it appears as the picked one. Phones scroll the whole page, so
-// it's left where it is there.
-const showCard = (card) => {
-  if (card && matchMedia('(min-width: 900px)').matches) card.scrollIntoView({ block: 'nearest' });
-};
+// The first BATCH cards, then "Show more" for as many again, like the
+// Shops list (PlotCards; one column here).
+const BATCH = 15;
 
 // Traffic's list (12/31, beside the map in the Map layout): the chart
 // (`chart`, TrafficChart), a search, then every plot the search matches, as
@@ -35,17 +28,17 @@ function TrafficList({ plots, place, range, sort, query, onQuery, data, loading,
   const rows = trafficRows(plots, data?.places, sort);
   // Places across the whole market, so a search doesn't change them.
   const ranks = trafficRanks(data?.places, sort);
-  // "Show all" holds for this search; a new one starts again at the first
-  // cards. The open plot's card always shows.
-  const [allFor, setAllFor] = useState(null);
+  // How many cards Show more has brought in, for this search; a new one
+  // starts again at the first batch. The open plot's card always shows.
+  const [more, setMore] = useState({ query: null, count: 0 });
   const picked = rows.findIndex((r) => r.plot.id === place);
-  const shown = allFor === query ? rows : rows.slice(0, Math.max(FIRST_ROWS, picked + 1));
+  const shown = rows.slice(0, Math.max(BATCH, more.query === query ? more.count : 0, picked + 1));
   // Focus moves to the first new card, so keyboard and screen reader users
   // carry on from where they were (flushSync draws it first).
   const list = useRef(null);
-  const showAll = () => {
+  const showMore = () => {
     const from = shown.length;
-    flushSync(() => setAllFor(query));
+    flushSync(() => setMore({ query, count: from + BATCH }));
     list.current?.children[from]?.querySelector('a')?.focus();
   };
   const visitsLabel = range === '24h' ? 'Visitors' : 'Visits';
@@ -71,7 +64,7 @@ function TrafficList({ plots, place, range, sort, query, onQuery, data, loading,
               const stats = [[visitsLabel, visits.toLocaleString('en')], ['Time', shortDuration(seconds)]];
               if (sort === 'time') stats.reverse();
               return (
-                <li key={plot.id} ref={current ? showCard : undefined}
+                <li key={plot.id}
                   className={`plot-card plot-card--board${plot.shop ? '' : ' plot-card--vacant'}${current ? ' traffic__card--current' : ''}`}>
                   {rank && <span className="plot-card__rank"><span className="visually-hidden">Rank </span>#{rank}</span>}
                   <div className="plot-card__body">
@@ -102,7 +95,7 @@ function TrafficList({ plots, place, range, sort, query, onQuery, data, loading,
           </ul>
         )}
         {shown.length < rows.length && (
-          <button type="button" className="plot-cards__all traffic__all" onClick={showAll}>Show all ({rows.length})</button>
+          <button type="button" className="plot-cards__all traffic__all" onClick={showMore}>Show more ({rows.length - shown.length} left)</button>
         )}
       </div>
     </div>

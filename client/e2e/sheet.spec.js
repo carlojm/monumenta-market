@@ -115,7 +115,7 @@ test('pulling down on the card at its top closes it; scrolling it is left alone'
 test('the page behind is held still while the card is open, and back where it was after', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/market');
-  const target = page.locator('.plot-card__open').nth(20);
+  const target = page.locator('.plot-card__open').nth(12); // in the first 15
   await target.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   expect(y, 'scrolled down the list').toBeGreaterThan(500);

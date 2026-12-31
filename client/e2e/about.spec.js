@@ -22,7 +22,7 @@ for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   });
 }
 
-test('every page ends with the footer; on desktop\'s map view, just below the panes', async ({ browser }) => {
+test('every page ends with the footer', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   for (const path of ['/market', '/new']) {
     await page.goto(path);
@@ -32,9 +32,11 @@ test('every page ends with the footer; on desktop\'s map view, just below the pa
     const also = footer.getByRole('list', { name: 'Also see:' });
     await expect(also.getByRole('link')).toHaveText(['Spare the Sympathy', 'Oh the Misery (old)', 'Tovle']);
     await expect(also.getByRole('link', { name: 'Tovle' })).toHaveAttribute('href', 'https://tovle.net');
-    const [pageHeight, windowHeight, height] = await page.evaluate(() => [
-      document.documentElement.scrollHeight, innerHeight, document.querySelector('.site-footer').offsetHeight]);
-    expect(pageHeight, `${path}: the panes, then the footer`).toBe(windowHeight + height);
+    const [pageHeight, footerEnd] = await page.evaluate(() => {
+      const footer = document.querySelector('.site-footer');
+      return [document.documentElement.scrollHeight, footer.offsetTop + footer.offsetHeight];
+    });
+    expect(footerEnd, `${path}: the footer is the end of the page`).toBe(pageHeight);
   }
   await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
   await expect(page).toHaveURL(/\/about$/);

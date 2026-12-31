@@ -63,28 +63,3 @@
 .traffic__cards .plot-card__age {
   white-space: normal;
 }
-
-/* Desktop: the cards scroll on their own under the search and the chart,
-   so the chart stays in view (12/31). The column's own scrolling is off;
-   the cards take what's left of its height. Out into the column's padding
-   by as much as they take back in, so the focus rings aren't cut off. */
-@media (min-width: 900px) {
-  .app-main > .app-main__list:has(> .traffic) {
-    overflow: hidden;
-    padding-bottom: 0;
-  }
-
-  .traffic {
-    flex: 1;
-    min-block-size: 0;
-  }
-
-  .traffic__rows {
-    flex: 1;
-    min-block-size: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding: 0.5rem 0.5rem 1.25rem;
-    margin-inline: -0.5rem;
-  }
-}

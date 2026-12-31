@@ -22,14 +22,17 @@ import './MarketMap.css';
 // them, are a panel of their own (MapSettings, placed by App), so there's
 // no board under the map and the map takes that room.
 // `heatColors` (12/31, Traffic): each plot's heatmap colour (plot id ->
-// colour). The map is a heatmap while it's given, whatever the Mode.
-function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBeside = false, heatColors = null }) {
+// colour), used in place of the 30-day one when the Mode is Visitors.
+// `mode` (Traffic): { value, onChange }, a Mode of its own for the map and
+// its settings instead of the saved one.
+function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBeside = false, heatColors = null, mode }) {
   // Shared with the settings panel (lib/mapSettings.js).
   const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy, heatScale } = useMapSettings();
   const { src } = useMapImage();
   const live = usePlayers();
   const { account } = useAccount();
-  const heat = !!heatColors || colorBy === 'visits';
+  const shownMode = mode?.value ?? colorBy;
+  const heat = shownMode === 'visits';
   const most = heat && !heatColors ? maxRecent(plots) : 0;
 
   return (
@@ -39,7 +42,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBesi
         {showSquares && plots.map((plot) => {
           const dimmed = highlightIds && !highlightIds.has(plot.id);
           const matched = highlightIds && !dimmed;
-          const color = heatColors ? heatColors.get(plot.id) : heat ? heatColor(plot, most, heatScale) : statusColor(plot);
+          const color = !heat ? statusColor(plot) : heatColors ? heatColors.get(plot.id) : heatColor(plot, most, heatScale);
           return (
             <button
               key={plot.id}
@@ -75,7 +78,7 @@ function MarketMap({ plots, highlightIds, selectedId, onSelectPlot, settingsBesi
             shop page is open (it has its own, pinned). */}
         {!selectedId && <FollowControls place="map" />}
       </div>
-      {!settingsBeside && <MapBoard heat={heat} showSquares={showSquares} colorBy={colorBy} plots={plots} fixed={!!heatColors} />}
+      {!settingsBeside && <MapBoard heat={heat} showSquares={showSquares} plots={plots} mode={mode} />}
     </div>
   );
 }
@@ -123,7 +126,7 @@ const STEPS = `linear-gradient(to right, ${SCORE_STEPS.map((s, i) => {
 }).join(', ')})`;
 const HEAT = `linear-gradient(to right, ${HEAT_SCALE.join(', ')})`;
 const MODES = [['status', 'Reports', NotebookPen], ['visits', 'Visitors', Footprints]];
-const HEAT_SCALES = [['log', 'Spread out'], ['linear', 'Linear']];
+const HEAT_SCALES = [['log', 'Log'], ['sqrt', 'Sqrt'], ['linear', 'Linear']];
 const QUIET = MAP_CATEGORIES.find((c) => c.key === 'quiet').color;
 
 const KEYS = {
@@ -164,24 +167,25 @@ function MapKey({ heat, off }) {
 
 // Everything under the map (12/23), as one board: the key and an options
 // button on one line, and the options folding open under it (closed by
-// default, so the map stays the point). `fixed`: the colours are set by
-// the page (Traffic), so no Mode switch.
-function MapBoard({ heat, showSquares, colorBy, plots, fixed }) {
+// default, so the map stays the point). `mode`: Traffic's own Mode
+// (MarketMap), or the saved one.
+function MapBoard({ heat, showSquares, plots, mode }) {
   const [open, setOpen] = useState(false);
+  const { colorBy } = useMapSettings();
   return (
     <div className="map-board">
       <div className="map-board__bar">
         <MapKey key={heat ? 'heat' : 'status'} heat={heat} off={!showSquares} />
         {/* A quick Mode switch, icons only, so it fits beside the button. */}
         <div className="map-board__quick">
-          {!fixed && <Switch label="Mode" value={colorBy} onChange={pickColors} options={MODES} compact />}
+          <Switch label="Mode" value={mode?.value ?? colorBy} onChange={mode?.onChange ?? pickColors} options={MODES} compact />
           <button type="button" className="map-board__options" aria-expanded={open} aria-controls="map-options"
             aria-label="Map options" title="Map options" onClick={() => setOpen((o) => !o)}>
             <SlidersHorizontal size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
-      {open && <MapSettings id="map-options" plots={plots} fixed={fixed} />}
+      {open && <MapSettings id="map-options" plots={plots} mode={mode} />}
     </div>
   );
 }
@@ -193,39 +197,34 @@ const pickColors = (next) => setMapSetting('colorBy', next);
 // above them (`withKey`), looking the same as the fold-out, named for
 // screen readers. Reads and changes the shared settings
 // (lib/mapSettings.js), so either place updates the map.
-export function MapSettings({ id, plots, withKey = false, fixed = false }) {
-  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy, heatScale } = useMapSettings();
+export function MapSettings({ id, plots, withKey = false, mode }) {
+  const { squares: showSquares, players: showPlayers, icons: showIcons, colorBy: savedMode, heatScale } = useMapSettings();
+  // Traffic's own Mode, or the saved one.
+  const colorBy = mode?.value ?? savedMode;
+  const onMode = mode?.onChange ?? pickColors;
   const { showing, dynmap } = useMapImage();
   const live = usePlayers();
   const me = useAccount().account?.name;
   const panel = (
     <div className="map-board__panel" id={id}>
-      {/* No Mode in Traffic: the squares are its heatmap. */}
-      {!fixed && (
-        <>
-          <span className="map-board__label">Mode</span>
-          <div className="map-board__control">
-            <Switch label="Color squares by" value={colorBy} onChange={pickColors}
-              options={MODES} />
-            {/* What the colours mean (12/24), on its own line under the switch. */}
-            <span className="map-board__note map-board__note--line">
-              {colorBy === 'visits'
-                ? 'Plot overlay squares are colored based on Dynmap data fetched twice a minute'
-                : 'Plot overlay squares are colored based on player reported shop activity'}
-            </span>
-          </div>
-        </>
-      )}
+      <span className="map-board__label">Mode</span>
+      <div className="map-board__control">
+        <Switch label="Color squares by" value={colorBy} onChange={onMode}
+          options={MODES} />
+        {/* What the colours mean (12/24), on its own line under the switch. */}
+        <span className="map-board__note map-board__note--line">
+          {colorBy === 'visits'
+            ? 'Plot overlay squares are colored based on Dynmap data fetched twice a minute'
+            : 'Plot overlay squares are colored based on player reported shop activity'}
+        </span>
+      </div>
       {/* The heatmap's scale (12/31), whenever the squares are one. */}
-      {(fixed || colorBy === 'visits') && (
+      {colorBy === 'visits' && (
         <>
-          <span className="map-board__label">Scale</span>
+          <span className="map-board__label">Heatmap</span>
           <div className="map-board__control">
             <Switch label="Heatmap scale" value={heatScale} onChange={(v) => setMapSetting('heatScale', v)}
               options={HEAT_SCALES} />
-            <span className="map-board__note map-board__note--line">
-              {heatScale === 'linear' ? 'Colour follows the numbers directly' : 'Quieter plots stand out more'}
-            </span>
           </div>
         </>
       )}

@@ -82,7 +82,7 @@ export function trafficMatches(plot, search) {
 
 // The heatmap in Traffic (12/31): each plot's colour for the list's range
 // and sort ('visits' or 'time'): plot id -> colour, on the map settings'
-// scale ('log' or 'linear', lib/visits.js heatShare). Nobody came: the grey.
+// scale ('log', 'sqrt' or 'linear', lib/visits.js heatShare). Nobody came: the grey.
 export function heatColors(plots, places, by, scale) {
   const field = by === 'time' ? 'seconds' : 'visits';
   const n = (plot) => places?.[plot.id]?.[field] ?? 0;

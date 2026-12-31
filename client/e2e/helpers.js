@@ -52,8 +52,12 @@ export async function pageAs(browser, server, name, options = PHONE) {
 // 409 when the page changed while editing.
 // The list shows its first 40 cards, then "Show all (N)" (12/23). Tests that
 // need every card press it.
-export async function showAll(page) {
-  await page.getByRole('button', { name: /^Show all \(\d+\)$/ }).click();
+// Every card: Show more until there are none left (12/31, was Show all).
+// `optional`: the list may already be whole.
+export async function showAll(page, { optional = false } = {}) {
+  const more = page.getByRole('button', { name: /^Show more \(\d+ left\)$/ });
+  if (!optional) await more.waitFor();
+  while (await more.isVisible()) await more.click();
 }
 
 export function expectNoProblems(page, { statuses = [] } = {}) {

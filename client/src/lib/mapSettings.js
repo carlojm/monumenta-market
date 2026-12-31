@@ -12,7 +12,8 @@ const KEYS = {
   icons: 'map_icons', // shop icons and guild tags in the squares (12/23)
 };
 const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status otherwise
-const SCALE_KEY = 'map_heat_scale'; // the heatmap's scale (12/31): 'linear', or log otherwise
+const SCALE_KEY = 'map_heat_scale'; // the heatmap's scale (12/31): 'sqrt' or 'linear', or log otherwise
+const SCALES = ['log', 'sqrt', 'linear'];
 
 function read(key) {
   try {
@@ -35,7 +36,7 @@ let settings = {
   players: read(KEYS.players) !== 'off',
   icons: read(KEYS.icons) !== 'off',
   colorBy: read(COLORS_KEY) === 'visits' ? 'visits' : 'status',
-  heatScale: read(SCALE_KEY) === 'linear' ? 'linear' : 'log',
+  heatScale: SCALES.includes(read(SCALE_KEY)) ? read(SCALE_KEY) : 'log',
 };
 const listeners = new Set();
 

@@ -4,7 +4,7 @@
 // has the numbers' own tests).
 
 import { expect, test } from '@playwright/test';
-import { DESKTOP, expectNoProblems, pageAs, serverForFile, writeDb } from './helpers.js';
+import { DESKTOP, expectNoProblems, pageAs, serverForFile, showAll, writeDb } from './helpers.js';
 
 const server = serverForFile();
 
@@ -22,14 +22,14 @@ const rows = (page) => page.locator('.traffic__cards > li');
 const stats = (row) => row.locator('.plot-card__stats dd');
 const metric = (page, name) => page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name });
 
-test('Map | Traffic shows only in Map; the list ranks by the chart\'s Time | Visitors; a name opens the plot', async ({ browser }) => {
+test('Traffic | Map only shows only in Map, Traffic first; the list ranks by the chart\'s Time | Visitors; a name opens the plot', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/market');
   await page.getByRole('button', { name: 'Both', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Traffic' }), 'not beside Shops | What\'s new').toHaveCount(0);
   await page.getByRole('button', { name: 'Map', exact: true }).click();
-  await page.getByRole('link', { name: 'Traffic' }).click();
-  await expect(page).toHaveURL(/\/traffic$/);
+  await expect(page, 'Map opens on Traffic').toHaveURL(/\/traffic$/);
+  await expect(page.getByRole('navigation', { name: 'View' }).getByRole('link')).toHaveText(['Traffic', 'Map only']);
   await expect(page.getByRole('link', { name: 'Traffic' })).toHaveAttribute('aria-current', 'page');
 
   // Visitors (different people) for 24h, busiest first, ranked, the
@@ -50,7 +50,16 @@ test('Map | Traffic shows only in Map; the list ranks by the chart\'s Time | Vis
   await expect(page.getByRole('button', { name: '90d' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.traffic-chart dt').last()).toHaveText('Visits');
 
+  // The first 15 rows, then 15 more each time, focus on the first new one.
+  await expect(rows(page)).toHaveCount(15);
+  const left = Number((await page.locator('.traffic__all').textContent()).match(/\d+/)[0]);
+  await expect(page.locator('.traffic__all')).toHaveText(`Show more (${left} left)`);
+  await page.locator('.traffic__all').click();
+  await expect(rows(page)).toHaveCount(30);
+  await expect(rows(page).nth(15).getByRole('link')).toBeFocused();
+
   const plot2 = page.locator('.traffic__cards [data-plot-id="corridors-2"]');
+  await showAll(page); // further down the 90-day list
   await plot2.click();
   await expect(page).toHaveURL(/\/traffic\/corridors-2$/);
   await expect(plot2).toHaveAttribute('aria-current', 'page');
@@ -71,13 +80,6 @@ test('Map | Traffic shows only in Map; the list ranks by the chart\'s Time | Vis
   await expect(page.getByRole('link', { name: 'Open shop' })).toHaveCount(0);
   await expect(metric(page, 'Time')).toHaveAttribute('aria-pressed', 'true');
 
-  // The first 40 rows, then the rest on request, focus on the first new one.
-  await expect(rows(page)).toHaveCount(40);
-  const all = await page.locator('.traffic__all').textContent();
-  await page.locator('.traffic__all').click();
-  await expect(rows(page)).toHaveCount(Number(all.match(/\d+/)[0]));
-  await expect(rows(page).nth(40).getByRole('link')).toBeFocused();
-
   // The search narrows the list and the map's matches.
   await page.getByRole('searchbox', { name: 'Search shops' }).fill('corridors-2');
   await expect(rows(page)).toHaveCount(1);
@@ -86,11 +88,18 @@ test('Map | Traffic shows only in Map; the list ranks by the chart\'s Time | Vis
   await expect(page.getByText('No shops match this search.')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search shops' }).fill('');
 
-  // The map is a heatmap here, its key and options under it, with no Mode.
+  // The map is a heatmap here, with the same board under it as in Both:
+  // its own Mode, on Visitors whatever the saved one is, and Reports
+  // doesn't change the saved one.
   await expect(page.getByRole('list', { name: 'Map key' })).toContainText('More');
-  await expect(page.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  const mode = page.getByRole('group', { name: 'Mode' });
+  await expect(mode.getByRole('button', { name: 'Visitors' })).toHaveAttribute('aria-pressed', 'true');
+  await mode.getByRole('button', { name: 'Reports' }).click();
+  await expect(page.getByRole('list', { name: 'Map key' })).toContainText('Active');
+  expect(await page.evaluate(() => localStorage.getItem('map_colors'))).not.toBe('status');
+  await mode.getByRole('button', { name: 'Visitors' }).click();
   await page.getByRole('button', { name: 'Map options' }).click();
-  await expect(page.getByRole('group', { name: 'Color squares by' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Color squares by' }).getByRole('button', { name: 'Visitors' })).toHaveAttribute('aria-pressed', 'true');
 
   // Another layout leaves Traffic for the market.
   await page.getByRole('button', { name: 'List', exact: true }).click();
@@ -211,15 +220,15 @@ test('visit length: the typical visit and the share in each group, once there ar
   await expectNoProblems(page);
 });
 
-test('the heatmap scale: spread out or linear, from the map settings, remembered', async ({ browser }) => {
+test('the heatmap scale: log, sqrt or linear, from the map settings, remembered', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/traffic');
   await page.getByRole('button', { name: 'Map options' }).click();
   const scale = page.getByRole('group', { name: 'Heatmap scale' });
-  await expect(scale.getByRole('button', { name: 'Spread out' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.map-board__note--line')).toHaveText('Quieter plots stand out more');
+  await expect(scale.getByRole('button')).toHaveText(['Log', 'Sqrt', 'Linear']);
+  await expect(scale.getByRole('button', { name: 'Log' })).toHaveAttribute('aria-pressed', 'true');
   await scale.getByRole('button', { name: 'Linear' }).click();
-  await expect(page.locator('.map-board__note--line')).toHaveText('Colour follows the numbers directly');
+  await expect(scale.getByRole('button', { name: 'Linear' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => localStorage.getItem('map_heat_scale'))).toBe('linear');
   // Not a heatmap (Reports, in the Map view): no scale.
   await page.goto('/market');
