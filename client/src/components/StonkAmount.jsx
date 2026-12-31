@@ -27,8 +27,9 @@ function Shown({ value, currency, hyper, format }) {
 
 // An amount of a region's currency (12/29). Tapping it switches between
 // compressed and hyper in place: the old figure rolls up and out as the new
-// one rolls in (motion; the page's MotionConfig keeps only the fade for
-// people who ask for less motion). Under 64 there's nothing to switch, so
+// one rolls in, both in one grid cell (StonksPage.css; motion's popLayout
+// would need an inline <style>, which the CSP blocks). The page's
+// MotionConfig keeps only the fade for people who ask for less motion. Under 64 there's nothing to switch, so
 // it's plain text.
 //   format: formatPrice or formatCount (lib/stonks.js)
 function StonkAmount({ value, currency, format }) {
@@ -37,7 +38,7 @@ function StonkAmount({ value, currency, format }) {
   const other = hyper ? currency : HYPER[currency];
   return (
     <button type="button" className="stonk-amount" onClick={() => setHyper(!hyper)}>
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence initial={false}>
         <m.span key={hyper ? 'hyper' : 'plain'} className="stonk-amount__value"
           initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>

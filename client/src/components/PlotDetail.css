@@ -605,6 +605,22 @@ dialog.plot-detail__dialog:focus {
   padding: 1rem 1.25rem 1.5rem;
 }
 
+/* Picking another shop (12/30): the card stays put and the new shop's
+   contents fade in, quickly and without the old ones fading out first, so
+   it's never slower than switching instantly. A CSS animation runs when an
+   element is created, and the card is made anew for each shop (its key,
+   App.jsx). Parts that arrive later (comments, history) fade in the same
+   way. Not while the layout switch morphs the page: that's its own fade. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-switching]) .plot-detail__sheet--inline > * {
+    animation: card-swap 0.15s ease-out backwards;
+  }
+}
+
+@keyframes card-swap {
+  from { opacity: 0; }
+}
+
 @media (min-width: 700px) {
   .plot-detail__dialog {
     inset: 0;

@@ -81,9 +81,11 @@
 
 /* An amount that switches to hyper when tapped (StonkAmount.jsx): plain
    text with a dotted underline, so it reads as something to press. */
+/* One grid cell: while switching, the outgoing figure sits on top of the
+   incoming one instead of beside it (StonkAmount.jsx). */
 .stonk-amount {
-  position: relative; /* the outgoing figure is placed against the button while it leaves (popLayout) */
-  display: inline-block;
+  display: inline-grid;
+  justify-items: start;
   padding: 0;
   border: 0;
   background: none;
@@ -96,7 +98,7 @@
 /* The underline is drawn as a background: a text underline wouldn't reach
    into this inline-block, and this one runs under the sprites too. */
 .stonk-amount__value {
-  display: inline-block;
+  grid-area: 1 / 1;
   padding-bottom: 1px;
   /* 2px dashes with 2px gaps: a dotted border's 1px dots read as a solid line */
   background: linear-gradient(to right, var(--text-muted) 50%, transparent 0) left bottom / 4px 1px repeat-x;

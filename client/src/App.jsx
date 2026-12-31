@@ -132,6 +132,7 @@ function App() {
   // The map dims everything outside both.
   const [filters, setFilters] = useState([]);
   const [openFilterId, setOpenFilterId] = useState(null);
+  const filterButton = useRef(null); // where focus goes when the last filter chip goes
   const addFilter = (type) => {
     const filter = newFilter(type);
     setFilters((list) => [...list, filter]);
@@ -204,14 +205,15 @@ function App() {
         {!isDesktop && tabs}
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
-          <FilterButton filters={filters} onAdd={addFilter} />
+          <FilterButton filters={filters} onAdd={addFilter} buttonRef={filterButton} />
           {feedView ? <ShowMenu kinds={kinds} onChange={setKinds} />
             : <SortMenu sort={sort} onChange={setPickedSort} searching={searching} />}
         </div>
         <SearchTagSuggestions query={searchText} catalog={catalog} skipTagIds={filteredTagIds}
           onPick={addTagFilter} />
         <FilterChips filters={filters} catalog={catalog} zones={zones} openId={openFilterId} onOpen={setOpenFilterId}
-          onChange={updateFilter} onRemove={removeFilter} onClear={() => setFilters([])} />
+          onChange={updateFilter} onRemove={removeFilter} onClear={() => setFilters([])}
+          filterButton={filterButton} />
       </div>
       {/* On desktop, its own scroll area under the search (App.css). */}
       <div className="app-main__rows">
