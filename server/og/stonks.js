@@ -50,19 +50,26 @@ function sizeFits(size, days, item) {
 
 // What a link asks for: { range, size, candles, days, span, text }, from
 // its query (anything unknown falls back like the page does).
+// The page's color schemes (StonksPage.jsx, ?colors=green): up and bought,
+// down and sold. The line stays gold in both.
+const SCHEMES = {
+  gold: { up: C.gold, down: C.copper },
+  green: { up: '#58cd78', down: '#f05653' }, // the page's oklch(0.76 0.16 150) and oklch(0.66 0.19 25)
+};
+
 export function chartOptions(item, query) {
   const range = (query.range === 'custom' && customRange(query.from, query.to))
     || RANGES.find((r) => r.key === query.range) || RANGES.find((r) => r.key === DEFAULT_RANGE);
   const size = [query.size, range.size, ...SIZES].find((s) => SIZES.includes(s) && sizeFits(s, range.days, item)) ?? range.size;
   const rangeText = range.key === 'custom' ? `${dayText(range.span.start)} to ${dayText(range.span.end - DAY)}` : range.key;
   return {
-    range: range.key, size, candles: query.style !== 'line', days: range.days ?? null, span: range.span ?? null,
+    range: range.key, size, candles: query.style !== 'line', colors: Object.hasOwn(SCHEMES, query.colors ?? '') ? SCHEMES[query.colors] : SCHEMES.gold, days: range.days ?? null, span: range.span ?? null,
     text: `${rangeText}, ${size} candles`,
   };
 }
 
 // The options a page link keeps, for the image's address.
-export const OPTION_KEYS = ['range', 'size', 'style', 'from', 'to'];
+export const OPTION_KEYS = ['range', 'size', 'style', 'colors', 'from', 'to'];
 
 const dayText = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
@@ -112,7 +119,7 @@ function ticks(lo, hi, count = 4) {
 
 // The chart's SVG: price (line or candles) with its grid and labels, the
 // volume under it, and dates along the bottom.
-function chartSvg(points, seconds, candles) {
+function chartSvg(points, seconds, candles, { up: upColor, down: downColor }) {
   const box = { x: PAD, w: W - PAD * 2 - 88, top: 236, price: 224, gap: 18, volume: 72 };
   const t0 = points[0].t;
   const t1 = points.at(-1).t + seconds;
@@ -142,7 +149,7 @@ function chartSvg(points, seconds, candles) {
       }
       const mid = x(p.t) + step / 2;
       const up = p.c >= p.o;
-      const color = up ? C.gold : C.copper;
+      const color = up ? upColor : downColor;
       const top = y(Math.max(p.o, p.c));
       const height = Math.max(1.5, y(Math.min(p.o, p.c)) - top);
       out.push(`<line x1="${mid}" x2="${mid}" y1="${y(p.h)}" y2="${y(p.l)}" stroke="${color}" stroke-width="1.5"/>`);
@@ -166,8 +173,8 @@ function chartSvg(points, seconds, candles) {
     for (const p of points) {
       const left = x(p.t) + inset;
       const width = Math.max(0.5, step - inset * 2);
-      if (p.buy) out.push(`<rect x="${left}" y="${zero - p.buy * scale}" width="${width}" height="${p.buy * scale}" fill="${C.gold}"/>`);
-      if (p.sell) out.push(`<rect x="${left}" y="${zero}" width="${width}" height="${p.sell * scale}" fill="${C.copper}"/>`);
+      if (p.buy) out.push(`<rect x="${left}" y="${zero - p.buy * scale}" width="${width}" height="${p.buy * scale}" fill="${upColor}"/>`);
+      if (p.sell) out.push(`<rect x="${left}" y="${zero}" width="${width}" height="${p.sell * scale}" fill="${downColor}"/>`);
     }
     out.push(`<line x1="${box.x}" x2="${box.x + box.w}" y1="${zero}" y2="${zero}" stroke="${C.line}" stroke-width="1.5"/>`);
   }
@@ -231,7 +238,7 @@ export async function stonkImage(name, query) {
   ${unit ? `<image x="${unitX}" y="${BASE - unit.h}" width="${unit.w}" height="${unit.h}" href="${unit.href}"/>` : ''}
   ${changeTexts.join('')}
   <text x="${W - PAD}" y="${BASE}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(options.text)}</text>
-  ${traded ? chartSvg(points, INTERVALS[chart.interval].size, options.candles)
+  ${traded ? chartSvg(points, INTERVALS[chart.interval].size, options.candles, options.colors)
     : `<text x="${W / 2}" y="400" text-anchor="middle" font-family="${SANS}" font-size="30" fill="${C.muted}">No trades in this range</text>`}
 </svg>`;
   return toPng(svg);

@@ -76,9 +76,10 @@ function Change({ value, than }) {
 
 // The candles' and volume bars' colors (1/1): gold and copper, the site's
 // own, or green and red, for those used to them from other charts. The
-// palette button under the chart steps through them; the choice is kept per
-// browser (not in the link: it's how someone likes to read charts, not part
-// of what's shared). Down candles stay hollow and sold bars below the line
+// palette button under the chart steps through them. A link's own
+// (?colors=green) comes first, so a shared chart looks the same; without
+// one, the last one picked in this browser. Gold, the default, stays out of
+// the address, like the other options. Down candles stay hollow and sold bars below the line
 // in both, so neither rests on color alone.
 const SCHEMES = [
   { key: 'gold', text: 'gold and copper' },
@@ -96,7 +97,7 @@ function readScheme() {
 
 // The picked item: its price and week, the chart's options, the chart, and
 // a way to the shops selling it.
-function ItemChart({ item, asOf, range, size, candles, setOption }) {
+function ItemChart({ item, asOf, range, size, candles, colors, setOption }) {
   const { data, error } = useResource(chartResource(item.name, size, range));
   // While a new chart loads, the last one stays up (so the new one can
   // sweep in over it, StonkPlot), its candle size going with it. Kept in
@@ -110,10 +111,12 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   // the hover card's numbers with them. Kept when another item is picked.
   const [hyper, setHyper] = useState(false);
   const toggleHyper = () => setHyper((h) => !h);
-  const [scheme, setScheme] = useState(readScheme);
+  const [saved, setSaved] = useState(readScheme);
+  const scheme = SCHEMES.find((s) => s.key === colors) ?? saved;
   const nextScheme = () => {
     const next = SCHEMES[(SCHEMES.indexOf(scheme) + 1) % SCHEMES.length];
-    setScheme(next);
+    setSaved(next);
+    setOption({ colors: next === SCHEMES[0] ? null : next.key });
     try {
       localStorage.setItem(SCHEME_KEY, next.key);
     } catch {
@@ -309,7 +312,7 @@ function Picker({ items, picked }) {
 
 // The Stonks page (12/29): StonkCo's prices for every item they trade.
 // The picked item is in the address (/stonks/P-gold), with the chart's
-// options (?range=90d&size=8h&style=line, or range=custom&from=…&to=…),
+// options (?range=90d&size=8h&style=line&colors=green, or range=custom&from=…&to=…),
 // so a chart can be shared.
 function StonksPage() {
   const { data, error } = useResource(stonksResource);
@@ -384,7 +387,7 @@ function StonksPage() {
         {error && <p className="stonks__empty">{error}</p>}
         {picked && (
           <div className="stonks__layout">
-            <ItemChart item={picked} asOf={data.as_of} range={range} size={size} candles={candles} setOption={setOption} />
+            <ItemChart item={picked} asOf={data.as_of} range={range} size={size} candles={candles} colors={params.get('colors')} setOption={setOption} />
             <Picker items={items} picked={picked} />
           </div>
         )}

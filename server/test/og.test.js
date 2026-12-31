@@ -30,22 +30,24 @@ after(() => server.stop());
 const page = (url) => fetch(`${server.url}${url}`).then(async (res) => ({ status: res.status, html: await res.text() }));
 const meta = (html, property) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)">`))?.[1];
 
-test("a Stonks page's tags: the item and price, and an image with the page's options", async () => {
-  const { status, html } = await page('/stonks/P-gold?range=7d&style=candles&size=4h');
+test("a Stonks page's tags: only the site's name, and an image with the page's options", async () => {
+  const { status, html } = await page('/stonks/P-gold?range=7d&style=line&colors=green&size=4h');
   assert.equal(status, 200);
   assert.equal(meta(html, 'og:site_name'), 'lofy x StonkCo');
-  assert.match(meta(html, 'og:title'), /^Pulsating Gold \d+\.\d\dcxp$/);
+  assert.equal(meta(html, 'og:title'), undefined);
   assert.equal(meta(html, 'og:description'), undefined);
   const image = new URL(meta(html, 'og:image').replaceAll('&amp;', '&'));
   assert.equal(image.pathname, '/og/stonks/P-gold.png');
   assert.equal(image.searchParams.get('range'), '7d');
-  assert.equal(image.searchParams.get('style'), 'candles');
+  assert.equal(image.searchParams.get('style'), 'line');
+  assert.equal(image.searchParams.get('colors'), 'green');
   assert.ok(image.searchParams.get('v'), "the newest trade's time, so a new day makes a new address");
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
-  assert.match(html, /<title>Pulsating Gold \| lofy<\/title>/);
+  // No <title> either: with no og:title, chat apps would show it instead.
+  assert.doesNotMatch(html, /<title>/);
 
   // /stonks on its own shows Pulsating Gold, like the page.
-  assert.match(meta((await page('/stonks')).html, 'og:title'), /^Pulsating Gold /);
+  assert.match(meta((await page('/stonks')).html, 'og:image'), /\/og\/stonks\/P-gold\.png/);
 });
 
 test('pages without a preview keep the plain page', async () => {
@@ -58,7 +60,7 @@ test('pages without a preview keep the plain page', async () => {
 });
 
 test('the image: a 1200x630 PNG for line or candles; an unknown item is a 404', async () => {
-  for (const query of ['', '?range=7d&style=candles&size=4h', '?range=custom&from=2020-01-01&to=2020-01-31']) {
+  for (const query of ['', '?range=7d&style=line&size=4h', '?colors=green', '?colors=constructor', '?range=custom&from=2020-01-01&to=2020-01-31']) {
     const res = await fetch(`${server.url}/og/stonks/P-gold.png${query}`);
     assert.equal(res.status, 200, query);
     assert.equal(res.headers.get('content-type'), 'image/png', query);

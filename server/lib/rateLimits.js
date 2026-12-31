@@ -87,3 +87,7 @@ export const api = limit('api (ip)', {
 // Link preview images (1/1, og/): drawn on request, so a flood of made-up
 // options can't keep the machine busy. Far more than a chat app asks for.
 export const previewImages = limit('preview images', { minutes: 1, max: 60 });
+
+// StonkCo's uploads (routes/stonkUpload.js): a few a day; this leaves room
+// for retries and testing their script.
+export const stonkUploads = limit('stonk uploads', { minutes: 60, max: 20 });

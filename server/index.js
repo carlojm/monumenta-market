@@ -37,6 +37,7 @@ import revisionRoutes from './routes/revisions.js';
 import motdRoutes from './routes/motd.js';
 import problemRoutes from './routes/problems.js';
 import stonkRoutes from './routes/stonks.js';
+import stonkUploadRoutes from './routes/stonkUpload.js';
 import trafficRoutes from './routes/traffic.js';
 import { listItems } from './lib/stonks.js';
 import { pageMeta, withMeta } from './og/pages.js';
@@ -94,6 +95,9 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true });
 });
 app.use('/api', limits.api); // safety net: 300 requests a minute per IP (before parsing bodies)
+// StonkCo's uploads read their own, much bigger bodies, after checking the
+// token: before the site-wide parser, which stops at 100 kB.
+app.use('/api', stonkUploadRoutes);
 app.use(express.json());
 app.use(cookieParser());
 app.use(loadAccount); // sets req.account when logged in
