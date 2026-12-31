@@ -101,6 +101,10 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   if (data && data !== lastChart) setLastChart(data);
   const chart = data ?? lastChart;
   const label = itemLabel(item);
+  // Compressed or hyper (12/30): tapping either amount switches both, and
+  // the hover card's numbers with them. Kept when another item is picked.
+  const [hyper, setHyper] = useState(false);
+  const toggleHyper = () => setHyper((h) => !h);
   const seconds = SIZES.find((s) => s.key === (chart?.interval ?? size)).seconds;
   // Custom starts as the window already shown, to change from there.
   const pickRange = (key) => {
@@ -138,9 +142,12 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       {/* The price leads, a step larger, with its changes beside it. */}
       <dl className="stonks__stats">
         <div className="stonks__stat-price">
-          <dt>Price</dt>
+          <dt>Fair Stonk Price</dt>
           <dd>
-            <span className="stonks__price-now"><StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} /></span>
+            <span className="stonks__price-now">
+              <StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} hyper={hyper}
+                onToggle={toggleHyper} />
+            </span>
             {/* Together, so on a phone they wrap under the price as a pair. */}
             <span className="stonks__changes">
               <Change value={item.change_7d} than="last week" />
@@ -149,7 +156,10 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
           </dd>
         </div>
         <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
-        <div><dt>Volume this week</dt><dd><StonkAmount key={item.name} value={item.volume_7d} currency={volumeUnit(item)} format={formatCount} /></dd></div>
+        <div><dt>Volume this week</dt><dd>
+          <StonkAmount key={item.name} value={item.volume_7d} currency={volumeUnit(item)} format={formatCount} hyper={hyper}
+            onToggle={toggleHyper} />
+        </dd></div>
       </dl>
 
       <div className="stonks__options">
@@ -182,7 +192,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
       {!error && chart && traded && (
         <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary}
-          unit={item.currency} volumeUnit={volumeUnit(item)} />
+          unit={item.currency} volumeUnit={volumeUnit(item)} hyper={hyper} />
       )}
       {!error && !chart && <div className="stonk-plot-box" />}
 
@@ -284,8 +294,9 @@ function StonksPage() {
           <p className="stonks__muted">
             These prices are derived from StonkCo's transaction data. TCL processes their shop logs daily and these graphs
             come directly from those transactions. By looking at the ratio of currency to materials in a barrel, we can
-            calculate the price of an item at a higher resolution than each barrel shows. The big graph shows price over
-            time and the small graph below it shows trade volume.
+            calculate the Fair Stonk Price of an item at a higher resolution than barrel prices can show. The big graph
+            shows price over time and the small graph below it shows trade volume. Large price jumps may be the result of a
+            player making a correct transaction but in the wrong barrel, which are still in the data as valid trades.
           </p>
           <p className="stonks__muted">
             Hover/tap to see info at a given time. Use arrow keys to fine scrub through time.

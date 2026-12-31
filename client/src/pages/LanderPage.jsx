@@ -374,12 +374,13 @@ function LanderPage() {
           image's bottom; wider screens put them in a row across the top. */}
       <header className="lander__header">
         <img className="lander__art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
-        {/* map: the market with the list and map side by side (12/29). */}
+        {/* market: the list and map side by side (12/29). Stonks replaced
+            account (12/30): the header's links are the site's pages. */}
         <nav className="lander__nav" aria-label="Main">
           <ul>
-            <li><Link to="/market" state={{ layout: 'both' }}>map</Link></li>
+            <li><Link to="/market" state={{ layout: 'both' }}>market</Link></li>
+            <li><Link to="/stonks">stonks</Link></li>
             <li><Link to="/about">info</Link></li>
-            <li><Link to="/account">account</Link></li>
           </ul>
         </nav>
         <p className="lander__lyric">{lyric}</p>

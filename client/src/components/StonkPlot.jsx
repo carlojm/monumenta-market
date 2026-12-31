@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import * as Plot from '@observablehq/plot';
-import { formatCount, formatPrice } from '../lib/stonks';
+import { amountText, formatCount, formatPrice, hyperParts } from '../lib/stonks';
 import { Unit } from './StonkAmount';
 import './StonkPlot.css';
 
@@ -26,8 +26,8 @@ const withoutStyle = (svg) => {
 };
 
 // What screen readers hear for a candle: the card's own words, in one line.
-const spoken = (d, seconds, candles, unit, volumeUnit) => {
-  const u = (n, currency, format) => (currency ? `${format(n)} ${currency}` : format(n));
+const spoken = (d, seconds, candles, unit, volumeUnit, hyper) => {
+  const u = (n, currency, format) => amountText(n, currency, format, hyper);
   const prices = candles
     ? `Open ${u(d.o, unit, formatPrice)}, High ${u(d.h, unit, formatPrice)}, Low ${u(d.l, unit, formatPrice)}, Close ${u(d.c, unit, formatPrice)}`
     : `Price ${u(d.c, unit, formatPrice)}`;
@@ -37,15 +37,28 @@ const spoken = (d, seconds, candles, unit, volumeUnit) => {
 // The hover card: a candle's time, then its numbers in three columns
 // (label, number lined up on the right, currency sprite), so figures
 // can be compared at a glance. Bought and Sold get the colors their bars use.
-function StonkTip({ hover, seconds, candles, unit, volumeUnit }) {
+// In hyper (the card's toggle, 12/30), the number column holds the hyper
+// part and its sprite, and the unit column the compressed rest's sprite:
+// "483 [hxp] 34 [cxp]", the numbers still sharing a right edge.
+function StonkTip({ hover, seconds, candles, unit, volumeUnit, hyper }) {
   const { d, x, flip } = hover;
-  const row = (name, value, currency, swatch) => (
-    <div className="stonk-tip__row" key={name}>
-      <dt>{swatch && <span className={`stonk-tip__swatch stonk-tip__swatch--${swatch}`} />}{name}</dt>
-      <dd>{value}</dd>
-      <dd>{currency && <Unit currency={currency} />}</dd>
-    </div>
-  );
+  const row = (name, n, currency, format, swatch) => {
+    const parts = hyper && hyperParts(n, currency);
+    let value = format(n);
+    let shownUnit = currency;
+    if (parts) {
+      const whole = parts.whole.toLocaleString('en-US');
+      value = parts.rest ? <>{whole}<Unit currency={parts.unit} /> {format(parts.rest)}</> : whole;
+      if (!parts.rest) shownUnit = parts.unit;
+    }
+    return (
+      <div className="stonk-tip__row" key={name}>
+        <dt>{swatch && <span className={`stonk-tip__swatch stonk-tip__swatch--${swatch}`} />}{name}</dt>
+        <dd>{value}</dd>
+        <dd>{shownUnit && <Unit currency={shownUnit} />}</dd>
+      </div>
+    );
+  };
   const prices = candles
     ? [['Open', d.o], ['High', d.h], ['Low', d.l], ['Close', d.c]]
     : [['Price', d.c]];
@@ -54,11 +67,11 @@ function StonkTip({ hover, seconds, candles, unit, volumeUnit }) {
       initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}>
       <p className="stonk-tip__time">{timeText(d.t, seconds)}</p>
-      <dl className="stonk-tip__group">{prices.map(([name, n]) => row(name, formatPrice(n), unit))}</dl>
+      <dl className="stonk-tip__group">{prices.map(([name, n]) => row(name, n, unit, formatPrice))}</dl>
       <dl className="stonk-tip__group">
-        {row('Bought', formatCount(d.buy), volumeUnit, 'bought')}
-        {row('Sold', formatCount(d.sell), volumeUnit, 'sold')}
-        {row('Trades', formatCount(d.n))}
+        {row('Bought', d.buy, volumeUnit, formatCount, 'bought')}
+        {row('Sold', d.sell, volumeUnit, formatCount, 'sold')}
+        {row('Trades', d.n, null, formatCount)}
       </dl>
     </m.div>
   );
@@ -81,7 +94,8 @@ const drawnIn = new WeakMap();
 //   seconds: the candle size
 //   label, volumeLabel: what screen readers hear for each chart
 //   unit, volumeUnit: the currencies (cxp, ccs, ar) for the hover card
-function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeUnit }) {
+//   hyper: the hover card's numbers in hyper (the card's toggle)
+function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeUnit, hyper = false }) {
   // The candle the cursor is on: i, and whether a click or a key locked
   // it there (sticky).
   // It belongs to one set of points, so a new range starts with none.
@@ -234,14 +248,14 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
   return (
     <div className="stonk-plot-wrap" role="slider" tabIndex={0} aria-label={label} aria-describedby={volumeId}
       aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={now}
-      aria-valuetext={spoken(points[now], seconds, candles, unit, volumeUnit)}
+      aria-valuetext={spoken(points[now], seconds, candles, unit, volumeUnit, hyper)}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onClick={onClick} onKeyDown={onKeyDown}>
       <div className="stonk-plot-box" ref={draw} />
       {d && <div className={cursorClass} style={{ '--x': `${px}px` }} />}
       {/* One card that fades in and out; moving along, it just follows (keyed
           the same throughout, so it isn't replaced at each candle). */}
       <AnimatePresence>
-        {d && <StonkTip key="tip" hover={{ d, x: px, flip: px > scale.width / 2 }} seconds={seconds} candles={candles} unit={unit} volumeUnit={volumeUnit} />}
+        {d && <StonkTip key="tip" hover={{ d, x: px, flip: px > scale.width / 2 }} seconds={seconds} candles={candles} unit={unit} volumeUnit={volumeUnit} hyper={hyper} />}
       </AnimatePresence>
       <p id={volumeId} className="visually-hidden">{volumeLabel}</p>
     </div>

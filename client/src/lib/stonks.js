@@ -98,5 +98,26 @@ export function formatChange(fraction) {
 
 export const formatCount = (n) => Math.round(n).toLocaleString('en-US');
 
+// Each region's compressed currency, and its hyper form (worth 64).
+export const HYPER = { cxp: 'hxp', ccs: 'hcs', ar: 'har' };
+const PER_HYPER = 64;
+
+// An amount in hyper and the compressed rest (483 hxp 34 cxp): { whole,
+// rest, unit (the hyper currency) }, or null when it doesn't switch (no
+// hyper form, or under 64). A rest under a hundredth counts as none.
+export function hyperParts(value, currency) {
+  if (!HYPER[currency] || value < PER_HYPER) return null;
+  const whole = Math.floor(value / PER_HYPER);
+  const rest = value - whole * PER_HYPER;
+  return { whole, rest: rest >= 0.005 ? rest : 0, unit: HYPER[currency] };
+}
+
+// As words, for screen readers: "483 hxp 34 cxp", or "30,946 cxp".
+export function amountText(value, currency, format, hyper) {
+  const parts = hyper && hyperParts(value, currency);
+  if (!parts) return currency ? `${format(value)} ${currency}` : format(value);
+  return `${parts.whole.toLocaleString('en-US')} ${parts.unit}${parts.rest ? ` ${format(parts.rest)} ${currency}` : ''}`;
+}
+
 // What the page calls an item: its full name once known, else StonkCo's.
 export const itemLabel = (item) => item.full ?? item.name;
