@@ -1,5 +1,5 @@
 // A Stonks chart as a link preview image (1/1): /og/stonks/<item>.png with
-// the page's own options (?range=90d&size=8h&style=candles, or
+// the page's own options (?range=90d&size=8h&style=line, or
 // range=custom&from=…&to=…), drawn like the page's chart: a gold line (or
 // candles: gold up, hollow copper down) over bought (gold, up) and sold
 // (copper, down) volume, under the item, its price and its week.
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { INTERVALS, itemChart, listItems } from '../lib/stonks.js';
-import { SANS, WORDMARK, esc, textWidth, toPng } from './render.js';
+import { SANS, WORDMARK, esc, inkLeft, textWidth, toPng } from './render.js';
 
 const W = 1200;
 const H = 630;
@@ -56,7 +56,7 @@ export function chartOptions(item, query) {
   const size = [query.size, range.size, ...SIZES].find((s) => SIZES.includes(s) && sizeFits(s, range.days, item)) ?? range.size;
   const rangeText = range.key === 'custom' ? `${dayText(range.span.start)} to ${dayText(range.span.end - DAY)}` : range.key;
   return {
-    range: range.key, size, candles: query.style === 'candles', days: range.days ?? null, span: range.span ?? null,
+    range: range.key, size, candles: query.style !== 'line', days: range.days ?? null, span: range.span ?? null,
     text: `${rangeText}, ${size} candles`,
   };
 }
@@ -84,12 +84,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ICONS = [path.join(here, '..', 'dist', 'stonk-icons'), path.join(here, '..', '..', 'client', 'public', 'stonk-icons')]
   .find((dir) => fs.existsSync(dir));
 // A sprite scaled up with sharp pixels, as a data: address for the SVG.
+// A sprite scaled so its whole square would be `size` wide, with its
+// transparent edges cut off, so its visible pixels can be lined up exactly
+// (each sprite has its own padding). { href, w, h }.
 async function sprite(file, size) {
   if (!ICONS || !file || file.includes('/') || file.includes('\\')) return null;
   const full = path.join(ICONS, file);
   if (!fs.existsSync(full)) return null;
-  const png = await sharp(full).resize(size, size, { kernel: 'nearest' }).png().toBuffer();
-  return `data:image/png;base64,${png.toString('base64')}`;
+  const { width } = await sharp(full).metadata();
+  const scale = size / width;
+  const { data, info } = await sharp(full).trim({ background: '#00000000', threshold: 0 }).png().toBuffer({ resolveWithObject: true });
+  const w = Math.round(info.width * scale);
+  const h = Math.round(info.height * scale);
+  const png = await sharp(data).resize(w, h, { kernel: 'nearest' }).png().toBuffer();
+  return { href: `data:image/png;base64,${png.toString('base64')}`, w, h };
 }
 
 // About five round numbers covering lo..hi, for the price grid.
@@ -105,7 +113,7 @@ function ticks(lo, hi, count = 4) {
 // The chart's SVG: price (line or candles) with its grid and labels, the
 // volume under it, and dates along the bottom.
 function chartSvg(points, seconds, candles) {
-  const box = { x: PAD, w: W - PAD * 2 - 88, top: 236, price: 232, gap: 18, volume: 72 };
+  const box = { x: PAD, w: W - PAD * 2 - 88, top: 236, price: 224, gap: 18, volume: 72 };
   const t0 = points[0].t;
   const t1 = points.at(-1).t + seconds;
   const x = (t) => box.x + ((t - t0) / (t1 - t0)) * box.w;
@@ -127,6 +135,11 @@ function chartSvg(points, seconds, candles) {
   if (candles) {
     const body = Math.max(1, step * 0.66);
     for (const p of points) {
+      // No trades: the price carried across in gray, like the page.
+      if (!p.n) {
+        out.push(`<line x1="${x(p.t)}" x2="${x(p.t) + step}" y1="${y(p.c)}" y2="${y(p.c)}" stroke="${C.muted}" stroke-width="2"/>`);
+        continue;
+      }
       const mid = x(p.t) + step / 2;
       const up = p.c >= p.o;
       const color = up ? C.gold : C.copper;
@@ -180,27 +193,44 @@ export async function stonkImage(name, query) {
 
   const label = itemLabel(item);
   const price = formatPrice(item.price);
-  const [icon, unit, priceW] = await Promise.all([sprite(item.icon, 64), sprite(item.currency && `currency-${item.currency}.png`, 36), textWidth(price, 64, 600)]);
+  const [icon, unit, priceW, priceIn, wordW] = await Promise.all([
+    sprite(item.icon, 96), sprite(item.currency && `currency-${item.currency}.png`, 36),
+    textWidth(price, 64, 600), inkLeft(price, 64, 600), textWidth('lofy', 52, 800, WORDMARK),
+  ]);
+
+  // Two rows on the left, each lined up by its ink: the name's capitals
+  // start at the top margin (PAD), with the sprite centred on them; the
+  // price shares one baseline with the changes and the chart options.
+  // Long names shrink to stay clear of the wordmark.
+  const CAP = 0.72; // Open Runde's capital height, per font size
+  const nameX = PAD + (icon ? icon.w + 24 : 0);
+  const room = W - PAD - wordW - 48 - nameX;
+  const nameW = await textWidth(label, 64, 600);
+  const nameSize = nameW > room ? Math.floor((64 * room) / nameW) : 64;
+  const nameBase = Math.round(PAD + nameSize * CAP);
+  const capMid = PAD + (nameSize * CAP) / 2;
+  const BASE = 184;
+
+  const unitX = PAD + priceW + 12;
+  let changeX = unitX + (unit ? unit.w + 24 : 12);
+  const changeTexts = [];
   const changes = [[item.change_7d, 'last week'], [item.change_30d, 'last month']]
     .map(([v, than]) => formatChange(v) && `${formatChange(v)} vs ${than}`).filter(Boolean);
-  const unitX = PAD + priceW + 12;
-  let changeX = unitX + (unit ? 36 + 24 : 12);
-  const changeTexts = [];
   for (const text of changes) {
-    changeTexts.push(`<text x="${changeX}" y="178" font-family="${SANS}" font-size="26" fill="${C.muted}">${esc(text)}</text>`);
+    changeTexts.push(`<text x="${changeX}" y="${BASE}" font-family="${SANS}" font-size="26" fill="${C.muted}">${esc(text)}</text>`);
     changeX += (await textWidth(text, 26)) + 24;
   }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}">
   <rect width="${W}" height="${H}" fill="${C.bg}"/>
-  ${icon ? `<image x="${PAD}" y="44" width="64" height="64" href="${icon}"/>` : ''}
-  <text x="${PAD + (icon ? 84 : 0)}" y="90" font-family="${SANS}" font-weight="600" font-size="42" fill="${C.text}">${esc(label)}</text>
+  ${icon ? `<image x="${PAD}" y="${Math.round(capMid - icon.h / 2)}" width="${icon.w}" height="${icon.h}" href="${icon.href}"/>` : ''}
+  <text x="${nameX}" y="${nameBase}" font-family="${SANS}" font-weight="600" font-size="${nameSize}" fill="${C.text}">${esc(label)}</text>
   <text x="${W - PAD}" y="92" text-anchor="end" font-family="${WORDMARK}" font-weight="800" font-size="52" fill="${C.text}">lofy</text>
-  ${asOf ? `<text x="${W - PAD}" y="136" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">Last updated ${esc(dayText(asOf))}</text>` : ''}
-  <text x="${PAD}" y="182" font-family="${SANS}" font-weight="600" font-size="64" fill="${C.text}">${esc(price)}</text>
-  ${unit ? `<image x="${unitX}" y="146" width="36" height="36" href="${unit}"/>` : ''}
+  ${asOf ? `<text x="${W - PAD}" y="${BASE - 30}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">Last updated ${esc(dayText(asOf))}</text>` : ''}
+  <text x="${PAD - priceIn}" y="${BASE}" font-family="${SANS}" font-weight="600" font-size="64" fill="${C.text}">${esc(price)}</text>
+  ${unit ? `<image x="${unitX}" y="${BASE - unit.h}" width="${unit.w}" height="${unit.h}" href="${unit.href}"/>` : ''}
   ${changeTexts.join('')}
-  <text x="${W - PAD}" y="178" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(options.text)}</text>
+  <text x="${W - PAD}" y="${BASE}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(options.text)}</text>
   ${traded ? chartSvg(points, INTERVALS[chart.interval].size, options.candles)
     : `<text x="${W / 2}" y="400" text-anchor="middle" font-family="${SANS}" font-size="30" fill="${C.muted}">No trades in this range</text>`}
 </svg>`;

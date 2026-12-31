@@ -171,8 +171,15 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
       const width = box.clientWidth;
       // A pixel's gap between candles, unless they're too thin to spare it.
       const inset = (width - MARGIN.marginLeft - MARGIN.marginRight) / points.length > 4 ? 1 : 0;
-      const up = points.filter((d) => d.c >= d.o);
-      const down = points.filter((d) => d.c < d.o);
+      // Candles with no trades (the server's flat ones, at the last price)
+      // aren't up or down: one gray line carries the price across the gap
+      // instead (1/1, StonkCo's ask), so a quiet spell reads as quiet.
+      const traded = points.filter((d) => d.n > 0);
+      const up = traded.filter((d) => d.c >= d.o);
+      const down = traded.filter((d) => d.c < d.o);
+      const quiet = Plot.ruleY(points.filter((d) => d.n === 0), {
+        x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y: 'c', stroke: 'currentColor', strokeWidth: 1.5, className: 'stonk-plot__quiet',
+      });
       const body = (data, className) => Plot.rectY(data, {
         x1: (d) => date(d.t), x2: (d) => date(d.t + seconds), y1: 'o', y2: 'c',
         insetLeft: inset, insetRight: inset, fill: 'currentColor', stroke: 'currentColor', className,
@@ -184,7 +191,7 @@ function StonkPlot({ points, seconds, candles, label, volumeLabel, unit, volumeU
         x: { ...x, axis: null },
         y: { axis: 'right', grid: true, nice: true, label: null, tickFormat: formatPrice, ticks: 5, tickSize: 0, tickPadding: 8 },
         marks: candles
-          ? [wick(up, 'stonk-plot__up'), body(up, 'stonk-plot__up'), wick(down, 'stonk-plot__down'), body(down, 'stonk-plot__down')]
+          ? [quiet, wick(up, 'stonk-plot__up'), body(up, 'stonk-plot__up'), wick(down, 'stonk-plot__down'), body(down, 'stonk-plot__down')]
           : [Plot.lineY(points, { x: middle, y: 'c', stroke: 'currentColor', strokeWidth: 1.75, className: 'stonk-plot__line' })],
       });
 

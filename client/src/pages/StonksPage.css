@@ -349,6 +349,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 8px 16px;
   margin-block-start: -8px;
 }
@@ -373,11 +374,67 @@
 }
 
 .stonks__legend-bought::before {
-  background: var(--accent);
+  background: var(--stonk-up);
 }
 
 .stonks__legend-sold::before {
-  background: var(--copper);
+  background: var(--stonk-down);
+}
+
+/* The no-trade line (StonkPlot.css): a short gray dash, not a square. */
+.stonks__legend .stonks__legend-quiet::before {
+  inline-size: 12px;
+  block-size: 2px;
+  vertical-align: middle;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+/* The legend and, just after it, the colors' button. */
+.stonks__key {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A small square button, outlined like the chart's toggles. */
+.stonks__colors {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  touch-action: manipulation;
+}
+
+.stonks__colors:hover {
+  color: var(--text);
+  background: var(--code-bg);
+}
+
+@media (pointer: coarse) {
+  .stonks__colors {
+    inline-size: var(--tap-target);
+    block-size: var(--tap-target);
+  }
+}
+
+/* The schemes (StonksPage.jsx): up and bought, down and sold. The chart,
+   its hover card and the legend all read these. */
+.stonks__chart {
+  --stonk-up: var(--accent);
+  --stonk-down: var(--copper);
+}
+
+.stonks__chart--green {
+  --stonk-up: oklch(0.76 0.16 150);
+  --stonk-down: oklch(0.66 0.19 25);
 }
 
 /* --- The item list (1/1): a card like the chart's, beside it on desktop,

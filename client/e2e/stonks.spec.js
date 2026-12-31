@@ -83,3 +83,29 @@ test('phones: picking an item under the chart brings the chart back into view', 
   await expect(page.locator('#stonks-item')).toHaveText('Pulsating Dust');
   await expectNoProblems(page);
 });
+
+test('candles by default, a gray line where nothing traded, and a colors button that steps through the schemes and is remembered', async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.goto('/stonks/P-gold');
+  await expect(page.getByRole('button', { name: 'Candles' })).toHaveAttribute('aria-pressed', 'true');
+  // Trades every 6 hours in 4h candles: some candles have none.
+  await expect(page.locator('.stonk-plot__quiet').first()).toBeAttached();
+  await expect(page.locator('.stonks__legend')).toContainText('No trades');
+
+  const chart = page.locator('.stonks__chart');
+  const up = () => chart.evaluate((el) => getComputedStyle(el).getPropertyValue('--stonk-up').trim());
+  const gold = await up();
+  await page.getByRole('button', { name: 'Colors: gold and copper' }).click();
+  await expect(page.getByRole('button', { name: 'Colors: green and red' })).toBeVisible();
+  expect(await up()).not.toBe(gold);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Colors: green and red' })).toBeVisible();
+  await page.getByRole('button', { name: 'Colors: green and red' }).click();
+  await expect(page.getByRole('button', { name: 'Colors: gold and copper' })).toBeVisible();
+
+  // The line has no up or down, so no "No trades" either.
+  await page.getByRole('button', { name: 'Line' }).click();
+  await expect(page).toHaveURL(/style=line/);
+  await expect(page.locator('.stonks__legend')).not.toContainText('No trades');
+  await expectNoProblems(page);
+});

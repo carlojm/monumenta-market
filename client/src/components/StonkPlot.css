@@ -35,15 +35,21 @@
   stroke-opacity: 1;
 }
 
-.stonk-plot__line,
+/* Up and down, bought and sold: the page's color scheme (StonksPage.css),
+   gold and copper unless it says otherwise. The line has no up or down, so
+   it stays gold. */
+.stonk-plot__line {
+  color: var(--accent);
+}
+
 .stonk-plot__up,
 .stonk-plot__bought {
-  color: var(--accent);
+  color: var(--stonk-up, var(--accent));
 }
 
 .stonk-plot__down,
 .stonk-plot__sold {
-  color: var(--copper);
+  color: var(--stonk-down, var(--copper));
 }
 
 /* Down candles are hollow, so up and down don't rest on color alone; sold
@@ -59,6 +65,11 @@
 
 .stonk-plot__zero {
   color: var(--border);
+}
+
+/* No trades: the price carried across in gray (StonkPlot.jsx). */
+.stonk-plot__quiet {
+  color: var(--text-muted);
 }
 
 /* The cursor (StonkPlot): one line down both charts, stopping above the
@@ -179,11 +190,11 @@
 }
 
 .stonk-tip__swatch--bought {
-  background: var(--accent);
+  background: var(--stonk-up, var(--accent));
 }
 
 .stonk-tip__swatch--sold {
-  background: var(--copper);
+  background: var(--stonk-down, var(--copper));
 }
 
 /* New data sweeping in from the left (StonkPlot.jsx): the old frame, over
