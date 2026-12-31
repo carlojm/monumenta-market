@@ -3,6 +3,46 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  container-type: inline-size; /* the chart's options fit its width (TrafficChart.css) */
+}
+
+/* Desktop: the rows scroll on their own under the search and the chart,
+   so the chart stays in view (12/31). The column's own scrolling is off;
+   the rows take what's left of its height. Out into the column's padding
+   by as much as they take back in, so the open plot's highlight and the
+   focus rings aren't cut off. */
+@media (min-width: 900px) {
+  .app-main > .app-main__list:has(> .traffic) {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .traffic {
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .traffic__rows {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 0 0.5rem 1.25rem;
+    margin-inline: -0.5rem;
+  }
+
+  /* The headings stay on top while the rows scroll. */
+  .traffic__table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+}
+
+/* Under the first rows: the whole width, like the Shops list's. */
+.traffic__all {
+  inline-size: 100%;
 }
 
 /* The search (like the Stonks page's): the icon inside the field. */
@@ -23,39 +63,6 @@
 .traffic__search input {
   inline-size: 100%;
   padding-inline-start: 34px;
-}
-
-/* 24h | 7d | ... | Lifetime: joined buttons like List | Both | Map, but inside the
-   list, so no lifted shadow. */
-.traffic__toggle {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-}
-
-.traffic__toggle button {
-  min-block-size: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: calc(var(--radius-control) - 2px);
-  background: none;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  touch-action: manipulation;
-}
-
-.traffic__toggle button:hover {
-  color: var(--text);
-}
-
-.traffic__toggle button[aria-pressed='true'] {
-  color: var(--text);
-  font-weight: 500;
-  background: var(--code-bg);
 }
 
 .traffic__table {
@@ -137,7 +144,7 @@
   text-decoration: underline;
 }
 
-.traffic__place {
+.traffic__line {
   display: block;
   color: var(--text-muted);
   font-size: 0.8125rem;
@@ -161,8 +168,3 @@
   font-weight: 500;
 }
 
-@media (pointer: coarse) {
-  .traffic__toggle button {
-    min-block-size: var(--tap-target);
-  }
-}

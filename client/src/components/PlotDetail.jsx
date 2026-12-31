@@ -13,7 +13,7 @@ import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
 import MiniMap from './MiniMap';
 import { FollowControls } from './FollowMode';
-import { duration, todayLine } from '../lib/visits';
+import { dayLine, duration } from '../lib/visits';
 import ShopGallery from './ShopGallery';
 import { useFavorites } from '../lib/favorites';
 import { ZONE_COLORS } from '../lib/zones';
@@ -981,13 +981,15 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
               <>
                 <dt>Visitors</dt>
                 <dd className="plot-detail__visits">
-                  <span>{todayLine(plot.visits)}</span>
+                  <span>{dayLine(plot.visits)}</span>
                   <span className="plot-detail__muted">
                     {plot.visits.recent} in the last 30 days, {plot.visits.total} all time
                   </span>
                   {plot.visits.recent_seconds > 0 && (
                     <span className="plot-detail__muted">{duration(plot.visits.recent_seconds)} spent here in the last 30 days</span>
                   )}
+                  {/* Its chart and more, in the Map layout's Traffic (12/31). */}
+                  <Link className="plot-detail__traffic" to={`/traffic/${plot.id}`}>See traffic</Link>
                 </dd>
               </>
             )}

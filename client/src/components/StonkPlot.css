@@ -6,6 +6,9 @@
 .stonk-plot-box {
   position: relative; /* for the sweep's cover, below */
   overflow: clip; /* the cover leaving to the right */
+  /* ...but the first date can reach into the card's padding, so it isn't
+     cut in half at the left edge (12/31). */
+  overflow-clip-margin: 20px;
   min-block-size: calc(260px + 96px + 28px);
 }
 

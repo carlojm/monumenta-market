@@ -7,6 +7,8 @@ import Footer from '../components/Footer';
 import PageTitle from '../components/PageTitle';
 import StonkPlot from '../components/StonkPlot';
 import StonkAmount, { Unit } from '../components/StonkAmount';
+import { ChartToggle as Toggle } from '../components/ChartToggle';
+import { SLIDE } from '../lib/chartMotion';
 import { useResource } from '../lib/resource';
 import {
   CUSTOM, DEFAULT_RANGE, RANGES, SIZES, chartResource, customRange, dateKey, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
@@ -33,25 +35,6 @@ function ItemIcon({ item, size, lazy = false }) {
   );
 }
 const START = 'P-gold';
-
-// Joined toggle buttons, like the market's List | Both | Map: the picked
-// one pressed. A button whose choice doesn't work right now is disabled.
-// The pressed button's background slides to the newly picked one: one
-// element with a layoutId, which motion moves from where it was to where
-// it's drawn next.
-const SLIDE = { type: 'tween', duration: 0.2, ease: [0.22, 1, 0.36, 1] };
-function Toggle({ label, labelId, options, value, onChange }) {
-  return (
-    <div className="stonks__toggle" role="group" aria-label={labelId ? undefined : label} aria-labelledby={labelId}>
-      {options.map((o) => (
-        <button key={o.key} type="button" aria-pressed={value === o.key} disabled={o.disabled} onClick={() => onChange(o.key)}>
-          {value === o.key && <m.span layoutId={`toggle-${labelId ?? label}`} className="stonks__toggle-pill" transition={SLIDE} />}
-          <span className="stonks__toggle-text">{o.text ?? o.key}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // When the newest trades are from: "Dec 22, 2026".
 const updatedText = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

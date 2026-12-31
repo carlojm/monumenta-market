@@ -1,5 +1,5 @@
 // Foot traffic (12/23), from a fake Dynmap with a visitor in corridors-1:
-// the card's Visitors row, the Recent / Lifetime visits leaderboards, and the heatmap.
+// the card's Visitors row, the 24h / 30d / Lifetime visits leaderboards, and the heatmap.
 
 import http from 'node:http';
 import { expect, test } from '@playwright/test';
@@ -31,9 +31,10 @@ test('the card says who stopped by', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/plot/corridors-1');
   const row = page.locator('.plot-detail__visits');
-  await expect(row.locator('span').first()).toHaveText('1 person stopped by today');
+  await expect(row.locator('span').first()).toHaveText('1 person stopped by in the last 24 hours');
   await expect(row).toContainText('1 in the last 30 days, 1 all time');
   await expect(row).toContainText(/\dm spent here in the last 30 days/);
+  await expect(row.getByRole('link', { name: 'See traffic' })).toHaveAttribute('href', '/traffic/corridors-1');
   await page.goto('/plot/corridors-2');
   await expect(page.locator('.plot-detail__meta--status')).toBeVisible();
   await expect(page.locator('.plot-detail__visits'), 'nobody visited: no row').toHaveCount(0);
@@ -42,7 +43,9 @@ test('the card says who stopped by', async ({ browser }) => {
 });
 
 // Two more visited plots, by hand: one busy long ago (nobody in the last 30
-// days), one with 5 visitors today.
+// days), one with 5 visitors today in the older daily counts and 3 in the
+// last few hours in the visit history (which the last 24 hours come from;
+// days before its first whole day come from the older counts).
 function addVisits(oldId, todayId) {
   const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   const db = writeDb(server);
@@ -53,10 +56,13 @@ function addVisits(oldId, todayId) {
     total.run(oldId, 1250, 36_000, 1250, 36_000);
     add.run(todayId, day(0), 5, 600, 5, 600);
     total.run(todayId, 5, 600, 5, 600);
+    const now = Math.floor(Date.now() / 1000);
+    const visit = db.prepare('INSERT INTO visits (visitor, place, start, end, seconds, own) VALUES (?, ?, ?, ?, ?, 0)');
+    for (const v of [901, 902, 903]) visit.run(v, todayId, now - 3600, now - 3300, 300);
   } finally { db.close(); }
 }
 
-test('the leaderboards: Recent visits and Lifetime visits, with places and numbers in columns', async ({ browser }) => {
+test('the leaderboards: 24h visitors, 30d visits and Lifetime visits, with places and numbers in columns', async ({ browser }) => {
   const others = (await server.as(null).get('/api/plots')).body.filter((p) => p.shop && !p.visits).slice(0, 2).map((p) => p.id);
   addVisits(...others);
   const page = await pageAs(browser, server, null, DESKTOP);
@@ -69,11 +75,17 @@ test('the leaderboards: Recent visits and Lifetime visits, with places and numbe
   const card = (i) => page.locator('.plot-card').nth(i);
   const stats = (i) => card(i).locator('.plot-card__stats dd').allTextContents();
 
-  await sortBy('Recent visits');
+  await sortBy('24h visitors');
+  await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[1]);
+  expect(await stats(0)).toEqual(['3', '15m']); // 24 hours, time
+  await expect(card(0).getByRole('term')).toHaveText(['24h', 'Time']);
+  await expect(card(1).locator('.plot-card__open')).toHaveAttribute('data-plot-id', 'corridors-1');
+
+  await sortBy('30d visits');
   await expect(card(0).locator('.plot-card__open')).toHaveAttribute('data-plot-id', others[1]);
   await expect(card(0).locator('.plot-card__rank')).toHaveText('Rank #1');
-  expect(await stats(0)).toEqual(['5', '10m', '5']); // 30 days, time, today
-  await expect(card(0).getByRole('term')).toHaveText(['30 days', 'Time', 'Today']);
+  expect(await stats(0)).toEqual(['5', '10m', '3']); // 30 days, time, 24 hours
+  await expect(card(0).getByRole('term')).toHaveText(['30 days', 'Time', '24h']);
   await expect(card(1).locator('.plot-card__open')).toHaveAttribute('data-plot-id', 'corridors-1');
   await expect(card(1).locator('.plot-card__rank')).toHaveText('Rank #2');
   await expect(card(1).getByRole('definition').first()).toHaveText('1');

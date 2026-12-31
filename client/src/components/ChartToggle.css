@@ -1,0 +1,60 @@
+/* Joined toggle buttons for the charts' options (ChartToggle.jsx): the
+   Stonks page and Traffic. */
+/* Joined buttons in one outline, like LayoutSwitch.css. */
+.chart-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+}
+
+.chart-toggle button {
+  min-block-size: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+
+.chart-toggle button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.chart-toggle button {
+  position: relative;
+}
+
+.chart-toggle button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The pressed background, its own element so it can slide (Toggle). */
+.chart-toggle-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--code-bg);
+}
+
+.chart-toggle-text {
+  position: relative;
+}
+
+.chart-toggle button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .chart-toggle button {
+    min-block-size: var(--tap-target);
+  }
+}
+

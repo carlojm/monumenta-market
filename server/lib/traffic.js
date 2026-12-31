@@ -247,3 +247,28 @@ export function trafficList(range, tz, now = Math.floor(Date.now() / 1000)) {
   for (const [place, t] of totals) places[place] = { seconds: Math.round(t.seconds), visits: t.visits, ...(t.old && { old: true }) };
   return { range, places };
 }
+
+// Every plot's numbers for the shop cards and the Shops list's sorts
+// (12/31): plot id -> { day, day_seconds, recent, recent_seconds, total,
+// total_seconds }. day: different visitors in the last 24 hours; recent:
+// the last 30 days' visits (UTC days, each day's visitors added up);
+// total: all time. Without the shop's own people. Plots nobody visited
+// aren't listed.
+export function plotTraffic(now = Math.floor(Date.now() / 1000)) {
+  const day = trafficList('24h', 'UTC', now).places;
+  const recent = trafficList('30d', 'UTC', now).places;
+  const total = trafficList('all', 'UTC', now).places;
+  const out = new Map();
+  for (const [place, t] of Object.entries(total)) {
+    if (place.startsWith('_') || (!t.visits && !t.seconds)) continue;
+    out.set(place, {
+      day: day[place]?.visits ?? 0,
+      day_seconds: day[place]?.seconds ?? 0,
+      recent: recent[place]?.visits ?? 0,
+      recent_seconds: recent[place]?.seconds ?? 0,
+      total: t.visits,
+      total_seconds: t.seconds,
+    });
+  }
+  return out;
+}

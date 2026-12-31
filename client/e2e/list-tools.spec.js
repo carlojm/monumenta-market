@@ -107,7 +107,7 @@ test('the default sort is Last update: a page edit or a report, whichever is new
   await expect(sorts.nth(2)).toHaveText('Last status update');
   // Lines between the groups (12/24): by time, by visits, by name or place.
   await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(2);
-  await expect(sorts).toHaveText(['Last update', 'Last page edit', 'Last status update', 'Recent visits', 'Lifetime visits', 'Name',
+  await expect(sorts).toHaveText(['Last update', 'Last page edit', 'Last status update', '24h visitors', '30d visits', 'Lifetime visits', 'Name',
     'Zone and plot']);
   // Zone and plot says where each one is.
   await sorts.last().click();

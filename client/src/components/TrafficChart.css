@@ -1,0 +1,97 @@
+/* Traffic's chart card (TrafficChart.jsx), like the Stonks page's
+   (StonksPage.css): its parts 16px apart, two text sizes. */
+.traffic-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  font-size: 0.875rem;
+}
+
+/* The name, and the links at the other end. */
+.traffic-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.traffic-chart__head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.traffic-chart__muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.traffic-chart__links {
+  display: flex;
+  gap: 16px;
+  padding-block-start: 4px; /* on the name's line */
+}
+
+/* A row of figures, each with a small muted label over it. */
+.traffic-chart__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.traffic-chart__stats dt {
+  color: var(--text-muted);
+}
+
+.traffic-chart__stats dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Range at the start, Time | Visitors at the end. */
+.traffic-chart__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.traffic-chart__options > :last-child {
+  margin-inline-start: auto;
+}
+
+/* Narrow: one control per row, its buttons sharing the width. */
+@container (max-width: 30rem) {
+  .traffic-chart__options > * {
+    flex-basis: 100%;
+  }
+
+  .traffic-chart__options .chart-toggle {
+    display: flex;
+  }
+
+  .traffic-chart__options .chart-toggle button {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .traffic-chart .traffic-chart__empty {
+    min-block-size: 150px;
+  }
+}
+
+/* The chart's room while it loads, or the words when there's nothing. */
+.traffic-chart__empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 190px; /* the chart's height (TrafficPlot.jsx) */
+  margin: 0;
+  color: var(--text-muted);
+}

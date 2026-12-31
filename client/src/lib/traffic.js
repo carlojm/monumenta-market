@@ -4,7 +4,8 @@
 // request.
 import { createResource } from './resource';
 import { NO_VISITS_COLOR, heat } from './visits';
-import { cardNames } from './plots';
+import { cardNames, reportLabel } from './plots';
+import { timeAgo } from './reports';
 
 export const RANGES = ['24h', '7d', '30d', '90d', 'all'];
 export const RANGE_TEXT = { '24h': '24h', '7d': '7d', '30d': '30d', '90d': '90d', all: 'Lifetime' };
@@ -31,18 +32,36 @@ export function trafficListResource(range) {
   return lists.get(range);
 }
 
+// One place's bars for one range (GET /api/traffic/:place): { interval:
+// 'hour' | 'day', bars: [{ t, seconds, visits, old? }] }. `place`: a plot
+// id, or '_shops' for the whole market. Kept, like the lists.
+const charts = new Map();
+export function trafficChartResource(place, range) {
+  const key = `${place}|${range}`;
+  if (!charts.has(key)) {
+    charts.set(key, createResource(() => json(`/api/traffic/${encodeURIComponent(place)}?range=${range}&tz=${encodeURIComponent(timeZone())}`)));
+  }
+  return charts.get(key);
+}
+
 // Read in place of a range's numbers outside Traffic, so nothing loads.
 const NOTHING = { data: null, error: null };
 export const NO_TRAFFIC = { subscribe: () => () => {}, get: () => NOTHING };
 
-// "Lime, plot 1": where a plot is.
-export const placeLine = (plot) => `${plot.zone}, plot ${plot.id.split('-').at(-1)}`;
+// The line under a plot's name in Traffic (12/31): its shop's latest
+// report and how old it is ("Active, unlocked since 5d ago"), in the card's
+// words but without the colours. No shop, or no report: the plot's id.
+export function trafficLine(plot) {
+  const report = plot.shop && plot.latest_report;
+  const status = reportLabel(report);
+  return status ? `${status} since ${timeAgo(report.created_at)}` : plot.id;
+}
 
 // Whether a plot is what's typed in Traffic's search (lowercase): its
-// shop's name, owner or guild, or where it is.
+// shop's name, owner or guild, or its id.
 export function trafficMatches(plot, search) {
   const { title, owner } = cardNames(plot.shop);
-  return [title, owner, plot.shop?.guild_name, placeLine(plot)].some((text) => text?.toLowerCase().includes(search));
+  return [title, owner, plot.shop?.guild_name, plot.id].some((text) => text?.toLowerCase().includes(search));
 }
 
 // The heatmap in Traffic (12/31): each plot's colour for the list's range

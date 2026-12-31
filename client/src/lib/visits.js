@@ -1,7 +1,9 @@
-// Foot traffic per plot (12/23, server/lib/plotVisits.js): the words and
-// colours for it. A plot's `visits` (null when nobody has visited) is
-// { today, recent, total, recent_seconds, total_seconds }, without the
-// shop's owner and maintainers; recent is the last 30 days.
+// Foot traffic per plot (12/23; from the visit history since 12/31,
+// server/lib/traffic.js plotTraffic): the words and colours for it. A
+// plot's `visits` (null when nobody has visited) is { day, day_seconds,
+// recent, recent_seconds, total, total_seconds }, without the shop's owner
+// and maintainers. day: different people in the last 24 hours; recent:
+// visits in the last 30 days (each day's visitors added up); total: all time.
 
 // "45m", "3h 20m".
 export function duration(seconds) {
@@ -11,10 +13,10 @@ export function duration(seconds) {
   return `${Math.floor(mins / 60)}h${rest ? ` ${rest}m` : ''}`;
 }
 
-// The card's first line: "14 people stopped by today".
-export function todayLine(v) {
-  if (!v?.today) return 'Nobody yet today';
-  return `${v.today} ${v.today === 1 ? 'person' : 'people'} stopped by today`;
+// The card's first line: "14 people stopped by in the last 24 hours".
+export function dayLine(v) {
+  if (!v?.day) return 'Nobody in the last 24 hours';
+  return `${v.day} ${v.day === 1 ? 'person' : 'people'} stopped by in the last 24 hours`;
 }
 
 // The leaderboards' time (12/24), short so the columns stay narrow: "45m",
@@ -27,11 +29,11 @@ export function shortDuration(seconds) {
 }
 
 // The leaderboards' sorts (lib/sort.js) and what each ranks by.
-export const VISIT_SORTS = { visits: 'recent', lifetime: 'total' };
+export const VISIT_SORTS = { day: 'day', visits: 'recent', lifetime: 'total' };
 
 // Each visited plot's place on a leaderboard, across the whole market (so
 // a filter or a star doesn't change it): { plot id -> 1, 2, 2, 4 ... }, equal
-// numbers sharing a place. `by`: 'recent' or 'total'.
+// numbers sharing a place. `by`: 'day', 'recent' or 'total'.
 export function visitRanks(plots, by) {
   const ranked = plots.filter((p) => p.visits?.[by]).sort((a, b) => b.visits[by] - a.visits[by]);
   const ranks = new Map();

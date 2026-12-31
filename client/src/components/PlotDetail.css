@@ -965,3 +965,9 @@ dialog.plot-detail__dialog:focus {
   display: flex;
   flex-direction: column;
 }
+
+/* On its own line, under the numbers, the content's width only. */
+.plot-detail__traffic {
+  align-self: flex-start;
+  margin-block-start: 4px;
+}

@@ -11,6 +11,7 @@ import SortMenu from './components/SortMenu';
 import ShowMenu from './components/ShowMenu';
 import WhatsNew from './components/WhatsNew';
 import TrafficList from './components/TrafficList';
+import TrafficChart from './components/TrafficChart';
 import { NO_TRAFFIC, heatColors, trafficListResource, trafficMatches } from './lib/traffic';
 import LayoutSwitch from './components/LayoutSwitch';
 import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
@@ -206,6 +207,7 @@ function App() {
   const traffic = useResource(trafficView ? trafficListResource(trafficRange) : NO_TRAFFIC);
   const [trafficShown, setTrafficShown] = useState(traffic.data);
   if (traffic.data && traffic.data !== trafficShown) setTrafficShown(traffic.data);
+  const trafficPlot = plots.find((p) => p.id === trafficPlace) ?? null;
   const trafficSearch = useDeferredValue(trafficQuery.trim().toLowerCase());
   const trafficPlots = useMemo(() => (trafficSearch ? plots.filter((p) => trafficMatches(p, trafficSearch)) : plots),
     [plots, trafficSearch]);
@@ -288,9 +290,13 @@ function App() {
   const hasLeft = showMap || leftList;
   const hasRight = cardOpenOnDesktop || showList || settingsRight;
   const settings = trafficView ? (
-    <TrafficList plots={trafficPlots} place={trafficPlace} range={trafficRange} onRange={setTrafficRange}
+    <TrafficList plots={trafficPlots} place={trafficPlace} range={trafficRange}
       sort={trafficSort} onSort={setTrafficSort} query={trafficQuery} onQuery={setTrafficQuery}
-      data={trafficShown} loading={!traffic.data && !traffic.error} error={traffic.error} />
+      data={trafficShown} loading={!traffic.data && !traffic.error} error={traffic.error}
+      chart={(
+        <TrafficChart plot={trafficPlot} range={trafficRange} onRange={setTrafficRange} metric={trafficSort} onMetric={setTrafficSort}
+          totals={trafficShown?.places[trafficPlot?.id ?? '_shops']} />
+      )} />
   ) : <MapSettings id="map-settings" plots={plots} withKey />;
 
   return (

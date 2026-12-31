@@ -14,9 +14,11 @@ export const SORTS = [
   { key: 'latest', label: 'Last update', directions: ['Newest first', 'Oldest first'], group: 'time' },
   { key: 'edited', label: 'Last page edit', directions: ['Newest first', 'Oldest first'], group: 'time' },
   { key: 'updated', label: 'Last status update', directions: ['Newest first', 'Oldest first'], group: 'time' },
-  // The visit leaderboards (12/24): visitors in the last 30 days (all time
-  // breaks ties), or all time (the last 30 days break ties).
-  { key: 'visits', label: 'Recent visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  // The visit leaderboards (12/24; from the visit history, 12/31): different
+  // visitors in the last 24 hours, visits in the last 30 days, or all time
+  // (the next longer, or shorter, range breaks ties).
+  { key: 'day', label: '24h visitors', directions: ['Most first', 'Fewest first'], group: 'visits' },
+  { key: 'visits', label: '30d visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
   { key: 'lifetime', label: 'Lifetime visits', directions: ['Most first', 'Fewest first'], group: 'visits' },
   { key: 'name', label: 'Name', directions: ['A to Z', 'Z to A'], group: 'place' },
   { key: 'plot', label: 'Zone and plot', directions: ['A to Z', 'Z to A'], group: 'place' },
@@ -39,6 +41,7 @@ const compareBy = {
   edited: (a, b) => parseUtc(b.shop.last_edit_at) - parseUtc(a.shop.last_edit_at),
   name: (a, b) => displayName(a.shop).localeCompare(displayName(b.shop), undefined, { sensitivity: 'base' }),
   plot: (a, b) => a.zone.localeCompare(b.zone) || a.id.localeCompare(b.id, undefined, { numeric: true }),
+  day: (a, b) => b.visits.day - a.visits.day || b.visits.recent - a.visits.recent,
   visits: (a, b) => b.visits.recent - a.visits.recent || b.visits.total - a.visits.total,
   lifetime: (a, b) => b.visits.total - a.visits.total || b.visits.recent - a.visits.recent,
 };
@@ -48,6 +51,7 @@ const hasValue = {
   edited: (p) => !!p.shop?.last_edit_at,
   name: (p) => !!p.shop,
   plot: () => true,
+  day: (p) => !!p.visits,
   visits: (p) => !!p.visits,
   lifetime: (p) => !!p.visits,
 };

@@ -48,14 +48,16 @@ const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
 // A leaderboard card's numbers (12/24), in fixed-width columns so they line
 // up down the list: visitors in the period it's ranked by (labelled with the
-// period), the time spent then, and (Recent) today's visitors. `by`:
-// 'recent' or 'total'. Nothing for a plot nobody has visited (it's at the
-// bottom of the board).
+// period), the time spent then, and (30 days) the last 24 hours' visitors.
+// `by`: 'day', 'recent' or 'total'. Nothing for a plot nobody has visited
+// (it's at the bottom of the board).
 function VisitStats({ visits: v, by }) {
   if (!v) return null;
-  const stats = by === 'total'
-    ? [['All time', v.total], ['Time', shortDuration(v.total_seconds)]]
-    : [['30 days', v.recent], ['Time', shortDuration(v.recent_seconds)], ['Today', v.today]];
+  const stats = {
+    day: [['24h', v.day], ['Time', shortDuration(v.day_seconds)]],
+    recent: [['30 days', v.recent], ['Time', shortDuration(v.recent_seconds)], ['24h', v.day]],
+    total: [['All time', v.total], ['Time', shortDuration(v.total_seconds)]],
+  }[by];
   return (
     <dl className="plot-card__stats">
       {stats.map(([label, value]) => (
