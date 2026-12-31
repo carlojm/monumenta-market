@@ -1,13 +1,16 @@
 import { useDeferredValue, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { AnimatePresence, LazyMotion, MotionConfig, m } from 'motion/react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageTitle from '../components/PageTitle';
 import StonkPlot from '../components/StonkPlot';
 import StonkAmount, { Unit } from '../components/StonkAmount';
+import { ChartToggle as Toggle } from '../components/ChartToggle';
+import { SLIDE } from '../lib/chartMotion';
 import { useResource } from '../lib/resource';
+import { DESKTOP_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import {
   CUSTOM, DEFAULT_RANGE, RANGES, SIZES, chartResource, customRange, dateKey, formatChange, formatCount, formatPrice, itemLabel, sizeFits, stonksResource,
 } from '../lib/stonks';
@@ -16,6 +19,7 @@ import './StonksPage.css';
 // The picker's groups, in this order (each item's place within its group
 // is server/data/stonk-items.json's `order`). Synthetics (Indexes and
 // spreads) wait for a later version: StonkCo's recipes are still rough.
+const ALL = 'All';
 const GROUPS = ['Currencies', 'Currency exchange', 'Materials', 'Delve materials', 'Fragments', 'Hunts', 'Consumables', 'Other'];
 
 // What a volume is counted in: the currency of the item's barrel. An
@@ -33,25 +37,6 @@ function ItemIcon({ item, size, lazy = false }) {
   );
 }
 const START = 'P-gold';
-
-// Joined toggle buttons, like the market's List | Both | Map: the picked
-// one pressed. A button whose choice doesn't work right now is disabled.
-// The pressed button's background slides to the newly picked one: one
-// element with a layoutId, which motion moves from where it was to where
-// it's drawn next.
-const SLIDE = { type: 'tween', duration: 0.2, ease: [0.22, 1, 0.36, 1] };
-function Toggle({ label, labelId, options, value, onChange }) {
-  return (
-    <div className="stonks__toggle" role="group" aria-label={labelId ? undefined : label} aria-labelledby={labelId}>
-      {options.map((o) => (
-        <button key={o.key} type="button" aria-pressed={value === o.key} disabled={o.disabled} onClick={() => onChange(o.key)}>
-          {value === o.key && <m.span layoutId={`toggle-${labelId ?? label}`} className="stonks__toggle-pill" transition={SLIDE} />}
-          <span className="stonks__toggle-text">{o.text ?? o.key}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // When the newest trades are from: "Dec 22, 2026".
 const updatedText = (t) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -101,6 +86,10 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   if (data && data !== lastChart) setLastChart(data);
   const chart = data ?? lastChart;
   const label = itemLabel(item);
+  // Compressed or hyper (12/30): tapping either amount switches both, and
+  // the hover card's numbers with them. Kept when another item is picked.
+  const [hyper, setHyper] = useState(false);
+  const toggleHyper = () => setHyper((h) => !h);
   const seconds = SIZES.find((s) => s.key === (chart?.interval ?? size)).seconds;
   // Custom starts as the window already shown, to change from there.
   const pickRange = (key) => {
@@ -130,7 +119,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
         </h3>
         {/* The market, searching for the item, like the lander's "try" chips.
             An exchange view isn't an item: its search is the shops' tag. */}
-        <Link to="/market" state={{ search: item.group === 'Currency exchange' ? item.tags[0] : label, layout: 'list' }}>
+        <Link className="stonks__directory" to="/market" state={{ search: item.group === 'Currency exchange' ? item.tags[0] : label, layout: 'list' }}>
           Search the directory
         </Link>
       </div>
@@ -138,9 +127,12 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       {/* The price leads, a step larger, with its changes beside it. */}
       <dl className="stonks__stats">
         <div className="stonks__stat-price">
-          <dt>Price</dt>
+          <dt>Fair Stonk Price</dt>
           <dd>
-            <span className="stonks__price-now"><StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} /></span>
+            <span className="stonks__price-now">
+              <StonkAmount key={item.name} value={item.price} currency={item.currency} format={formatPrice} hyper={hyper}
+                onToggle={toggleHyper} />
+            </span>
             {/* Together, so on a phone they wrap under the price as a pair. */}
             <span className="stonks__changes">
               <Change value={item.change_7d} than="last week" />
@@ -149,7 +141,10 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
           </dd>
         </div>
         <div><dt>Trades this week</dt><dd>{formatCount(item.trades_7d)}</dd></div>
-        <div><dt>Volume this week</dt><dd><StonkAmount key={item.name} value={item.volume_7d} currency={volumeUnit(item)} format={formatCount} /></dd></div>
+        <div><dt>Volume this week</dt><dd>
+          <StonkAmount key={item.name} value={item.volume_7d} currency={volumeUnit(item)} format={formatCount} hyper={hyper}
+            onToggle={toggleHyper} />
+        </dd></div>
       </dl>
 
       <div className="stonks__options">
@@ -182,7 +177,7 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
       {!error && data && !traded && <p className="stonks__empty">No trades in this range</p>}
       {!error && chart && traded && (
         <StonkPlot points={points} seconds={seconds} candles={candles} label={summary} volumeLabel={volumeSummary}
-          unit={item.currency} volumeUnit={volumeUnit(item)} />
+          unit={item.currency} volumeUnit={volumeUnit(item)} hyper={hyper} />
       )}
       {!error && !chart && <div className="stonk-plot-box" />}
 
@@ -198,16 +193,43 @@ function ItemChart({ item, asOf, range, size, candles, setOption }) {
   );
 }
 
-// Every item, grouped, with a search box. Each is a link (/stonks/:name),
+// Every item, a category at a time, with a search box over every category
+// (1/1: on phones, all at once meant scrolling all the way back up after a
+// pick). On desktop, All comes first and is where it starts: every item,
+// scrolling in its card beside the chart. Each is a link (/stonks/:name),
 // so a chart can be shared and Back returns to the last one; the chart's
 // options come along in the link.
 function Picker({ items, picked }) {
   const location = useLocation();
   const [query, setQuery] = useState('');
+  // The category picked, or (null) where it starts: All on desktop, the
+  // shown item's own on phones (which have no All).
+  const [chosen, setChosen] = useState(null);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const search = useDeferredValue(query.trim().toLowerCase());
-  const matches = (item) => !search
-    || [item.name, item.full ?? '', ...item.tags].some((text) => text.toLowerCase().includes(search));
-  const shown = items.filter(matches);
+  const matches = (item) => [item.name, item.full ?? '', ...item.tags].some((text) => text.toLowerCase().includes(search));
+  const groups = GROUPS.filter((group) => items.some((item) => item.group === group));
+  const chips = isDesktop ? [ALL, ...groups] : groups;
+  const current = chips.includes(chosen) ? chosen : isDesktop ? ALL : picked.group;
+  // Searching, or All: every category (the matches), under their names.
+  const every = search || current === ALL;
+  const shown = every
+    ? groups.map((group) => [group, items.filter((item) => item.group === group && (!search || matches(item)))]).filter(([, list]) => list.length)
+    : [[current, items.filter((item) => item.group === current)]];
+  const pickGroup = (group) => {
+    setChosen(group);
+    setQuery('');
+  };
+  // A pick from a search: the chips go back to where they start, which
+  // has the item (All, or its category). On a phone the list is under the chart, so the chart comes
+  // back into view if it's scrolled off the top.
+  const onPick = () => {
+    if (search) setChosen(null);
+    const chart = document.querySelector('.stonks__chart');
+    if (chart && chart.getBoundingClientRect().top < 0) {
+      chart.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  };
 
   return (
     <nav className="stonks__picker" aria-label="Items">
@@ -216,17 +238,23 @@ function Picker({ items, picked }) {
         <span className="visually-hidden">Search items</span>
         <input type="search" value={query} placeholder="Search items" onChange={(e) => setQuery(e.target.value)} />
       </label>
-      {GROUPS.map((group) => {
-        const inGroup = shown.filter((item) => item.group === group);
-        if (!inGroup.length) return null;
-        return (
+      <div className="stonks__groups" role="group" aria-label="Category">
+        {chips.map((group) => (
+          <button key={group} type="button" aria-pressed={!search && group === current} onClick={() => pickGroup(group)}>
+            {group}
+          </button>
+        ))}
+      </div>
+      <div className="stonks__list">
+        {!shown.length && <p className="stonks__muted stonks__none">No items found</p>}
+        {shown.map(([group, list]) => (
           <section key={group} className="stonks__group" aria-label={group}>
-            <h3 className="stonks__group-name" aria-hidden="true">{group}</h3>
+            {every && <h3 className="stonks__group-name" aria-hidden="true">{group}</h3>}
             <ul>
-              {inGroup.map((item) => (
+              {list.map((item) => (
                 <li key={item.name}>
                   <Link to={{ pathname: `/stonks/${encodeURIComponent(item.name)}`, search: location.search }}
-                    aria-current={item.name === picked.name ? 'page' : undefined} className="stonks__item">
+                    aria-current={item.name === picked.name ? 'page' : undefined} className="stonks__item" onClick={onPick}>
                     <ItemIcon item={item} size={24} lazy />
                     <span className="stonks__item-name">{itemLabel(item)}</span>
                     <span className="stonks__item-price">{formatPrice(item.price)}<Unit currency={item.currency} /></span>
@@ -235,8 +263,8 @@ function Picker({ items, picked }) {
               ))}
             </ul>
           </section>
-        );
-      })}
+        ))}
+      </div>
     </nav>
   );
 }
@@ -283,13 +311,35 @@ function StonksPage() {
           <h2>StonkCo Stonk Charts</h2>
           <p className="stonks__muted">
             These prices are derived from StonkCo's transaction data. TCL processes their shop logs daily and these graphs
-            come directly from those transactions. By looking at the ratio of currency to materials in a barrel, we can
-            calculate the price of an item at a higher resolution than each barrel shows. The big graph shows price over
-            time and the small graph below it shows trade volume.
+            come directly from those transactions. Hover or tap to see info at a given time. Use arrow keys to fine scrub
+            through time.
           </p>
-          <p className="stonks__muted">
-            Hover/tap to see info at a given time. Use arrow keys to fine scrub through time.
-          </p>
+          {/* The details, folded away (1/1): open either to read it. */}
+          <div className="stonks__notes">
+            <details className="stonks__note fold">
+              <summary><ChevronRight size={16} aria-hidden="true" />Fair Stonk Price</summary>
+              <ul>
+                <li>Stonk barrels have buy/sell in set increments, so how does this chart show a decimal price?</li>
+                <li>Fair Stonk Price uses the ratio of currency to materials in the active barrel.</li>
+                <li>
+                  If the active barrel is running low on materials, then the price is closer to the barrel above it. If
+                  the active barrel is running low on currency, then the price is closer to the barrel below it.
+                </li>
+              </ul>
+            </details>
+            <details className="stonks__note fold">
+              <summary><ChevronRight size={16} aria-hidden="true" />Notes on these graphs</summary>
+              <ul>
+                <li>The big graph shows price over time and the small graph below it shows trade volume.</li>
+                <li>The data measures volume in currency moved, not materials moved. This may change in the future to show both.</li>
+                <li>
+                  Large price jumps may be the result of a player making a correct transaction but in the wrong barrel,
+                  which are still in the data as valid trades.
+                </li>
+                <li>Data may not be 100% accurate. Transactions may be missing from TCL's data.</li>
+              </ul>
+            </details>
+          </div>
         </div>
         {error && <p className="stonks__empty">{error}</p>}
         {picked && (

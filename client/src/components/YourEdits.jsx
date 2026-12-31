@@ -4,20 +4,23 @@ import { Check, Clock, Undo2, X } from 'lucide-react';
 import Clamp from './Clamp';
 import RevisionChanges from './RevisionChanges';
 import { loadMyEdits } from '../lib/myActivity';
+import { forget, loadOnce } from '../lib/loadOnce';
 import { parseUtc, timeAgo } from '../lib/reports';
 
 // Account page: every edit you've suggested or Force edited, newest first,
 // with how it was reviewed and the reviewer's note. Withdrawn ones (including
 // suggestions you replaced) fold away at the end. Mounted when its section
-// first opens, so the first page starts loading then (useState's initializer,
-// no effect); the Suspense boundary is inside, so this component never
-// suspends and the request starts only once.
+// first opens, so the first page starts loading then (lib/loadOnce.js, no
+// effect: one request even if React redoes the first render); the Suspense
+// boundary is inside, so this component never suspends.
 function YourEdits() {
-  const [first] = useState(() => loadMyEdits());
+  const [first] = useState(() => loadOnce('edits', () => loadMyEdits()));
   return (
-    <Suspense fallback={<p className="account-note">Loading…</p>}>
-      <EditList first={first} />
-    </Suspense>
+    <div ref={forget('edits')}>
+      <Suspense fallback={<p className="account-note">Loading…</p>}>
+        <EditList first={first} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -49,11 +52,13 @@ function WithdrawnFold({ count }) {
 }
 
 function WithdrawnList() {
-  const [first] = useState(() => loadMyEdits({ withdrawn: true }));
+  const [first] = useState(() => loadOnce('withdrawn', () => loadMyEdits({ withdrawn: true })));
   return (
-    <Suspense fallback={<p className="account-note">Loading…</p>}>
-      <LoadedWithdrawn first={first} />
-    </Suspense>
+    <div ref={forget('withdrawn')}>
+      <Suspense fallback={<p className="account-note">Loading…</p>}>
+        <LoadedWithdrawn first={first} />
+      </Suspense>
+    </div>
   );
 }
 

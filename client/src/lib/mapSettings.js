@@ -5,6 +5,7 @@
 // in one shows in the other at once. Remembered per browser, so someone who
 // prefers the plain map keeps it.
 import { useSyncExternalStore } from 'react';
+import { RANGES } from './traffic';
 
 const KEYS = {
   squares: 'map_overlay',
@@ -12,6 +13,11 @@ const KEYS = {
   icons: 'map_icons', // shop icons and guild tags in the squares (12/23)
 };
 const COLORS_KEY = 'map_colors'; // 'visits' for the heatmap (12/23); status otherwise
+const SCALE_KEY = 'map_heat_scale'; // the heatmap's scale (12/31): 'sqrt' or 'linear', or log otherwise
+const SCALES = ['log', 'sqrt', 'linear'];
+// The heatmap's range (12/31), the same one as Traffic's chart and list:
+// '24h', '7d', '30d' (the default, 1/1), '90d' or 'all'.
+const RANGE_KEY = 'map_heat_range';
 
 function read(key) {
   try {
@@ -34,6 +40,8 @@ let settings = {
   players: read(KEYS.players) !== 'off',
   icons: read(KEYS.icons) !== 'off',
   colorBy: read(COLORS_KEY) === 'visits' ? 'visits' : 'status',
+  heatScale: SCALES.includes(read(SCALE_KEY)) ? read(SCALE_KEY) : 'log',
+  range: RANGES.includes(read(RANGE_KEY)) ? read(RANGE_KEY) : '30d',
 };
 const listeners = new Set();
 
@@ -44,10 +52,12 @@ function subscribe(listener) {
 
 export const useMapSettings = () => useSyncExternalStore(subscribe, () => settings);
 
-// `name`: squares, players or icons (on or off), or colorBy.
+// `name`: squares, players or icons (on or off), colorBy, heatScale or range.
 export function setMapSetting(name, value) {
   settings = { ...settings, [name]: value };
   if (name === 'colorBy') write(COLORS_KEY, value);
+  else if (name === 'heatScale') write(SCALE_KEY, value);
+  else if (name === 'range') write(RANGE_KEY, value);
   else write(KEYS[name], value ? 'on' : 'off');
   listeners.forEach((listener) => listener());
 }

@@ -37,7 +37,7 @@ test("the lander's search opens the market in List with the search", async ({ br
 test('each lander link picks its layout for the visit, not for good', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   for (const [link, url, layout] of [
-    [page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'map' }), /\/market$/, 'Both'],
+    [page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'market', exact: true }), /\/market$/, 'Both'],
     [page.getByRole('link', { name: 'Open the main view' }), /\/market$/, 'Both'],
     [page.getByRole('link', { name: 'Open the market' }), /\/market$/, 'Both'],
     [page.getByRole('link', { name: "What's new" }), /\/new$/, 'List'],

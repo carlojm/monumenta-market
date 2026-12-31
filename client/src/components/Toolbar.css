@@ -109,16 +109,16 @@
   color: var(--text-muted);
 }
 
+/* Sky, like the filter chips (12/30); dark text on it is about 6.5:1. */
 .toolbar__directions button[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--sky);
+  border-color: var(--sky);
   color: var(--accent-contrast);
 }
 
 /* --- Filter chips (under the search bar) and their popup. --- */
 .filters {
   position: relative;
-  margin-top: 0.5rem;
 }
 
 .filters__chips {
@@ -131,17 +131,33 @@
   list-style: none;
 }
 
+/* The gap above the row, only while it has chips, so the closed row takes
+   no room at all (its height animates to 0, Filters.jsx). Two classes, so
+   it beats the padding: 0 above whatever order the CSS loads in. */
+.filters__chips.filters__chips--some {
+  padding-top: 0.5rem;
+}
+
+/* Optical alignment (12/30): a pill's round end only touches the left edge
+   at its middle, so a chip lined up exactly with the search box looks
+   further right. Pulled 2px left, it looks lined up. */
+.filters__chips {
+  margin-inline-start: -2px;
+}
+
 .filters__chip {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap; /* one line while its width grows or shrinks (Filters.jsx); labels are short */
   align-items: stretch;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--sky); /* the sky fade, like the controls' borders (12/30); was gold */
   border-radius: 999px;
   background: var(--code-bg);
   overflow: hidden;
 }
 
 .filters__chip--open {
-  background: var(--accent);
+  background: var(--sky); /* dark text on it: about 6.5:1 at any point in the fade */
 }
 
 .filters__chip-label,
@@ -178,6 +194,11 @@
 .filters__chip--open .filters__chip-label,
 .filters__chip--open .filters__chip-remove {
   color: var(--accent-contrast);
+}
+
+.filters__clear-item {
+  overflow: hidden; /* while its width grows or shrinks (Filters.jsx) */
+  white-space: nowrap;
 }
 
 .filters__clear {
@@ -274,8 +295,8 @@
 }
 
 .filters__options button[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--sky);
+  border-color: var(--sky);
   color: var(--accent-contrast);
 }
 

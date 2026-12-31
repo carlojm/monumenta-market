@@ -10,6 +10,10 @@ import PlotDetail from './components/PlotDetail';
 import SortMenu from './components/SortMenu';
 import ShowMenu from './components/ShowMenu';
 import WhatsNew from './components/WhatsNew';
+import TrafficList from './components/TrafficList';
+import TrafficChart from './components/TrafficChart';
+import { NO_TRAFFIC, heatColors, trafficListResource, trafficMatches } from './lib/traffic';
+import { setMapSetting, useMapSettings } from './lib/mapSettings';
 import LayoutSwitch from './components/LayoutSwitch';
 import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
 import { ALL_KINDS } from './lib/feed';
@@ -20,12 +24,16 @@ import { createSearchIndex, getSearchResults } from './lib/search';
 import { defaultSort, sortPlots } from './lib/sort';
 import { VISIT_SORTS, visitRanks } from './lib/visits';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/useMediaQuery';
+import { stickyColumn } from './lib/stickyColumn';
 import { plotsResource, tagsResource, useResource } from './lib/resource';
 import PageTitle from './components/PageTitle';
 import { displayName } from './lib/plots';
 
 // How long typing has to pause before the search runs (see `searchText`).
 const SEARCH_PAUSE_MS = 260;
+
+// Traffic's range is the heatmap's (lib/mapSettings.js).
+const pickRange = (range) => setMapSetting('range', range);
 
 function App() {
   // The plots and the tag list load when the page first shows (lib/resource.js).
@@ -70,12 +78,27 @@ function App() {
   // /plot/:id; the history entry remembers the feed was underneath
   // (state.view), so it stays there and closing goes back to /new.
   const feedView = location.pathname === '/new' || (!!plotId && location.state?.view === 'new');
+  // Traffic (12/31): the Map layout's other side (Map | Traffic), its own
+  // address too: /traffic, and /traffic/:place for one plot's numbers.
+  const { place: trafficPlace } = useParams();
+  const atTraffic = location.pathname === '/traffic' || location.pathname.startsWith('/traffic/');
+  // A layout pick that goes into or out of Traffic (pickLayout): where it's
+  // going, 'traffic' or 'market', until the address gets there. React Router
+  // makes the address change in a transition (low priority), so without
+  // this the layout switch's animation would catch the page in between
+  // (Map only, then Traffic a moment later). Cleared once the address
+  // arrives (adjusting state while rendering, no effect).
+  const [switchingTo, setSwitchingTo] = useState(null);
+  if (switchingTo && (switchingTo === 'traffic') === atTraffic) setSwitchingTo(null);
+  const trafficView = switchingTo ? switchingTo === 'traffic' : atTraffic;
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   // List | Both | Map (12/29): which panels show. Read once from this
   // browser (the state initializer), saved again on each pick. A lander
   // link can pick one for this visit (the navigation state, like its
   // search); that isn't saved, so the player's own pick stays.
-  const [layout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
+  const [pickedLayout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
+  // Traffic only shows in Map, so its address opens Map (not saved).
+  const layout = trafficView ? 'map' : pickedLayout;
   // The switch morphs (12/29): the browser's View Transitions take a
   // picture of the page before and after, and slide and resize each panel
   // (view-transition-name, App.css) from one to the other. flushSync makes
@@ -85,42 +108,69 @@ function App() {
     const apply = () => {
       setLayout(next);
       saveLayout(next);
+      // Map opens on Traffic (12/31); Map only is its other tab.
+      if (next === 'map' && !trafficView) {
+        setSwitchingTo('traffic');
+        navigate('/traffic');
+      }
+      if (trafficView && next !== 'map') {
+        setSwitchingTo('market');
+        navigate('/market');
+      }
     };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
     // Marked while it runs, so a list the switch brings back doesn't also
     // roll its cards in (lib/rollIn.js): the panel's fade is enough.
     const root = document.documentElement;
     root.dataset.switching = '';
-    document.startViewTransition(() => flushSync(apply)).finished.finally(() => delete root.dataset.switching);
+    // After drawing, lists that size their batch by their columns
+    // (PlotCards) are told to measure now: the new picture is taken as this
+    // returns, before their resize observers would report.
+    document.startViewTransition(() => {
+      flushSync(apply);
+      document.dispatchEvent(new Event('layoutswitch'));
+    }).finished.finally(() => delete root.dataset.switching);
   };
+  // Where the page was scrolled to when a card opened, to go back to.
   const listScroll = useRef(0);
-  // The list's own scroll area, in the right column on desktop (App.css).
-  const rowsScroller = () => document.querySelector('.app-main__list .app-main__rows');
   // Stable (useCallback), so the memoized map and list don't re-render for it.
   const openPlot = useCallback((plot) => {
-    if (!plotId) listScroll.current = rowsScroller()?.scrollTop ?? 0;
+    // In Traffic, a plot on the map opens its numbers, not its card; its
+    // chart is brought into view if the page is scrolled down the list.
+    if (trafficView) {
+      document.querySelector('.traffic-chart')?.scrollIntoView({ block: 'nearest' });
+      return navigate(`/traffic/${plot.id}`, { replace: !!trafficPlace });
+    }
+    if (!plotId) listScroll.current = window.scrollY;
     navigate(`/plot/${plot.id}`, {
       replace: !!plotId,
       state: { fromApp: plotId ? fromApp : true, ...(feedView && { view: 'new' }) },
     });
-  }, [plotId, fromApp, navigate, feedView]);
+    return undefined;
+  }, [plotId, fromApp, navigate, feedView, trafficView, trafficPlace]);
   const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/market', { replace: true }));
 
-  // Desktop: the card replaces the list, so start the card at the top of its
-  // pane and put the list back where it was on "Back", with focus back on
-  // the shop that opened the card (phones get this from the card's dialog).
+  // Desktop: the card replaces the list, so show the card from its top (up
+  // to where its column starts, if the page was scrolled past it) and put
+  // the page back where it was on "Back", with focus back on the shop that
+  // opened the card (phones get this from the card's dialog).
   // Ref callbacks: they run when the card or the list appears.
   const lastOpened = useRef(null);
   const cardShown = useCallback((el) => {
     if (!el) return;
-    const pane = el.closest('section');
-    if (pane) pane.scrollTop = 0;
+    const column = el.closest('section');
+    if (column && matchMedia(DESKTOP_QUERY).matches) {
+      const top = column.offsetTop - 16;
+      if (window.scrollY > top) window.scrollTo(0, top);
+    }
     lastOpened.current = el.dataset.plotId;
+    // The new shop fades in (PlotDetail.css), unless the layout switch is
+    // morphing the page. Set here, once, so it never turns on later.
+    if (!('switching' in document.documentElement.dataset)) el.dataset.fade = '';
   }, []);
   const listBack = useCallback((el) => {
     if (!el || !lastOpened.current) return;
-    const rows = rowsScroller();
-    if (rows) rows.scrollTop = listScroll.current;
+    if (matchMedia(DESKTOP_QUERY).matches) window.scrollTo(0, listScroll.current);
     // The card's name in the list, or the plot's name in What's new.
     document.querySelector(`.app-main__rows [data-plot-id="${CSS.escape(lastOpened.current)}"]`)
       ?.focus({ preventScroll: true });
@@ -132,6 +182,7 @@ function App() {
   // The map dims everything outside both.
   const [filters, setFilters] = useState([]);
   const [openFilterId, setOpenFilterId] = useState(null);
+  const filterButton = useRef(null); // where focus goes when the last filter chip goes
   const addFilter = (type) => {
     const filter = newFilter(type);
     setFilters((list) => [...list, filter]);
@@ -180,12 +231,41 @@ function App() {
   const tagFiltering = filters.some((f) => f.type === 'tags' && isActive(f));
   // What's new: the kinds of update the Show menu picked.
   const [kinds, setKinds] = useState(ALL_KINDS);
+  // Traffic: the list's range, sort and search, and its numbers. Kept here,
+  // as the map's heatmap follows them too. The range is the map's saved one
+  // (12/31), so the heatmap's Range and Traffic's move together. While a
+  // range loads for the first time, the last one's numbers stay (React's
+  // "adjusting state while rendering" pattern, no effect needed). They load
+  // in Traffic, and wherever the map shows its heatmap.
+  const { heatScale, range: trafficRange, colorBy } = useMapSettings();
+  const [trafficSort, setTrafficSort] = useState('visits');
+  const [trafficQuery, setTrafficQuery] = useState('');
+  const mapHeat = !trafficView && layout !== 'list' && colorBy === 'visits';
+  const traffic = useResource(trafficView || mapHeat ? trafficListResource(trafficRange) : NO_TRAFFIC);
+  const [trafficShown, setTrafficShown] = useState(traffic.data);
+  if (traffic.data && traffic.data !== trafficShown) setTrafficShown(traffic.data);
+  const trafficPlot = plots.find((p) => p.id === trafficPlace) ?? null;
+  const trafficSearch = useDeferredValue(trafficQuery.trim().toLowerCase());
+  const trafficPlots = useMemo(() => (trafficSearch ? plots.filter((p) => trafficMatches(p, trafficSearch)) : plots),
+    [plots, trafficSearch]);
+  const trafficMatchIds = useMemo(() => (trafficSearch ? new Set(trafficPlots.map((p) => p.id)) : null), [trafficPlots, trafficSearch]);
+  // Traffic's map has a Mode of its own, starting on Visitors (its
+  // heatmap), so the saved one (often Reports) doesn't hide it.
+  const [trafficMode, setTrafficMode] = useState('visits');
+  // The heatmap's colours: by Traffic's sort there, by visitors elsewhere.
+  // Until the first numbers come, none (the map has its 30-day colours).
+  const trafficHeat = useMemo(() => {
+    if (trafficView) return heatColors(plots, trafficShown?.places, trafficSort, heatScale);
+    return mapHeat && trafficShown ? heatColors(plots, trafficShown.places, 'visits', heatScale) : null;
+  }, [trafficView, mapHeat, plots, trafficShown, trafficSort, heatScale]);
 
-  // "Show all" (12/23) holds for this search and these filters; a new one
-  // starts again at the first 40 (PlotCards).
+  // How many cards "Show more" (12/31) has brought into the list, for this
+  // search and these filters; a new one starts again at the first batch
+  // (PlotCards).
   const listFor = `${searchText}|${JSON.stringify(filters)}`;
-  const [allFor, setAllFor] = useState(null);
-  const showAll = useCallback(() => setAllFor(listFor), [listFor]);
+  const [shownFor, setShownFor] = useState({ key: null, count: 0 });
+  const shownCount = shownFor.key === listFor ? shownFor.count : 0;
+  const showMore = useCallback((count) => setShownFor({ key: listFor, count }), [listFor]);
 
   const cardOpenOnDesktop = isDesktop && !!selectedPlot;
   // Shops or What's new: the same search and filters, a different list, so
@@ -198,20 +278,28 @@ function App() {
       <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
     </nav>
   );
+  // Traffic | Map only (12/31): the Map layout's own switch, in the same place.
+  const mapTabs = (
+    <nav className="view-switch" aria-label="View">
+      <Link to="/traffic" className="view-switch__link" aria-current={trafficView ? 'page' : undefined}>Traffic</Link>
+      <Link to="/market" className="view-switch__link" aria-current={trafficView ? undefined : 'page'}>Map only</Link>
+    </nav>
+  );
   const list = (
     <div className="app-main__list-body">
       <div className="app-main__search">
         {!isDesktop && tabs}
         <div className="toolbar">
           <SearchBar value={query} onChange={changeQuery} />
-          <FilterButton filters={filters} onAdd={addFilter} />
+          <FilterButton filters={filters} onAdd={addFilter} buttonRef={filterButton} />
           {feedView ? <ShowMenu kinds={kinds} onChange={setKinds} />
             : <SortMenu sort={sort} onChange={setPickedSort} searching={searching} />}
         </div>
         <SearchTagSuggestions query={searchText} catalog={catalog} skipTagIds={filteredTagIds}
           onPick={addTagFilter} />
         <FilterChips filters={filters} catalog={catalog} zones={zones} openId={openFilterId} onOpen={setOpenFilterId}
-          onChange={updateFilter} onRemove={removeFilter} onClear={() => setFilters([])} />
+          onChange={updateFilter} onRemove={removeFilter} onClear={() => setFilters([])}
+          filterButton={filterButton} />
       </div>
       {/* On desktop, its own scroll area under the search (App.css). */}
       <div className="app-main__rows">
@@ -220,7 +308,7 @@ function App() {
         ) : filtering && rows.length === 0 ? (
           <p className="app-main__empty">No shops match these filters.</p>
         ) : (
-          <PlotCards rows={rows} all={allFor === listFor} onShowAll={showAll} board={board} showPlace={sort.key === 'plot'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
+          <PlotCards rows={rows} shownCount={shownCount} onShowMore={showMore} board={board} showPlace={sort.key === 'plot'} searchResults={searchResults} tagMatches={tagMatches} tagFiltering={tagFiltering} starred={starred}
             onSelectPlot={openPlot} />
         )}
       </div>
@@ -239,38 +327,55 @@ function App() {
   const showMap = layout !== 'list';
   const showList = layout !== 'map';
   const leftList = cardOpenOnDesktop && showList;
-  const settingsBeside = layout === 'map';
-  const settingsLeft = settingsBeside && !isDesktop;
-  const settingsRight = settingsBeside && isDesktop;
+  // In Traffic, the traffic list takes the settings' place, and the map's
+  // key and settings go back under it.
+  const mapLayout = layout === 'map';
+  const settingsBeside = mapLayout && !trafficView;
+  const settingsLeft = mapLayout && !isDesktop;
+  const settingsRight = mapLayout && isDesktop;
   const hasLeft = showMap || leftList;
   const hasRight = cardOpenOnDesktop || showList || settingsRight;
-  const settings = <MapSettings id="map-settings" plots={plots} withKey />;
+  const settings = trafficView ? (
+    <TrafficList plots={trafficPlots} place={trafficPlace} range={trafficRange}
+      sort={trafficSort} query={trafficQuery} onQuery={setTrafficQuery}
+      data={trafficShown} loading={!traffic.data && !traffic.error} error={traffic.error}
+      chart={(
+        <TrafficChart plot={trafficPlot} range={trafficRange} onRange={pickRange} metric={trafficSort} onMetric={setTrafficSort}
+          places={trafficShown?.places} />
+      )} />
+  ) : <MapSettings id="map-settings" plots={plots} withKey />;
 
   return (
     <>
       <div className="app">
-        <PageTitle name={selectedPlot ? displayName(selectedPlot.shop) : feedView ? "What's new" : 'Market'} />
+        <PageTitle name={selectedPlot ? displayName(selectedPlot.shop) : feedView ? "What's new" : trafficView ? 'Traffic' : 'Market'} />
         <Navbar />
         <main className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
           <div className="app-main__top">
             {error && <p className="app-error">{error}</p>}
             <div className="app-main__bar">
               {showList && isDesktop && tabs}
+              {mapLayout && isDesktop && mapTabs}
               <LayoutSwitch layout={layout} onChange={pickLayout} stacked={!isDesktop} />
             </div>
           </div>
           {hasLeft && (
-            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}${settingsLeft ? ' app-main__map--stacked' : ''}`}>
+            <section className={`app-main__map${leftList ? ' app-main__map--with-list' : ''}${settingsLeft ? ' app-main__map--stacked' : ''}`} ref={stickyColumn}>
+              {/* Phones: Map | Traffic above the map, as Shops | What's new
+                  sit above the list, so both are spaced the same. */}
+              {mapLayout && !isDesktop && mapTabs}
               {showMap && (
-                <MarketMap plots={plots} highlightIds={highlightIds} selectedId={plotId} onSelectPlot={openPlot}
-                  settingsBeside={settingsBeside} />
+                <MarketMap plots={plots} highlightIds={trafficView ? trafficMatchIds : highlightIds}
+                  selectedId={trafficView ? trafficPlace : plotId} onSelectPlot={openPlot}
+                  settingsBeside={settingsBeside} heatColors={trafficHeat}
+                  mode={trafficView ? { value: trafficMode, onChange: setTrafficMode } : undefined} />
               )}
               {leftList && list}
               {settingsLeft && settings}
             </section>
           )}
           {hasRight && (
-            <section className={`app-main__list${settingsRight ? ' app-main__list--stacked' : ''}`}>
+            <section className={`app-main__list${settingsRight ? ' app-main__list--stacked' : ''}`} ref={stickyColumn}>
               {settingsRight && settings}
               {cardOpenOnDesktop ? (
                 // A new wrapper per card (its key), so cardShown runs for each one.

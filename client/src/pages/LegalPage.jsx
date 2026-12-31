@@ -6,21 +6,20 @@ import PageTitle from '../components/PageTitle';
 
 // Terms and Privacy (12/23): adapted from the 37signals policies
 // (github.com/basecamp/policies, CC BY 4.0, which asks for the credit line at
-// the end). Same reading column as About. Change LAST_UPDATED with any real
-// change to either text.
-const LAST_UPDATED = 'December 23, 2026';
+// the end). Same reading column as About. Each page has its own date
+// (`updated`): change it with any real change to that text.
 
 // Where questions and takedowns go: the Report a problem form.
 const Report = () => <Link to="/report">Report a problem</Link>;
 
-function LegalPage({ title, children }) {
+function LegalPage({ title, updated, children }) {
   return (
     <div className="page">
       <PageTitle name={title} />
       <Navbar />
       <main className="about-page">
         <h2>{title}</h2>
-        <p className="about-page__muted">Last updated: {LAST_UPDATED}</p>
+        <p className="about-page__muted">Last updated: {updated}</p>
         {children}
         <hr />
         <p className="about-page__muted">
@@ -35,7 +34,7 @@ function LegalPage({ title, children }) {
 
 export function TermsPage() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" updated="December 23, 2026">
       <p>
         Thank you for using the Monumenta Market Directory / Lofy. This is a free fan project run by one person, not a company, and
         it is not affiliated with Team Monumenta, Mojang or Minecraft. These terms keep things fair for everyone who uses it.
@@ -136,10 +135,11 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy">
+    <LegalPage title="Privacy policy" updated="December 30, 2026">
       <p>
-        The site is built to know as little about you as possible. You can browse without an account. There are no ads, no
-        analytics and no tracking, and we never sell your data.
+        The site is built to know as little about you as possible. You can browse without an account. There are no ads and
+        no analytics or tracking of how you use the site, and we never sell your data. In the game, we count visits to the
+        market island without recording who (see Players on the map).
       </p>
 
       <h3>What we collect and why</h3>
@@ -174,9 +174,16 @@ export function PrivacyPage() {
 
       <h4>Players on the map</h4>
       <p>
-        The map can show players who are on the market island right now, from Monumenta's public Dynmap. We don't store
-        where players have been. We count how many players visit each plot per day, without recording who. Follow
-        mode and the Open Shop I'm In buttons take your position from the same data.
+        The map can show players who are on the market island right now, from Monumenta's public Dynmap. Follow mode and
+        the Open Shop I'm In buttons take your position from the same data.
+      </p>
+      <p>
+        We also keep a history of visits to the market. Every 30 seconds, we note which plot each player on the island is
+        standing in. Each visit is stored with the plot, when it started and ended, and a random ID. These IDs help us
+        track stats like unique visitors to each shop per day. Which player has which ID is kept only in our server's
+        memory, never saved, and is forgotten after an 8-hour break or 24 hours at most; after that, the same player gets a
+        new ID. IDs are never stored with a name or a player UUID, so the history can't be traced back to anyone. We keep
+        this history indefinitely to display in aggregate on the activity charts and market heatmap.
       </p>
 
       <h4>In your browser</h4>

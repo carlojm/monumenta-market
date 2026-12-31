@@ -1,0 +1,46 @@
+/* Traffic's chart (TrafficPlot.jsx): StonkPlot.css's look, one chart
+   instead of two. */
+/* --plot-h: the chart's height as drawn (TrafficPlot.jsx, shorter when
+   narrow), set once it's drawn. */
+.traffic-plot .stonk-plot-box {
+  min-block-size: var(--plot-h, 190px);
+}
+
+/* The cursor stops above the dates (AXIS and the top margin in
+   TrafficPlot.jsx). */
+.traffic-plot .stonk-plot__cursor {
+  height: calc(var(--plot-h, 190px) - 8px - 40px);
+}
+
+.traffic-plot__bar {
+  color: var(--copper);
+}
+
+/* Days from the older daily counts, before the visit history began. */
+.traffic-plot__bar--old {
+  opacity: 0.4;
+}
+
+/* The hover card's two rows: label, then the number on the right. */
+.traffic-tip__group {
+  grid-template-columns: 1fr auto;
+}
+
+.traffic-tip__old {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+}
+
+/* The activity strip's track, where nothing was reported yet. */
+.traffic-plot__track {
+  color: var(--border);
+}
+
+/* The owners, stacked on the bars (Maintainers on). */
+.traffic-plot__own {
+  color: var(--plum);
+}
+
+.traffic-tip__swatch--owners {
+  background: var(--plum);
+}

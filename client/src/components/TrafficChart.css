@@ -1,0 +1,186 @@
+/* Traffic's chart card (TrafficChart.jsx), like the Stonks page's
+   (StonksPage.css): its parts 16px apart, two text sizes. */
+.traffic-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
+  font-size: 0.875rem;
+}
+
+/* The name, and the links at the other end. */
+.traffic-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.traffic-chart__head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.traffic-chart__muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.traffic-chart__links {
+  display: flex;
+  gap: 16px;
+  padding-block-start: 4px; /* on the name's line */
+}
+
+/* Quiet links, like the shop card's See traffic: muted, white on hover. */
+.traffic-chart__links a {
+  color: var(--text-muted);
+}
+
+.traffic-chart__links a:hover {
+  color: var(--text);
+}
+
+/* A row of figures, each with a small muted label over it. */
+.traffic-chart__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.traffic-chart__stats dt {
+  color: var(--text-muted);
+}
+
+.traffic-chart__stats dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The options: two rows, both from the start (TrafficChart.jsx). */
+.traffic-chart__options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.traffic-chart__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Maintainers' eye beside its word. */
+.traffic-chart__eye {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Narrow: Range and Area each take the width, their buttons sharing it;
+   Time | Visitors takes what Maintainers leaves. */
+@container (max-width: 30rem) {
+  .traffic-chart__options,
+  .traffic-chart__row {
+    align-self: stretch;
+  }
+
+  .traffic-chart__row:not(.traffic-chart__row--view) > .chart-toggle {
+    flex-basis: 100%;
+  }
+
+  .traffic-chart__options .chart-toggle {
+    display: flex;
+  }
+
+  .traffic-chart__options .chart-toggle button {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .traffic-chart__row--view > .chart-toggle:first-child {
+    flex: 1;
+  }
+
+  .traffic-chart__row--view > .chart-toggle:not(:first-child) button {
+    padding: 0 12px;
+  }
+
+  .traffic-chart .traffic-chart__empty {
+    min-block-size: 150px;
+  }
+
+  /* All shops and Open shop: always on their own line under the name, so
+     they don't jump between beside it and under it with its length. */
+  .traffic-chart__links {
+    flex-basis: 100%;
+    padding-block-start: 0;
+  }
+}
+
+/* The chart's room while it loads, or the words when there's nothing. */
+.traffic-chart__empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 190px; /* the chart's height (TrafficPlot.jsx) */
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* The activity strip's key (TrafficChart.jsx), 8px under the chart. */
+.traffic-chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: -8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.traffic-chart__key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.traffic-chart__swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+/* With Maintainers on: the bars' two colours. */
+/* Locked spans are hatched too (TrafficPlot.jsx), so the key shows it. */
+.traffic-chart__swatch--locked {
+  background-image: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.45) 0 1.5px, transparent 1.5px 4px);
+}
+
+/* Busiest times and Visit length, folded away under a hairline until
+   opened, 8px apart; each one's content 12px under its title, which says
+   what it covers ("Last 4 weeks") in muted text at the end. */
+.traffic-chart__patterns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
+/* The chevron and colours: .fold (index.css). */
+.traffic-chart__more[open] summary {
+  margin-block-end: 12px;
+}
+
+.traffic-chart__meta {
+  color: var(--text-muted); /* 8px from the title: the summary's gap */
+}

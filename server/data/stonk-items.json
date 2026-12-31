@@ -101,7 +101,7 @@
   "ar Anvil": {"full": "Anvil", "group": "Consumables", "currency": "ar", "tags": ["Repair Anvils"], "order": 5, "icon": "ar-anvil.png"},
   "Condensed XP": {"full": "Condensed Experience", "group": "Consumables", "currency": "ccs", "tags": ["Experience"], "order": 6, "icon": "condensed-xp.png"},
   "64x Eye of Vir.": {"full": "Eye of Viridia", "group": "Consumables", "currency": "ccs", "tags": ["Keys"], "order": 7, "icon": "64x-eye-of-vir.png"},
-  "64x Steak": {"full": "Seared Steak", "group": "Consumables", "currency": "cxp", "tags": ["Food"], "order": 8, "icon": "64x-steak.png"},
+  "64x Steak": {"full": "Steak", "group": "Consumables", "currency": "cxp", "tags": ["Food"], "order": 8, "icon": "64x-steak.png"},
   "64x G. Carrot": {"full": "Golden Carrot", "group": "Consumables", "currency": "ccs", "tags": ["Food"], "order": 9, "icon": "64x-g-carrot.png"},
   "64x G. Apple": {"full": "Golden Apple", "group": "Consumables", "currency": "ccs", "tags": ["Food"], "order": 10, "icon": "64x-g-apple.png"},
   "Ambrosia": {"full": "Ambrosia", "group": "Consumables", "currency": "ccs", "tags": ["Food"], "order": 11, "icon": "ambrosia.png"},

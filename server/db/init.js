@@ -144,6 +144,32 @@ export function createSchema() {
     );
   `);
 
+  // Visit history (12/31, lib/visitLog.js): each visit to a plot, or to the
+  // island as a whole, with a random visitor ID that follows one play
+  // session (at most a day), never a name or UUID. Kept indefinitely. Times
+  // are unix seconds; `seconds` is the time actually seen there (30 a
+  // sample), which can be less than end - start when a short gap joined one
+  // visit. `own`: the visitor ran the shop then.
+  // The first versions (12/30, never deployed) had a people table keyed by
+  // player; tables like that only held test data, so they're dropped.
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'people'").get()) {
+    db.exec('DROP TABLE IF EXISTS visits; DROP TABLE people;');
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS visits (
+      id INTEGER PRIMARY KEY,
+      visitor INTEGER NOT NULL,                -- random, per play session
+      place TEXT NOT NULL,                     -- a plot id, or '_island'
+      start INTEGER NOT NULL,
+      end INTEGER NOT NULL,
+      seconds INTEGER NOT NULL,
+      own INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS visits_place ON visits(place, start);
+    CREATE INDEX IF NOT EXISTS visits_visitor ON visits(visitor, place, start);
+    CREATE INDEX IF NOT EXISTS visits_start ON visits(start); -- the Traffic tab's days (lib/traffic.js)
+  `);
+
   // The Dynmap map image (12/23, lib/dynmapMap.js): each saved image, newest
   // last. checked_at moves on each daily run, even when nothing changed.
   db.exec(`

@@ -36,7 +36,7 @@ const query = (sql) => { const db = readDb(server); try { return db.prepare(sql)
 test('one visitor a day, however long they stay; time adds up', async () => {
   const plot = (await as(null).get('/api/plots')).body.find((p) => p.id === 'corridors-1');
   const v = plot.visits;
-  assert.equal(v.today, 1, JSON.stringify(v));
+  assert.equal(v.day, 1, JSON.stringify(v)); // different people in the last 24 hours (the visit history)
   assert.equal(v.recent, 1);
   assert.equal(v.total, 1);
   assert.ok(v.recent_seconds >= 90 && v.recent_seconds % 30 === 0, `30 seconds a sample: ${v.recent_seconds}`);

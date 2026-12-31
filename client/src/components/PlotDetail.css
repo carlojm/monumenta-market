@@ -605,6 +605,25 @@ dialog.plot-detail__dialog:focus {
   padding: 1rem 1.25rem 1.5rem;
 }
 
+/* Picking another shop (12/30): the card stays put and the new shop's
+   contents fade in, quickly and without the old ones fading out first, so
+   it's never slower than switching instantly. A CSS animation runs when an
+   element is created, and the card is made anew for each shop (its key,
+   App.jsx). Parts that arrive later (comments, history) fade in the same
+   way. data-fade is set once, when the card is made (App.jsx's cardShown),
+   and not while the layout switch morphs the page (that's its own fade):
+   a rule that started matching after the switch would fade the open card
+   again, a flicker. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-fade] .plot-detail__sheet--inline > * {
+    animation: card-swap 0.15s ease-out backwards;
+  }
+}
+
+@keyframes card-swap {
+  from { opacity: 0; }
+}
+
 @media (min-width: 700px) {
   .plot-detail__dialog {
     inset: 0;
@@ -945,4 +964,17 @@ dialog.plot-detail__dialog:focus {
 .plot-detail__visits {
   display: flex;
   flex-direction: column;
+}
+
+/* On its own line, under the numbers, the content's width only, in their
+   muted grey and size (not the gold of links). */
+.plot-detail__traffic,
+.plot-detail__traffic:visited {
+  align-self: flex-start;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.plot-detail__traffic:hover {
+  color: var(--text);
 }

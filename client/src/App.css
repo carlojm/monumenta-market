@@ -188,6 +188,14 @@
   gap: 1rem;
 }
 
+/* Map | Traffic at the top of the map's column on phones: its own width,
+   and 0.5rem above the map like Shops | What's new above the search (the
+   margin takes back the column's gap). */
+.app-main__map--stacked > .view-switch {
+  align-self: flex-start;
+  margin-block-end: -0.5rem;
+}
+
 /* The layout switch's morph (App.jsx pickLayout, 12/29): each panel is
    named, so the browser animates it from its old place and size to its
    new one; the rest of the page cross-fades. A panel that comes or goes
@@ -227,16 +235,40 @@
   animation-duration: 120ms;
 }
 
+/* The map's key and settings (12/31) move on their own, the same way: in
+   the map's picture they were scaled with it, the old and new text
+   stretched over each other. Named the same under the map and beside it
+   (Map only), they move between the two. */
+.map-board {
+  view-transition-name: market-map-board;
+}
+
+::view-transition-group(market-map-board) {
+  overflow: clip;
+}
+
+::view-transition-old(market-map-board),
+::view-transition-new(market-map-board) {
+  inline-size: auto;
+  block-size: auto;
+}
+
+::view-transition-old(market-map-board) {
+  animation-duration: 120ms;
+}
+
 /* A panel that leaves or arrives (:only-child: it has no picture on the
    other side) takes turns with the one that moves (12/29), so they never
    overlap: it leaves quickly, before the other slides over its place, and
    arrives only once the other has slid out of the way. */
 ::view-transition-old(market-map-pane):only-child,
+::view-transition-old(market-map-board):only-child,
 ::view-transition-old(market-list-pane):only-child {
   animation-duration: 100ms;
 }
 
 ::view-transition-new(market-map-pane):only-child,
+::view-transition-new(market-map-board):only-child,
 ::view-transition-new(market-list-pane):only-child {
   animation-duration: 180ms;
   animation-delay: 160ms;
@@ -317,7 +349,8 @@
     padding: 1.25rem 2rem;
   }
 
-  .app-main__map .market-map {
+  .app-main__map .market-map,
+  .app-main__map .map-board {
     max-width: min(100%, calc(60svh * 0.875));
   }
 
@@ -332,82 +365,50 @@
   }
 
   /* Map (12/29): the map's column is wider and the map grows to the pane's
-     height (the bar above and the pane's padding take about 10rem), with
+     height (the bar above and the pane's padding take about 10rem), up to
+     72% of the window's (12/31: the whole height felt too big), with
      its settings, or a shop's card, in the column beside it. */
   .app-main[data-layout='map'] {
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   }
 
-  .app-main[data-layout='map'] .app-main__map .market-map {
-    max-width: min(100%, calc((100svh - 10rem) * 0.875));
+  .app-main[data-layout='map'] .app-main__map .market-map,
+  .app-main[data-layout='map'] .app-main__map .map-board {
+    max-width: min(100%, calc(min(100svh - 10rem, 72svh) * 0.875));
   }
 
   .app-error {
     grid-column: 1 / -1;
   }
 
-  /* Panes (Modern Web Guidance: CSS layout). The panes fill the window, and
-     each column scrolls on its own; only the footer is below them. Reaching
-     the end of a pane goes on to scroll the page down to the footer (no
-     overscroll-behavior: contain, 12/20: the user wanted a real page footer
-     here too). scrollbar-gutter: room for the scrollbar is kept, so nothing shifts
-     sideways when one appears. */
-  .app {
-    height: 100svh;
-    display: flex;
-    flex-direction: column;
-  }
-
+  /* Columns (12/31): the page scrolls, not each column, so the footer is
+     only ever at the real end, and nothing is cut off at a column's edge.
+     Each column is sticky: whichever is shorter stays in view while the
+     longer one scrolls the page (the map beside the list; a shop's card
+     beside the list under the map). A column taller than the window sticks
+     by its bottom instead, so its end (open map settings, say) can always
+     be scrolled to: its top is the window's height less its own
+     (--column-h, measured in lib/stickyColumn.js), or 1rem, whichever is
+     higher up. */
   .app-main {
-    flex: 1;
-    min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr); /* the bar, then the panels */
-    align-items: stretch;
-    padding-bottom: 0;
+    align-items: start;
   }
 
-  /* padding-top, undone by the margin: room inside each pane's scroll area
-     for the search box's focus ring, which the pane's edge cut off now that
-     the search is at its very top (12/29). Nothing moves. */
   .app-main > section {
-    padding-top: 0.25rem;
-    margin-top: -0.25rem;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
+    position: sticky;
+    top: min(1rem, calc(100svh - var(--column-h, 0px) - 1rem));
     padding-bottom: 1.25rem;
   }
 
-  /* A little room between the card (or the list) and the scrollbar beside
-     it, so the card's border doesn't run into it. On the left, room for a
-     starred card's corner star (undone by the margin, so nothing moves). */
+  /* A little room on the left for a starred card's corner star (undone by
+     the margin, so nothing moves). */
   .app-main > .app-main__list {
     padding-inline: 0.5rem;
     margin-inline-start: -0.5rem;
   }
 
-  /* The map's column reserves the scrollbar's room on both sides, so the
-     map stays centered, and keeps the same room as the right column between
-     its content and the scrollbar (on both sides, for the same reason). */
   .app-main > .app-main__map {
-    scrollbar-gutter: stable both-edges;
     padding-inline: 0.5rem;
-  }
-
-  /* No card: the search stays on top, and only the list scrolls under it,
-     so its scrollbar starts at the list. */
-  .app-main__list .app-main__list-body {
-    height: 100%;
-  }
-
-  .app-main__list .app-main__rows {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    padding-inline-end: 0.5rem;
   }
 
   /* Card open: the left column holds the map, then the search and the whole
@@ -421,10 +422,9 @@
 
   .app-main__map--with-list .app-main__search {
     position: sticky;
-    /* Up by the pane's focus-ring room (.app-main > section's padding-top),
-       so it sticks at the very top with nothing showing above it. Its own
-       padding keeps room for its focus ring. */
-    top: -0.25rem;
+    /* At the very top of the window while the list under the map scrolls.
+       Its own padding keeps room for its focus ring. */
+    top: 0;
     z-index: 2;
     background: var(--bg);
     padding-block: 0.5rem 0.25rem;

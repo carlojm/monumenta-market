@@ -1,0 +1,76 @@
+/* Busiest times (BusiestTimes.jsx): a week of small squares, days down
+   the side, every sixth hour along the top. */
+.busiest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.busiest__note,
+.busiest__line {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.busiest__line {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.busiest__wait {
+  block-size: 140px;
+}
+
+.busiest__grid {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  margin-inline: -2px;
+}
+
+.busiest__grid thead th {
+  block-size: 16px;
+  padding: 0;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: bottom;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* The day names' column. */
+.busiest__grid tr > :first-child {
+  inline-size: 2.5rem;
+}
+
+.busiest__grid tbody th {
+  padding: 0 4px 0 0;
+  font-weight: 400;
+  text-align: start;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.busiest__grid abbr {
+  text-decoration: none;
+}
+
+.busiest__grid tbody {
+  touch-action: none; /* a finger drags across the squares instead of scrolling */
+}
+
+.busiest__grid tbody td {
+  block-size: 12px;
+  padding: 0;
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--text) 5%, transparent);
+}
+
+.busiest__cell--on {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+}

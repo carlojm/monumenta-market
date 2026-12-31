@@ -44,8 +44,10 @@ test('zone filter: any guild zone, and "is none of"', async ({ browser }) => {
   await page.getByRole('menuitem', { name: 'Zone' }).click();
   const popup = page.locator('.filters__popup');
   await popup.getByRole('button', { name: 'Any guild zone' }).click();
+  await showAll(page);
   await expect(page.locator('.plot-card__open')).toHaveCount(24);
   await expect(page.locator('.filters__chip-label')).toHaveText('Zone: Any guild zone');
+  await page.locator('.filters__chip-label').click(); // Show more closed the popup
 
   await popup.getByRole('button', { name: 'Is none of' }).click();
   await showAll(page);
@@ -64,14 +66,13 @@ test('status filter: all of Active and Locked, and "is none of"', async ({ brows
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Status' }).click();
   const popup = page.locator('.filters__popup');
-  // Every card, past the first 40 when there are more.
+  // Every card, past the first batch when there are more.
   const allIds = async () => {
     await page.waitForTimeout(100);
-    const more = page.getByRole('button', { name: /^Show all \(\d+\)$/ });
-    if (await more.isVisible()) await more.click();
+    await showAll(page, { optional: true });
     return ids(page);
   };
-  // Show all is outside the popup, so it closes it.
+  // Show more is outside the popup, so it closes it.
   const reopen = async () => { if (!(await popup.isVisible())) await page.locator('.filters__chip-label').click(); };
   await expect(popup.getByRole('button')).toHaveText(['Is any of', 'Is all of', 'Is none of', '', 'Active', 'Inactive', 'WIP',
     'Unclear', 'Unlocked', 'Locked', 'Vacant', 'Not reported']);
@@ -107,7 +108,7 @@ test('the default sort is Last update: a page edit or a report, whichever is new
   await expect(sorts.nth(2)).toHaveText('Last status update');
   // Lines between the groups (12/24): by time, by visits, by name or place.
   await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(2);
-  await expect(sorts).toHaveText(['Last update', 'Last page edit', 'Last status update', 'Recent visits', 'Lifetime visits', 'Name',
+  await expect(sorts).toHaveText(['Last update', 'Last page edit', 'Last status update', '24h visitors', '30d visits', 'Lifetime visits', 'Name',
     'Zone and plot']);
   // Zone and plot says where each one is.
   await sorts.last().click();
@@ -149,17 +150,22 @@ test('cards: a guild\'s tag and shop name; a shop name over its owner; the owner
   await expectNoProblems(page);
 });
 
-test('Show all: the first 40, then the rest; focus carries on; a new search starts again', async ({ browser }) => {
+test('Show more: 15 rows of cards at a time; focus carries on; a new search starts again', async ({ browser }) => {
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/market');
   const rows = page.locator('.plot-card__open');
-  await expect(rows).toHaveCount(40);
-  const button = page.getByRole('button', { name: 'Show all (168)' });
+  await expect(rows.first()).toBeVisible();
+  const columns = await page.locator('.plot-cards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const batch = 15 * columns;
+  await expect(rows).toHaveCount(batch);
+  const button = page.getByRole('button', { name: `Show more (${168 - batch} left)` });
   await button.focus();
   await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(2 * batch);
+  await expect(rows.nth(batch), 'focus on the first new card').toBeFocused();
+  await showAll(page);
   await expect(rows).toHaveCount(168);
-  await expect(button, 'gone once everything shows').toHaveCount(0);
-  await expect(rows.nth(40), 'focus on the first new card').toBeFocused();
+  await expect(page.getByRole('button', { name: /^Show more/ }), 'gone once everything shows').toHaveCount(0);
 
   // Opening a card moves the list under the map; it stays whole there.
   const id = await rows.nth(100).getAttribute('data-plot-id');
@@ -171,6 +177,6 @@ test('Show all: the first 40, then the rest; focus carries on; a new search star
   await expect(page.locator(`.app-main__list .plot-card__open[data-plot-id="${id}"]`), 'focus back on its card').toBeFocused();
 
   await page.getByRole('textbox', { name: 'Search shops' }).fill('slime');
-  await expect(rows).toHaveCount(40);
+  await expect(rows).toHaveCount(batch);
   await expectNoProblems(page);
 });

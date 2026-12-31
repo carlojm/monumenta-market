@@ -6,6 +6,9 @@
 .stonk-plot-box {
   position: relative; /* for the sweep's cover, below */
   overflow: clip; /* the cover leaving to the right */
+  /* ...but the first date can reach into the card's padding, so it isn't
+     cut in half at the left edge (12/31). */
+  overflow-clip-margin: 20px;
   min-block-size: calc(260px + 96px + 28px);
 }
 
@@ -159,9 +162,12 @@
 .stonk-tip__row dd {
   margin: 0;
   text-align: right;
+  white-space: nowrap; /* "3 [har] 29.91" in hyper stays on one line */
 }
 
-.stonk-tip__row .stonks__unit {
+/* The unit column's sprite. One inside the number (the hyper part, 12/30)
+   stays inline, beside its figure. */
+.stonk-tip__row dd:last-child .stonks__unit {
   display: block;
   margin: 1px 0 0;
 }

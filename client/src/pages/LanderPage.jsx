@@ -235,18 +235,16 @@ function LanderComments() {
   );
 }
 
-// StonkCo (12/28): their price data, coming to the site. The chart gets a
-// wider column (--wide), with more to show than the other demos. "the
-// Stonks page" becomes a link once that page exists.
+// StonkCo (12/28): their price data on the site. The chart gets a wider
+// column (--wide), with more to show than the other demos. The way to the
+// Stonks page has a line of its own.
 function LanderStonks() {
   return (
     <m.section className="lander__section lander__section--demo lander__section--wide" aria-labelledby="lander-stonks-title" {...REVEAL}>
       <div className="lander__section-text">
         <h2 id="lander-stonks-title">StonkCo integration</h2>
-        <p>
-          TCL has been collecting price data for years, and now we can see it all in one place. Explore graphs on
-          the Stonks page.
-        </p>
+        <p>TCL has been collecting price data for years, and now we can see it all in one place.</p>
+        <p>Explore graphs on the <Link to="/stonks">Stonks page</Link>.</p>
       </div>
       <div className="lander__section-visual">
         <StonkChart />
@@ -376,12 +374,13 @@ function LanderPage() {
           image's bottom; wider screens put them in a row across the top. */}
       <header className="lander__header">
         <img className="lander__art" src={art} alt="Stylized screenshot from Market Island" width="480" height="480" />
-        {/* map: the market with the list and map side by side (12/29). */}
+        {/* market: the list and map side by side (12/29). Stonks replaced
+            account (12/30): the header's links are the site's pages. */}
         <nav className="lander__nav" aria-label="Main">
           <ul>
-            <li><Link to="/market" state={{ layout: 'both' }}>map</Link></li>
+            <li><Link to="/market" state={{ layout: 'both' }}>market</Link></li>
+            <li><Link to="/stonks">stonks</Link></li>
             <li><Link to="/about">info</Link></li>
-            <li><Link to="/account">account</Link></li>
           </ul>
         </nav>
         <p className="lander__lyric">{lyric}</p>

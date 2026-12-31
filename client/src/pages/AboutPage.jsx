@@ -114,6 +114,8 @@ function AboutPage() {
 
         <h3>Credits and Attribution</h3>
         <p>This is a fan project not affiliated with Team Monumenta, Mojang, or Minecraft.</p>
+        <p>Stonk page custom item sprites are created by the Monumenta resource pack team. Minecraft vanilla sprites are the property of Mojang Studios / Microsoft and are used here for fan purposes only.</p>
+        <p>Stonk data contributed by StonkCo's maintainers in [TCL].</p>
         <p>Thanks to beta testers: weekendtech, Endertective, YezXD, Caelesta, TennoClock, notxcarter, Luhein</p>
         <p>Elements of the landing page inspired by the beautiful <a href="https://insertcredit.com">Insert Credit</a> site and works by <a href="https://www.instagram.com/nohluhn/">Nohluhn</a>.</p>
         <p>Code written with AI assistance. No generative AI used. Designed and orchestrated by ME! carlo_m</p>

@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { rollIn } from '../lib/rollIn';
@@ -48,14 +48,16 @@ const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
 // A leaderboard card's numbers (12/24), in fixed-width columns so they line
 // up down the list: visitors in the period it's ranked by (labelled with the
-// period), the time spent then, and (Recent) today's visitors. `by`:
-// 'recent' or 'total'. Nothing for a plot nobody has visited (it's at the
-// bottom of the board).
+// period), the time spent then, and (30 days) the last 24 hours' visitors.
+// `by`: 'day', 'recent' or 'total'. Nothing for a plot nobody has visited
+// (it's at the bottom of the board).
 function VisitStats({ visits: v, by }) {
   if (!v) return null;
-  const stats = by === 'total'
-    ? [['All time', v.total], ['Time', shortDuration(v.total_seconds)]]
-    : [['30 days', v.recent], ['Time', shortDuration(v.recent_seconds)], ['Today', v.today]];
+  const stats = {
+    day: [['24h', v.day], ['Time', shortDuration(v.day_seconds)]],
+    recent: [['30 days', v.recent], ['Time', shortDuration(v.recent_seconds)], ['24h', v.day]],
+    total: [['All time', v.total], ['Time', shortDuration(v.total_seconds)]],
+  }[by];
   return (
     <dl className="plot-card__stats">
       {stats.map(([label, value]) => (
@@ -158,32 +160,50 @@ export const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet,
 // - either way, the shop's category tags and any tags found, marked;
 // - neither: no box.
 // `starred`: the starred plot ids (starred from the shop's page).
-// The first FIRST_CARDS, then a "Show all" button (12/23), so the footer
-// is in reach. `all` lives in App: on desktop, opening a card moves this list
-// under the map (a new copy), and it must stay open there.
-const FIRST_CARDS = 40;
+// The first BATCH_ROWS rows of cards, then "Show more" (12/31, was Show
+// all) for as many again each time: 15, 30 or 45 cards as the list has 1,
+// 2 or 3 columns. The count shown (`shownCount`) lives in App: on desktop,
+// opening a card moves this list under the map (a new copy, one column
+// wide), and it must keep every card shown there.
+const BATCH_ROWS = 15;
+const columnsOf = (list) => getComputedStyle(list).gridTemplateColumns.split(' ').length;
 
 // `board`: while sorted by a visit leaderboard, { by: 'recent' | 'total',
 // ranks: plot id -> place }; null otherwise.
 // `showPlace`: sorted by Zone and plot, so each card says where it is.
-function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
+function PlotCards({ rows, shownCount, onShowMore, searchResults, tagMatches, tagFiltering, starred, board, showPlace, onSelectPlot }) {
   const listRef = useRef(null);
-  // The list itself, for Show all's focus, and its roll-in (lib/rollIn.js).
+  // How many columns the cards are in (PlotCards.css), for the batch size.
+  const [columns, setColumns] = useState(1);
+  // The list itself, for Show more's focus, its columns (a ResizeObserver,
+  // as its width changes), and its roll-in (lib/rollIn.js). A layout switch
+  // (App) asks for the columns at once: its view transition pictures the
+  // new layout before the observer reports, and Both to List showed Both's
+  // 15 cards in 3 columns, then jumped to 45 as it ended.
   const attachList = useCallback((list) => {
     listRef.current = list;
     const stop = rollIn(list);
+    const measure = () => setColumns(columnsOf(list));
+    const measureNow = () => flushSync(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    document.addEventListener('layoutswitch', measureNow);
     return () => {
       stop();
+      observer.disconnect();
+      document.removeEventListener('layoutswitch', measureNow);
       listRef.current = null;
     };
   }, []);
-  const shown = all ? rows : rows.slice(0, FIRST_CARDS);
+  const batch = BATCH_ROWS * columns;
+  const shown = rows.slice(0, Math.max(shownCount, batch));
   // Focus moves to the first card that wasn't there before, so keyboard and
   // screen reader users carry on from where they were. flushSync draws the
-  // new cards first, so there's a button to focus.
-  const showAll = () => {
-    flushSync(onShowAll);
-    listRef.current?.children[FIRST_CARDS]?.querySelector('.plot-card__open')?.focus();
+  // new cards first, so there's a card to focus.
+  const showMore = () => {
+    const from = shown.length;
+    flushSync(() => onShowMore(from + batch));
+    listRef.current?.children[from]?.querySelector('.plot-card__open')?.focus();
   };
   return (
     <>
@@ -203,7 +223,7 @@ function PlotCards({ rows, all, onShowAll, searchResults, tagMatches, tagFilteri
         })}
       </ul>
       {shown.length < rows.length && (
-        <button type="button" className="plot-cards__all" onClick={showAll}>Show all ({rows.length})</button>
+        <button type="button" className="plot-cards__all" onClick={showMore}>Show more ({rows.length - shown.length} left)</button>
       )}
     </>
   );

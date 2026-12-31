@@ -15,7 +15,8 @@ import { startVerifyServer } from './lib/verifyServer.js';
 import { scheduleBackups } from './lib/backup.js';
 import { mapImage, scheduleMapImage } from './lib/dynmapMap.js';
 import { NAME, boostLivePlayers, refreshLivePlayers, faceOf, livePlayers, startLivePlayers } from './lib/livePlayers.js';
-import { startPlotVisits, visitsByPlot } from './lib/plotVisits.js';
+import { startPlotVisits } from './lib/plotVisits.js';
+import { plotTraffic } from './lib/traffic.js';
 import { loadAccount } from './lib/auth.js';
 import { ACCURACY_COLUMNS, NOT_OUTDATED, VOTER_COLUMN, VOTES, forViewer } from './lib/comments.js';
 import { imagesForShop, scheduleImageCleanup } from './lib/images.js';
@@ -36,6 +37,7 @@ import revisionRoutes from './routes/revisions.js';
 import motdRoutes from './routes/motd.js';
 import problemRoutes from './routes/problems.js';
 import stonkRoutes from './routes/stonks.js';
+import trafficRoutes from './routes/traffic.js';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
 import imageRoutes from './routes/images.js';
@@ -99,6 +101,7 @@ app.use('/api', imageRoutes); // shop images: upload and review
 app.use('/api', motdRoutes); // a shop's MOTD (7.31)
 app.use('/api', problemRoutes); // Report a problem (12/23)
 app.use('/api', stonkRoutes); // StonkCo's price charts (12/29)
+app.use('/api', trafficRoutes); // the Traffic tab's visit numbers (12/31)
 // The tests' stand-in for the image host (lib/imageStore.js).
 if (TEST_MODE) app.use('/test-uploads', express.static(TEST_UPLOADS));
 
@@ -233,7 +236,7 @@ app.get('/api/plots', (req, res) => {
     ORDER BY p.id
   `).all();
   const shopTags = tagsByShop(); // one query for every shop's tags
-  const visits = visitsByPlot(); // foot traffic (12/23)
+  const visits = plotTraffic(); // foot traffic (12/23; from the visit history since 12/31)
 
   res.json(rows.map((r) => ({
     id: r.id,
@@ -241,7 +244,7 @@ app.get('/api/plots', (req, res) => {
     x: r.x,
     z: r.z,
     is_guild: !!r.is_guild,
-    visits: visits.get(r.id) ?? null, // {today, recent, total, recent_seconds, total_seconds}, without owners
+    visits: visits.get(r.id) ?? null, // {day, day_seconds, recent, recent_seconds, total, total_seconds}, without owners
     shop: r.shop_id ? {
       id: r.shop_id,
       ...Object.fromEntries(SHOP_FIELDS.map((f) => [f, r[f]])),
@@ -594,7 +597,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
 });
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  // Works out every finished day's traffic once, now, so the first visitor's
+  // page doesn't wait for it (lib/traffic.js keeps those days).
+  setTimeout(() => plotTraffic(), 0);
+});
 
 // The fake Minecraft server for account verification runs in this same
 // process, so it shares the database. Set VERIFY_PORT (e.g. 25565) to enable.

@@ -38,9 +38,13 @@ test('desktop: Both by default; List hides the map; Map hides the list', async (
   const rows = await page.locator('.app-main__rows').boundingBox();
   expect(search.width, 'the search keeps its width').toBeLessThan(rows.width * 0.75);
 
+  // Map opens on Traffic; Map only has the settings beside the map.
   await pick(page, 'Map');
+  await expect(page).toHaveURL(/\/traffic$/);
   await expect(page.locator('.app-main__rows')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Shops' }), 'the list\'s tabs go with it').toHaveCount(0);
+  await page.getByRole('link', { name: 'Map only' }).click();
+  await expect(page).toHaveURL(/\/market$/);
   await expect(page.getByRole('region', { name: 'Map settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Map options' }), 'no fold-out: the settings are open').toHaveCount(0);
   await expectNoProblems(page);
@@ -78,6 +82,7 @@ test('Map: a card opens under the settings; the map and settings stay put', asyn
   const page = await pageAs(browser, server, null, DESKTOP);
   await page.goto('/market');
   await pick(page, 'Map');
+  await page.getByRole('link', { name: 'Map only' }).click();
   const map = page.locator('.market-map');
   const settings = page.getByRole('region', { name: 'Map settings' });
   const before = [await boxOf(map), await boxOf(settings)];
@@ -100,6 +105,7 @@ test('a setting changed in Map shows in Both too', async ({ browser }) => {
   await page.goto('/market');
   await expect(page.locator('.market-map__plot').first()).toBeVisible();
   await pick(page, 'Map');
+  await page.getByRole('link', { name: 'Map only' }).click();
   await page.getByRole('region', { name: 'Map settings' }).getByRole('button', { name: 'Plot overlay' }).click();
   await expect(page.locator('.market-map__plot')).toHaveCount(0);
 
@@ -109,7 +115,7 @@ test('a setting changed in Map shows in Both too', async ({ browser }) => {
   await expectNoProblems(page);
 });
 
-test('phones: the switch never moves; the tabs stay with the list; the settings sit under the map', async ({ browser }) => {
+test('phones: the switch never moves; the tabs stay with the list; Traffic | Map only and the settings sit under it in Map', async ({ browser }) => {
   const page = await pageAs(browser, server, null, PHONE);
   await page.goto('/market');
   await expect(page.locator('.plot-card__open').first()).toBeVisible();
@@ -128,7 +134,12 @@ test('phones: the switch never moves; the tabs stay with the list; the settings 
 
   await pick(page, 'Map');
   expect(await boxOf(group), 'the switch stays put in Map').toEqual(at);
-  await expect(tabs).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Shops' }), "the list's tabs go with it").toHaveCount(0);
+  // Traffic | Map only in their place, under the layout switch (12/31).
+  const mapTabsBox = await tabs.boundingBox();
+  expect(mapTabsBox.y, 'Traffic | Map only sit under the layout switch').toBeGreaterThan(at.y + 20);
+  await tabs.getByRole('link', { name: 'Map only' }).click();
+  expect(await boxOf(group), 'the switch stays put in Map only').toEqual(at);
   const mapBox = await page.locator('.market-map').boundingBox();
   const settingsBox = await page.getByRole('region', { name: 'Map settings' }).boundingBox();
   expect(settingsBox.y, 'the settings are under the map').toBeGreaterThan(mapBox.y + mapBox.height);
@@ -159,9 +170,30 @@ test('with motion on: the cards roll in and end up shown; the switch still lands
   // The switch morphs (View Transitions) and still lands on the new layout.
   await pick(page, 'Map');
   await expect(page.locator('.app-main__rows')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Map settings' })).toBeVisible();
+  await expect(page.locator('.traffic-chart'), 'on Traffic').toBeVisible();
   await pick(page, 'List');
   await expect(page.locator('.market-map')).toHaveCount(0);
   await expect.poll(() => cards.nth(0).evaluate((li) => getComputedStyle(li).opacity), 'cards shown again').toBe('1');
+  await expectNoProblems(page);
+});
+
+test("Both to List: the switch's after picture already has List's cards, so the list doesn't shrink mid-animation", async ({ browser }) => {
+  const page = await pageAs(browser, server, null, DESKTOP);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/market');
+  await pick(page, 'Both');
+  const cards = page.locator('.app-main__rows .plot-cards > li');
+  await expect(cards, "Both: one column's batch").toHaveCount(15);
+  // How many cards there are when the View Transition takes its picture.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => start(() => {
+      update();
+      window.atPicture = document.querySelectorAll('.app-main__rows .plot-cards > li').length;
+    });
+  });
+  await pick(page, 'List');
+  await expect(cards, "List: three columns' batch").toHaveCount(45);
+  expect(await page.evaluate(() => window.atPicture)).toBe(45);
   await expectNoProblems(page);
 });

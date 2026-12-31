@@ -11,10 +11,62 @@
   margin: 0;
 }
 
-.stonks__intro p {
+.stonks__intro {
   max-width: 70ch;
-  margin: 8px 0 24px;
+  margin-block-end: 24px;
+}
+
+.stonks__intro p {
+  margin: 8px 0 16px;
   line-height: 1.6;
+}
+
+/* The two notes (1/1), folded away under hairlines (.fold, index.css: the
+   chevron and colours). */
+.stonks__notes {
+  border-block: 1px solid var(--border);
+}
+
+.stonks__note + .stonks__note {
+  border-block-start: 1px solid var(--border);
+}
+
+.stonks__note summary {
+  padding-block: 10px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.stonks__note ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 14px 24px; /* lined up with the title's words */
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.stonks__note li::marker {
+  color: var(--copper);
+}
+
+/* Opening slides down where the browser can animate to "auto"; elsewhere
+   it just opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .stonks__note {
+    interpolate-size: allow-keywords;
+  }
+
+  .stonks__note::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+
+  .stonks__note[open]::details-content {
+    block-size: auto;
+  }
 }
 
 .stonks__muted {
@@ -29,7 +81,7 @@
 
 @media (min-width: 900px) {
   .stonks__layout {
-    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
   }
 }
 
@@ -81,8 +133,11 @@
 
 /* An amount that switches to hyper when tapped (StonkAmount.jsx): plain
    text with a dotted underline, so it reads as something to press. */
+/* One grid cell: while switching, the outgoing figure sits on top of the
+   incoming one instead of beside it (StonkAmount.jsx). */
 .stonk-amount {
-  display: inline-block;
+  display: inline-grid;
+  justify-items: start;
   padding: 0;
   border: 0;
   background: none;
@@ -95,7 +150,7 @@
 /* The underline is drawn as a background: a text underline wouldn't reach
    into this inline-block, and this one runs under the sprites too. */
 .stonk-amount__value {
-  display: inline-block;
+  grid-area: 1 / 1;
   padding-bottom: 1px;
   /* 2px dashes with 2px gaps: a dotted border's 1px dots read as a solid line */
   background: linear-gradient(to right, var(--text-muted) 50%, transparent 0) left bottom / 4px 1px repeat-x;
@@ -119,7 +174,15 @@
   block-size: 24px;
 }
 
-.stonks__head a {
+/* Search the directory: a quiet link, like the Traffic card's, muted and
+   white on hover. */
+.stonks__directory,
+.stonks__directory:visited {
+  color: var(--text-muted);
+}
+
+.stonks__directory:hover {
+  color: var(--text);
 }
 
 /* A row of figures, each with a small muted label over it. */
@@ -187,15 +250,15 @@
     flex-basis: 100%;
   }
 
-  .stonks__options .stonks__toggle {
+  .stonks__options .chart-toggle {
     display: flex;
   }
 
-  .stonks__option .stonks__toggle {
+  .stonks__option .chart-toggle {
     flex: 1;
   }
 
-  .stonks__options .stonks__toggle button {
+  .stonks__options .chart-toggle button {
     flex: 1; /* sharing the row, but never narrower than their words */
     padding: 0 6px; /* six ranges fit a 320px phone */
   }
@@ -273,64 +336,6 @@
   }
 }
 
-/* Joined buttons in one outline, like LayoutSwitch.css. */
-.stonks__toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-}
-
-.stonks__toggle button {
-  min-block-size: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: calc(var(--radius-control) - 2px);
-  background: none;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  touch-action: manipulation;
-}
-
-.stonks__toggle button:hover:not(:disabled) {
-  color: var(--text);
-}
-
-.stonks__toggle button {
-  position: relative;
-}
-
-.stonks__toggle button[aria-pressed='true'] {
-  color: var(--text);
-  font-weight: 500;
-}
-
-/* The pressed background, its own element so it can slide (Toggle). */
-.stonks__toggle-pill {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--code-bg);
-}
-
-.stonks__toggle-text {
-  position: relative;
-}
-
-.stonks__toggle button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-@media (pointer: coarse) {
-  .stonks__toggle button {
-    min-block-size: var(--tap-target);
-  }
-}
-
 .stonks__empty {
   display: grid;
   place-items: center;
@@ -375,21 +380,86 @@
   background: var(--copper);
 }
 
-/* --- The item list. On desktop it scrolls on its own, beside the chart. */
+/* --- The item list (1/1): a card like the chart's, beside it on desktop,
+   as tall as it is (contain: size leaves the list's own height out of the
+   row's, so the chart sets it and the list stretches to it), its items
+   scrolling inside. Under the chart on phones, as long as its category. */
 .stonks__picker {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--sheet-bg);
 }
 
 @media (min-width: 900px) {
-  .stonks__picker {
-    position: sticky;
-    top: 1rem;
-    max-block-size: calc(100dvh - 2rem);
-    overflow-y: auto;
-    padding-inline-end: 0.25rem;
+  .stonks__layout {
+    align-items: stretch;
   }
+
+  .stonks__picker {
+    contain: size;
+  }
+
+  .stonks__list {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    margin-inline-end: -8px; /* the scrollbar in the card's padding */
+    padding-inline-end: 4px;
+  }
+}
+
+/* The categories: small outlined buttons that wrap, the picked one filled,
+   like the map settings' toggles. */
+.stonks__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stonks__groups button {
+  min-block-size: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-chip);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.stonks__groups button:hover {
+  color: var(--text);
+}
+
+.stonks__groups button[aria-pressed='true'] {
+  background: var(--code-bg);
+  color: var(--text);
+}
+
+.stonks__groups button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .stonks__groups button {
+    min-block-size: 36px;
+  }
+}
+
+.stonks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stonks__none {
+  margin: 0;
+  padding: 8px;
 }
 
 .stonks__search {
