@@ -16,6 +16,7 @@ import { NO_TRAFFIC, heatColors, trafficListResource, trafficMatches } from './l
 import { setMapSetting, useMapSettings } from './lib/mapSettings';
 import LayoutSwitch from './components/LayoutSwitch';
 import { LAYOUTS, readLayout, saveLayout } from './lib/layout';
+import { readSearchLink, tagIdsFor, writeSearchLink } from './lib/searchLink';
 import { ALL_KINDS } from './lib/feed';
 import { FilterButton, FilterChips } from './components/Filters';
 import { filterMatches, filterPlots, hasChoices, isActive, newFilter } from './lib/filters';
@@ -45,9 +46,12 @@ function App() {
   // slow computer doesn't redo the whole list and map for every letter.
   // Emptying the box applies at once.
   // A search handed over by the lander's search bar (12/28) arrives in the
-  // navigation state and starts both, so the results show right away.
+  // navigation state and starts both, so the results show right away. So
+  // does a search link's (1/1, lib/searchLink.js: ?q=, ?tag=, read once as
+  // the market opens).
   const location = useLocation();
-  const handedSearch = location.state?.search ?? '';
+  const [link] = useState(() => readSearchLink(location.search));
+  const handedSearch = location.state?.search ?? link.q;
   const [query, setQuery] = useState(handedSearch);
   const [searchText, setSearchText] = useState(handedSearch);
   const [pickedSort, setPickedSort] = useState(null); // the sort the player picked (see `sort`)
@@ -96,7 +100,8 @@ function App() {
   // browser (the state initializer), saved again on each pick. A lander
   // link can pick one for this visit (the navigation state, like its
   // search); that isn't saved, so the player's own pick stays.
-  const [pickedLayout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : readLayout()));
+  // A link's layout is for this visit; a pick from the switch is saved.
+  const [pickedLayout, setLayout] = useState(() => (LAYOUTS.includes(location.state?.layout) ? location.state.layout : link.layout ?? readLayout()));
   // Traffic only shows in Map, so its address opens Map (not saved).
   const layout = trafficView ? 'map' : pickedLayout;
   // The switch morphs (12/29): the browser's View Transitions take a
@@ -115,7 +120,7 @@ function App() {
       }
       if (trafficView && next !== 'map') {
         setSwitchingTo('market');
-        navigate('/market');
+        navigate('/market'); // the search joins the address there (keepAddress)
       }
     };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
@@ -148,7 +153,7 @@ function App() {
     });
     return undefined;
   }, [plotId, fromApp, navigate, feedView, trafficView, trafficPlace]);
-  const closePlot = () => (fromApp ? navigate(-1) : navigate(feedView ? '/new' : '/market', { replace: true }));
+  const closePlot = () => (fromApp ? navigate(-1) : navigate(listLink(feedView ? '/new' : '/market'), { replace: true }));
 
   // Desktop: the card replaces the list, so show the card from its top (up
   // to where its column starts, if the page was scrolled past it) and put
@@ -181,6 +186,14 @@ function App() {
   // Filters hide plots from the list; search then ranks and dims what's left.
   // The map dims everything outside both.
   const [filters, setFilters] = useState([]);
+  // A search link's tags wait for the tag list, then become a Tags filter
+  // ("adjusting state while rendering", no effect).
+  const [linkTags, setLinkTags] = useState(link.tags.length ? link.tags : null);
+  if (linkTags && catalog) {
+    const tagIds = tagIdsFor(linkTags, catalog);
+    setLinkTags(null);
+    if (tagIds.length) setFilters([{ ...newFilter('tags'), mode: link.match, tagIds }]);
+  }
   const [openFilterId, setOpenFilterId] = useState(null);
   const filterButton = useRef(null); // where focus goes when the last filter chip goes
   const addFilter = (type) => {
@@ -201,6 +214,26 @@ function App() {
   const zones = useMemo(() => [...new Set(plots.map((p) => p.zone))].sort((a, b) => a.localeCompare(b)), [plots]);
   const updateFilter = (filter) => setFilters((list) => list.map((f) => (f.id === filter.id ? filter : f)));
   const removeFilter = useCallback((id) => setFilters((list) => list.filter((f) => f.id !== id)), []);
+  // The address follows the search (1/1, lib/searchLink.js), so copying it
+  // shares the same results: worked out here from the search as applied
+  // (after typing pauses) and the filters, and put in place by `keepAddress`
+  // on <main>, a ref callback that runs again whenever it changes. It
+  // replaces the history entry (Back is untouched), only on Shops and
+  // What's new; a shop's card keeps its own plain address. null while a
+  // link's tags wait for the tag list, so they aren't dropped meanwhile.
+  const linkSearch = linkTags ? null : writeSearchLink(searchText, filters, catalog);
+  const onList = location.pathname === '/market' || location.pathname === '/new';
+  // Just after the commit (a microtask): on the market's first one, React
+  // Router isn't ready for navigate() until App's own layout effects have
+  // run, which is after this ref.
+  const keepAddress = useCallback((el) => {
+    if (!el || linkSearch === null || !onList || location.search === linkSearch) return;
+    queueMicrotask(() => {
+      if (el.isConnected) navigate({ search: linkSearch }, { replace: true, state: location.state });
+    });
+  }, [linkSearch, onList, location.search, location.state, navigate]);
+  // Where Shops, What's new and the layout switch go: the search comes along.
+  const listLink = (pathname) => ({ pathname, search: linkSearch ?? '' });
   const filtering = filters.some(isActive);
   // Starred shops (this browser): pinned to the top, and the "Only starred" filter.
   const starred = useFavorites();
@@ -274,15 +307,15 @@ function App() {
   // the layout switch is alone at the top and never moves.
   const tabs = (
     <nav className="view-switch" aria-label="View">
-      <Link to="/market" className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
-      <Link to="/new" className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
+      <Link to={listLink('/market')} className="view-switch__link" aria-current={feedView ? undefined : 'page'}>Shops</Link>
+      <Link to={listLink('/new')} className="view-switch__link" aria-current={feedView ? 'page' : undefined}>What&apos;s new</Link>
     </nav>
   );
   // Traffic | Map only (12/31): the Map layout's own switch, in the same place.
   const mapTabs = (
     <nav className="view-switch" aria-label="View">
       <Link to="/traffic" className="view-switch__link" aria-current={trafficView ? 'page' : undefined}>Traffic</Link>
-      <Link to="/market" className="view-switch__link" aria-current={trafficView ? undefined : 'page'}>Map only</Link>
+      <Link to={listLink('/market')} className="view-switch__link" aria-current={trafficView ? undefined : 'page'}>Map only</Link>
     </nav>
   );
   const list = (
@@ -350,7 +383,7 @@ function App() {
       <div className="app">
         <PageTitle name={selectedPlot ? displayName(selectedPlot.shop) : feedView ? "What's new" : trafficView ? 'Traffic' : 'Market'} />
         <Navbar />
-        <main className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
+        <main ref={keepAddress} className={`app-main${hasLeft && hasRight ? '' : ' app-main--single'}`} data-layout={layout}>
           <div className="app-main__top">
             {error && <p className="app-error">{error}</p>}
             <div className="app-main__bar">

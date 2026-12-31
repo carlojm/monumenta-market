@@ -38,6 +38,10 @@ import motdRoutes from './routes/motd.js';
 import problemRoutes from './routes/problems.js';
 import stonkRoutes from './routes/stonks.js';
 import trafficRoutes from './routes/traffic.js';
+import { listItems } from './lib/stonks.js';
+import { pageMeta, withMeta } from './og/pages.js';
+import { OPTION_KEYS, stonkImage } from './og/stonks.js';
+import fs from 'node:fs';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
 import imageRoutes from './routes/images.js';
@@ -566,13 +570,40 @@ app.post('/api/admin/comments/:id/restore', requireModerator, (req, res) => {
 // catch-all below would answer it with the HTML page.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
+// --- Link preview images (1/1, og/): drawn on request, nothing stored.
+// The last few are kept in memory for a burst (a link posted in a busy
+// channel); a new day's trades make new ones. Chat apps and browsers may
+// keep each for a day: its address changes with the data (og/pages.js). ---
+const previews = new Map();
+const PREVIEWS_KEPT = 40;
+app.get('/og/stonks/:file', limits.previewImages, async (req, res) => {
+  const name = req.params.file.replace(/\.png$/, '');
+  const options = Object.fromEntries(OPTION_KEYS.filter((k) => typeof req.query[k] === 'string').map((k) => [k, req.query[k]]));
+  const key = `${listItems().as_of}|${name}|${JSON.stringify(options)}`;
+  let png = previews.get(key);
+  if (!png) {
+    png = await stonkImage(name, options);
+    if (!png) return res.status(404).json({ error: 'No such item.' });
+    previews.set(key, png);
+    if (previews.size > PREVIEWS_KEPT) previews.delete(previews.keys().next().value);
+  }
+  res.set('Cache-Control', 'public, max-age=86400').type('png').send(png);
+});
+
 // --- Serve the React build: in production from dist/ (npm run build:ui),
-// and for the browser tests from the build they made (CLIENT_DIST) ---
+// and for the browser tests from the build they made (CLIENT_DIST). A page
+// with its own link preview (og/pages.js) gets its tags filled in. ---
 const clientDist = process.env.NODE_ENV === 'production' ? path.join(__dirname, 'dist') : TEST_MODE && process.env.CLIENT_DIST;
 if (clientDist) {
   app.use(express.static(clientDist));
+  let indexHtml = null; // read on first use: the build may land after startup
   // Express 5 needs a named wildcard; a bare '*' throws at startup.
-  app.get('/{*splat}', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  app.get('/{*splat}', (req, res) => {
+    const meta = pageMeta(req.path, req.query, `${req.protocol}://${req.get('host')}`);
+    if (!meta) return res.sendFile(path.join(clientDist, 'index.html'));
+    indexHtml ??= fs.readFileSync(path.join(clientDist, 'index.html'), 'utf8');
+    res.type('html').send(withMeta(indexHtml, meta));
+  });
 }
 
 // Errors from any route or middleware end up here (Express 5 also catches
