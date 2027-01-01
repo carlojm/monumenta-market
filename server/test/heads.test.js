@@ -240,6 +240,11 @@ test('a new shop gets its owner\'s head once the save goes through', async () =>
   const rev = lastRevision(plot);
   assert.equal(rev.summary, 'Player head added');
   assert.equal(rev.author_id, null, 'by the site');
+  // History and What's new say "Lofy", not "A deleted account" (1/1).
+  const { changes } = (await as(null).get(`/api/plots/${plot}/history`)).body;
+  const head = changes.find((c) => c.summary === 'Player head added');
+  assert.equal(head.automatic, true);
+  assert.equal(changes.find((c) => c.action === 'open').automatic, false, 'a person\'s change');
 });
 
 // 12/21: the head that follows a new shop doesn't stop it being undone; a

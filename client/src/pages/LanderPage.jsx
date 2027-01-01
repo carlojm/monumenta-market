@@ -125,7 +125,7 @@ function LanderMap() {
   return (
     <m.section className="lander__section" aria-labelledby="lander-map-title" {...REVEAL}>
       <div className="lander__section-text">
-        <h2 id="lander-map-title">Every plot on the island</h2>
+        <h2 id="lander-map-title">Every shop on the island</h2>
         <p>
           {plots.length > 0 && `There are ${plots.length} plots and ${active} of them are currently active. `}
           Use this site to record and look up information about every shop!

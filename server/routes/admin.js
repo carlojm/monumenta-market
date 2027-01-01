@@ -3,6 +3,7 @@
 // Admin-only account management, mounted at /api/admin.
 //   GET /accounts?q=&offset=     newest first, 50 per page; q matches name or UUID
 //   PUT /accounts/:id/role {role} 'player' | 'moderator' (admins come from .env)
+//   PUT /accounts/:id/supporter {supporter} true | false (lib/supporters.js)
 //   PUT /accounts/:id/ban {reason?, delete_comments?}   ban (logs them out everywhere)
 //   DELETE /accounts/:id/ban    unban
 //   GET /modlog?kind=&q=&offset= staff actions, comments and page revisions, newest first (moderators too)
@@ -12,12 +13,15 @@
 //   POST /heads/check            check every player shop's head with Mojang, in the background (7.35); 409 if running
 //   GET /map-image               the Dynmap image job's progress and the current image: {job, image}
 //   POST /map-image/refresh      fetch the Dynmap tiles now, in the background (12/23); 409 if running
+//   GET /comments/old            comments over a year old on open shops, not yet outdated: {comments} (1/1)
+//   POST /comments/outdated {ids} an outdated vote from the admin on each of those; {marked}
 
 import express from 'express';
 import db from '../db/init.js';
 import { endAllSessions, roleOf } from '../lib/auth.js';
 import { requireAdmin, requireModerator } from '../middleware/adminAuth.js';
 import { logModAction } from '../lib/modlog.js';
+import { NOT_OUTDATED } from '../lib/comments.js';
 import { undoCheck } from '../lib/revisions.js';
 import { headJob, startHeadJob } from '../lib/heads.js';
 import { mapImage, mapJob, startMapJob } from '../lib/dynmapMap.js';
@@ -29,7 +33,7 @@ const router = express.Router();
 const PAGE = 50;
 // Only these columns ever leave the server (never password_hash).
 const ACCOUNT_COLUMNS = `
-  a.id, a.uuid, a.name, a.role, a.created_at, a.banned_at, a.ban_reason,
+  a.id, a.uuid, a.name, a.role, a.supporter, a.created_at, a.banned_at, a.ban_reason,
   (SELECT COUNT(*) FROM comments c WHERE c.account_id = a.id AND c.is_system = 0 AND c.deleted_at IS NULL) AS comment_count
 `;
 const searchAccounts = db.prepare(`
@@ -41,7 +45,7 @@ const searchAccounts = db.prepare(`
 `);
 
 // The role shown is the effective one, so admins from .env show as 'admin'.
-const withRole = (a) => ({ ...a, role: roleOf(a) });
+const withRole = (a) => ({ ...a, role: roleOf(a), supporter: !!a.supporter });
 
 router.get('/accounts', requireAdmin, (req, res) => {
   const q = String(req.query.q ?? '').trim();
@@ -69,6 +73,23 @@ router.put('/accounts/:id/role', requireAdmin, (req, res) => {
     logModAction(req, 'account.role', `account:${account.id}`,
       role === 'moderator' ? `Made ${account.name} a moderator` : `Removed moderator from ${account.name}`,
       { data: { from: account.role, to: role } });
+  }
+  res.json(withRole(getAccount.get(account.id)));
+});
+
+// Supporter (1/1): someone who donated and asked to be shown. Their shops
+// sparkle and their name gets "(Lofy Supporter)" (lib/supporters.js).
+router.put('/accounts/:id/supporter', requireAdmin, (req, res) => {
+  const { supporter } = req.body;
+  if (typeof supporter !== 'boolean') return res.status(400).json({ error: 'supporter must be true or false' });
+  const account = getAccount.get(req.params.id);
+  if (!account) return res.status(404).json({ error: 'Account not found' });
+
+  db.prepare('UPDATE accounts SET supporter = ? WHERE id = ?').run(supporter ? 1 : 0, account.id);
+  if (supporter !== !!account.supporter) {
+    logModAction(req, 'account.supporter', `account:${account.id}`,
+      supporter ? `Made ${account.name} a supporter` : `Removed supporter from ${account.name}`,
+      { data: { to: supporter } });
   }
   res.json(withRole(getAccount.get(account.id)));
 });
@@ -214,6 +235,11 @@ function accountUndo(entry, data, viewer) {
     if (account.banned_at) return { done: 'Banned again since' };
     return { ready: { label: 'Ban again', method: 'PUT', url: `/api/admin/accounts/${id}/ban`, body: {}, question: `Ban ${account.name} again?` } };
   }
+  if (entry.action === 'account.supporter') {
+    if (!!account.supporter !== data?.to) return { problem: 'It has changed since.' };
+    return { ready: { label: 'Undo', method: 'PUT', url: `/api/admin/accounts/${id}/supporter`, body: { supporter: !data.to },
+      question: data.to ? `Remove supporter from ${account.name}?` : `Make ${account.name} a supporter again?` } };
+  }
   if (entry.action === 'account.role') {
     if (!data?.to) return { problem: 'This entry is from before undo, so change the role in Accounts instead.' };
     if (account.role !== data.to) return { problem: 'Their role has changed since.' };
@@ -281,6 +307,41 @@ router.post('/map-image/refresh', requireAdmin, (req, res) => {
   const job = startMapJob();
   if (!job) return res.status(409).json({ error: 'The map image is already being made.' });
   res.status(202).json({ job });
+});
+
+// --- Old comments (1/1) ---
+// Comments from before a year ago, marked outdated in one go: an outdated
+// vote from the admin on each, the same as pressing the button by hand, so
+// each can still be taken back on its page. Only player comments on open
+// shops (closed shops' comments aren't shown) that aren't outdated already.
+const OLD = `c.is_system = 0 AND c.deleted_at IS NULL AND s.closed_at IS NULL
+  AND c.created_at < datetime('now', '-1 year') AND ${NOT_OUTDATED}`;
+const oldComments = db.prepare(`
+  SELECT c.id, c.body, c.created_at, COALESCE(a.name, c.author, 'Anonymous') AS author,
+    s.plot_id, s.owner, s.shop_name, s.guild_name
+  FROM comments c JOIN shops s ON s.id = c.shop_id LEFT JOIN accounts a ON a.id = c.account_id
+  WHERE ${OLD} ORDER BY c.created_at, c.id
+`);
+const isOld = db.prepare(`SELECT 1 FROM comments c JOIN shops s ON s.id = c.shop_id WHERE c.id = ? AND ${OLD}`).pluck();
+const voteOutdated = db.prepare("INSERT INTO comment_votes (comment_id, account_id, vote) VALUES (?, ?, 'outdated')");
+const MAX_OUTDATED = 2000;
+
+router.get('/comments/old', requireAdmin, (req, res) => res.json({ comments: oldComments.all() }));
+
+router.post('/comments/outdated', requireAdmin, (req, res) => {
+  const { ids } = req.body ?? {};
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_OUTDATED || !ids.every(Number.isInteger)) {
+    return res.status(400).json({ error: `ids must be a list of 1 to ${MAX_OUTDATED} comment ids` });
+  }
+  const marked = db.transaction(() => {
+    const todo = [...new Set(ids)].filter((id) => isOld.get(id)); // skips any changed since the list loaded
+    for (const id of todo) voteOutdated.run(id, req.account?.id ?? null);
+    if (todo.length) {
+      logModAction(req, 'comment.outdated', null, `Marked ${todo.length} old comments as outdated`, { data: { ids: todo } });
+    }
+    return todo.length;
+  })();
+  res.json({ marked });
 });
 
 export default router;

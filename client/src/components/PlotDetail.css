@@ -315,6 +315,17 @@ dialog.plot-detail__dialog:focus {
   margin: -3rem -3px 0.5rem; /* the pictures, not their rings, line up with the text */
 }
 
+/* A supporter's icon (Sparkles.jsx): the host keeps the icon's own box. */
+.plot-detail__icon-host {
+  display: block;
+  flex: none;
+}
+
+/* "(Lofy Supporter)" beside the owner, in the sky fade's current color. */
+.plot-detail__supporter {
+  color: var(--sky);
+}
+
 .plot-detail__shop-icon {
   display: block;
   inline-size: 4rem;

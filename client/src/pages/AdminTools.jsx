@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { adminFetch } from '../lib/adminAuth';
 import AdminAutoTag from './AdminAutoTag';
+import AdminOldComments from './AdminOldComments';
 import { timeAgo } from '../lib/reports';
 
 const POLL_MS = 1000;
@@ -181,6 +182,7 @@ function MapImage() {
 // Admin → Tools (admins only): jobs that change many shops at once.
 function AdminTools() {
   const [autoTagOpen, setAutoTagOpen] = useState(false); // only load it when opened
+  const [oldOpen, setOldOpen] = useState(false); // the same
   return (
     <div className="admin-tools">
       <PlayerHeads />
@@ -188,6 +190,10 @@ function AdminTools() {
       <details className="admin-tags__groups" onToggle={(e) => setAutoTagOpen(e.currentTarget.open)}>
         <summary>Auto-tag shops from their descriptions</summary>
         {autoTagOpen && <AdminAutoTag />}
+      </details>
+      <details className="admin-tags__groups" onToggle={(e) => setOldOpen(e.currentTarget.open)}>
+        <summary>Mark old comments as outdated</summary>
+        {oldOpen && <AdminOldComments />}
       </details>
     </div>
   );

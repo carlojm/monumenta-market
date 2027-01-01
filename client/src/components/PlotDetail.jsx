@@ -8,6 +8,7 @@ import TagChips from './TagChips';
 import PendingEdits from './PendingEdits';
 import ShopEditForm from './ShopEditForm';
 import ShopHistory from './ShopHistory';
+import Sparkles, { SparkleBurst } from './Sparkles';
 import StatusLabel from './StatusLabel';
 import ShopMotd from './ShopMotd';
 import StarButton from './StarButton';
@@ -37,6 +38,14 @@ const ACCURACY_LABELS = { accurate: 'Accurate', outdated: 'Outdated' };
 
 // One comment. With `interactive` (the current shop's comments), logged-in
 // players can vote on its accuracy, and delete it if it's theirs.
+// The icon and mini-map row over the banner's edge; a burst area for a
+// supporter (Sparkles.jsx).
+function Badges({ burst, children }) {
+  return burst
+    ? <SparkleBurst className="plot-detail__badges">{children}</SparkleBurst>
+    : <div className="plot-detail__badges">{children}</div>;
+}
+
 function CommentItem({ comment: c, interactive, onDeleted }) {
   const { account } = useAccount();
   // `mine`: the latest vote is this player's, so tapping it again takes it back.
@@ -99,9 +108,12 @@ function CommentItem({ comment: c, interactive, onDeleted }) {
         </span>
       ) : c.verified ? (
         // Linked accounts stand out by brightness rather than an icon.
-        <strong className="plot-detail__author plot-detail__author--linked" title="Linked Minecraft account">
-          {c.author}
-        </strong>
+        <>
+          <strong className="plot-detail__author plot-detail__author--linked" title="Linked Minecraft account">
+            {c.author}
+          </strong>
+          {!!c.author_supporter && <>{' '}<span className="plot-detail__supporter">(Lofy Supporter)</span></>}
+        </>
       ) : (
         <strong className={`plot-detail__author${c.author ? '' : ' plot-detail__author--anonymous'}`}>
           {c.author || 'Anonymous'}
@@ -815,17 +827,28 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
         {/* Over the banner's bottom edge: the shop's icon and the mini-map
             beside it (12/22: on desktop too). */}
         {!editing && (
-          <div className="plot-detail__badges">
-            {shop?.icon && <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />}
+          // A supporter's (Sparkles.jsx): sparkles around the icon, and more
+          // over this row each time the pointer comes on.
+          <Badges burst={!!shop?.supporter}>
+            {shop?.icon && (shop.supporter ? (
+              <Sparkles key={plot.id} className="plot-detail__icon-host">
+                <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />
+              </Sparkles>
+            ) : <img className="plot-detail__shop-icon" src={shop.icon} alt="" width={64} height={64} />)}
             <MiniMap plot={plot} plots={plots} />
-          </div>
+          </Badges>
         )}
 
         {/* The name, then its buttons in one row of same-size icons: star,
             edit and close. They float over the banner, top right, as round
             buttons; while editing (no banner), they sit beside the name. */}
         <div className={`plot-detail__header${editing ? '' : ' plot-detail__header--over'}`}>
-          <h2 id="plot-detail-title" ref={headingMounted} tabIndex={-1}>{displayName(shop)}</h2>
+          <h2 id="plot-detail-title" ref={headingMounted} tabIndex={-1}>
+            {/* A supporter's sparkles go on the name when there's no icon. */}
+            {shop?.supporter && !shop.icon && !editing ? (
+              <Sparkles key={plot.id}>{displayName(shop)}</Sparkles>
+            ) : displayName(shop)}
+          </h2>
           <div className="plot-detail__actions">
             {shop && <StarButton plotId={plot.id} name={displayName(shop)} starred={starred.has(plot.id)} />}
             {/* Shown once the full page has loaded: an edit starts from it.
@@ -917,7 +940,10 @@ function PlotDetail({ plot, plots = [], catalog = null, onClose, onReported, inl
             {shop && (
               <>
                 <dt>{shop.guild_name ? 'Guild' : 'Owner'}</dt>
-                <dd>{ownerLabel(shop)}</dd>
+                <dd>
+                  {ownerLabel(shop)}
+                  {shop.supporter && <>{' '}<span className="plot-detail__supporter">(Lofy Supporter)</span></>}
+                </dd>
               </>
             )}
             {shop?.maintainers && (

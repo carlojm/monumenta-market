@@ -389,6 +389,24 @@ textarea:focus-visible {
   }
 }
 
+/* Opening slides down where the browser can animate to "auto"; elsewhere
+   it just opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+
+  .fold::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 200ms ease-out, content-visibility 200ms allow-discrete;
+  }
+
+  .fold[open]::details-content {
+    block-size: auto;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

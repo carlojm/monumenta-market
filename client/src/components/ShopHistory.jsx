@@ -85,6 +85,10 @@ function HistoryPages({ plotId, first, restore }) {
 // What's new passes `icon`, a small icon before the row for the kind of
 // change, and `inline`: the changes shown as they are (cut to a few lines,
 // with "more"), not folded under "Show changes".
+// Who made a saved change: the site's own head check is "Lofy" (1/1); no
+// name otherwise means the account was deleted.
+const byName = (c) => c.author ?? (c.automatic ? 'Lofy' : 'A deleted account');
+
 export function Change({ change: c, restore, showTime = true, icon = null, inline = false }) {
   const itemClass = `shop-history__item${icon ? ' shop-history__item--icon' : ''}`;
   const iconBox = icon && <span className="shop-history__icon" aria-hidden="true">{icon}</span>;
@@ -97,7 +101,7 @@ export function Change({ change: c, restore, showTime = true, icon = null, inlin
           <span>{c.summary}</span>
           {showTime && <When at={c.saved_at} />}
         </div>
-        <p className="plot-detail__muted">by {c.author ?? 'A deleted account'}</p>
+        <p className="plot-detail__muted">by {byName(c)}</p>
       </li>
     );
   }
@@ -108,7 +112,7 @@ export function Change({ change: c, restore, showTime = true, icon = null, inlin
       {iconBox}
       <div className="shop-history__head">
         <span>
-          <strong>{c.author ?? 'A deleted account'}</strong> {what(c)}
+          <strong>{byName(c)}</strong> {what(c)}
           {c.reviewer && <span className="plot-detail__muted">, approved by {c.reviewer}</span>}
         </span>
         {showTime && <When at={c.saved_at} />}

@@ -19,6 +19,79 @@
   margin-top: 0.4rem;
 }
 
+/* The tips, folded away under hairlines (1/1, .fold in index.css: the
+   chevron, colours and sliding open). The heading inside the summary keeps
+   the summary's muted/white colour and sits on its line. */
+.about-page__fold {
+  margin-top: 2rem;
+  border-block: 1px solid var(--border);
+}
+
+.about-page__fold + .about-page__fold {
+  margin-top: 0;
+  border-block-start: 0;
+}
+
+.about-page__fold > summary {
+  padding-block: 0.75rem;
+}
+
+.about-page__fold > summary h3 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.17em; /* the page's other h3s */
+}
+
+.about-page__fold > .about-page__tips {
+  margin: 0;
+  padding-block-end: 1.25rem;
+}
+
+/* Landing on Support from the footer: clear of the top edge. */
+#support {
+  scroll-margin-top: 1rem;
+}
+
+/* The big Ko-fi button: the lander's gold button (LanderPage.css
+   .lander__cta--primary: white on this gold is 5:1). */
+.about-page__kofi,
+.about-page__kofi:visited {
+  --cta-gold: oklch(0.55 0.12 70);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.25rem; /* over the 44px tap size */
+  margin-top: 0.5rem;
+  padding: 0 1.5rem;
+  border: 1px solid var(--cta-gold);
+  border-radius: 999px;
+  background: var(--cta-gold);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about-page__kofi:hover {
+  border-color: var(--accent);
+  background: oklch(0.52 0.11 70); /* a touch darker: white stays over 4.5:1 */
+}
+
+.about-page__kofi:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .about-page__kofi {
+    transition: transform 0.1s, border-color 0.15s, background-color 0.15s;
+  }
+
+  .about-page__kofi:active {
+    transform: scale(0.97);
+  }
+}
+
 /* Tips: an icon (muted, in its own column) in place of the bullet. */
 .about-page .about-page__tips {
   padding: 0;

@@ -21,6 +21,7 @@ import db from '../db/init.js';
 import { TEST_MODE } from '../lib/env.js';
 import { TEST_UPLOADS } from '../lib/imageStore.js';
 import { R2_PUBLIC_URL } from '../lib/r2.js';
+import { isSupporterShop } from '../lib/supporters.js';
 import { tagsForShop } from '../lib/tags.js';
 import { SANS, WORDMARK, esc, textWidth, toPng, versionOf } from './render.js';
 
@@ -97,6 +98,7 @@ export function shopCard(plotId) {
   const lock = lastLock.get(shop.id) ?? null;
   const card = {
     plot: { id: plot.id, x: plot.x, z: plot.z, guild: !!plot.is_guild },
+    supporter: isSupporterShop(shop, !!plot.is_guild), // sparkles by the stamp
     name: shop.shop_name || shop.guild_name || shop.owner,
     owner: shop.guild_name ? `[${shop.owner}] ${shop.guild_name}` : shop.owner,
     showOwner: !!(shop.shop_name || shop.guild_name),
@@ -350,6 +352,38 @@ async function chips(tags, x, y, width, lastWidth) {
   return { svg: out.join(''), height: (row + 1) * TAG.h + row * TAG.gap };
 }
 
+// A supporter's sparkles (client/src/components/Sparkles.jsx, drawn still):
+// pixel stars in the sky fade's colors around the stamp's top and right,
+// where the postmark isn't. 3px pixels, so they stay crisp when chat apps
+// shrink the image.
+const SPARK_COLORS = ['#eeba70', '#ffad88', '#fda6c8']; // oklch(0.82 0.11) at 75, 45, 355
+function starRects(reach, x0, y0, color, px = 3) {
+  const c = reach + 1;
+  const n = c * 2 + 1;
+  const out = [];
+  for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
+    const dx = Math.abs(i - c), dy = Math.abs(j - c);
+    let fill = null, opacity = 1;
+    if (dx === 0 || dy === 0) {
+      const d = dx + dy;
+      fill = d === 0 ? C.text : d === 1 ? '#f6dcc4' : d <= reach - 1 ? color : d === reach + 1 ? color : null;
+    } else if (dx === 1 && dy === 1) fill = color;
+    else if (Math.hypot(dx, dy) <= reach * 0.62 && (i + j) % 2 === 0) { fill = color; opacity = 0.5; }
+    if (fill) out.push(`<rect x="${x0 + (i - c) * px}" y="${y0 + (j - c) * px}" width="${px}" height="${px}" fill="${fill}"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`);
+  }
+  return out.join('');
+}
+function sparkles(seed, x, y, size) {
+  const rand = seeded(`${seed}-sparkles`);
+  const spots = [
+    [x + size * (0.15 + rand() * 0.3), y - 14 - rand() * 10, 6],
+    [x + size + 16 + rand() * 6, y + size * (0.2 + rand() * 0.25), 4],
+    [x + size * (0.7 + rand() * 0.2), y - 6 - rand() * 8, 3],
+    [x + size + 10, y + size * (0.7 + rand() * 0.2), 3],
+  ];
+  return `<g shape-rendering="crispEdges">${spots.map(([sx, sy, reach], i) => starRects(reach, Math.round(sx), Math.round(sy), SPARK_COLORS[i % 3])).join('')}</g>`;
+}
+
 async function addressSide(card, iconPng) {
   const out = [];
   // The stamp: the icon, or the wordmark without one.
@@ -357,6 +391,8 @@ async function addressSide(card, iconPng) {
   out.push(`<rect x="${stampX}" y="${PAD}" width="132" height="132" fill="${C.raised}" stroke="${C.muted}" stroke-width="3" stroke-dasharray="2 6" rx="4"/>`);
   if (iconPng) out.push(`<image x="${stampX + 10}" y="${PAD + 10}" width="112" height="112" href="${dataUrl(iconPng)}"/>`);
   else out.push(`<text x="${stampX + 66}" y="${PAD + 80}" text-anchor="middle" font-family="${WORDMARK}" font-weight="800" font-size="44" fill="${C.muted}">lofy</text>`);
+
+  if (card.supporter) out.push(sparkles(card.plot.id, stampX, PAD, 132));
 
   // The postmark: the latest status and when, over the stamp's corner, 24px
   // above the name's capitals; gray once it's over 30 days old.

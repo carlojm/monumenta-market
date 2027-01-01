@@ -28,7 +28,7 @@ test('every page ends with the footer', async ({ browser }) => {
     await page.goto(path);
     const footer = page.getByRole('contentinfo');
     await expect(footer, path).toContainText('This is a fan project not affiliated with Team Monumenta, Mojang or Minecraft.');
-    await expect(footer.getByRole('link', { name: 'Ko-fi' })).toHaveAttribute('href', 'https://ko-fi.com/carlojm');
+    await expect(footer.getByRole('link', { name: 'Become a Supporter' })).toHaveAttribute('href', '/about#support');
     const also = footer.getByRole('list', { name: 'Also see:' });
     await expect(also.getByRole('link')).toHaveText(['Spare the Sympathy', 'Oh the Misery (old)', 'Tovle']);
     await expect(also.getByRole('link', { name: 'Tovle' })).toHaveAttribute('href', 'https://tovle.net');
@@ -45,6 +45,32 @@ test('every page ends with the footer', async ({ browser }) => {
   await expect(page.getByRole('contentinfo')).toBeVisible();
   await page.context().close();
 });
+
+for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+  test(`"Become a Supporter" lands on Support, with the Ko-fi button; the tips fold away (${size})`, async ({ browser }) => {
+    const page = await pageAs(browser, server, null, options);
+    await page.goto('/market');
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Become a Supporter' }).click();
+    await expect(page).toHaveURL(/\/about#support$/);
+    const support = page.getByRole('heading', { level: 3, name: 'Support' });
+    await expect(support).toBeInViewport();
+    const kofi = page.getByRole('link', { name: 'Support me on Ko-fi' });
+    await expect(kofi).toHaveAttribute('href', 'https://ko-fi.com/carlojm');
+    const box = await kofi.boundingBox();
+    expect(box.height, 'a big enough tap target').toBeGreaterThanOrEqual(44);
+
+    // The two tip sections: closed, headings still in the outline; a click opens one.
+    for (const name of ['Tips for finding shops', 'Tips for keeping it current']) {
+      await expect(page.getByRole('heading', { level: 3, name })).toBeAttached();
+    }
+    const search = page.getByText('will match shop descriptions');
+    await expect(search).toBeHidden();
+    await page.getByText('Tips for finding shops').click();
+    await expect(search).toBeVisible();
+    await expectNoProblems(page);
+    await page.context().close();
+  });
+}
 
 for (const [size, options] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   test(`Terms and Privacy, from the footer and About (${size})`, async ({ browser }) => {

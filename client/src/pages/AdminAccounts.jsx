@@ -5,7 +5,8 @@ import { createResource, useResource } from '../lib/resource';
 
 const ROLE_LABELS = { player: 'Player', moderator: 'Moderator', admin: 'Admin' };
 
-// Admin only: look up accounts, make or remove moderators, and ban or unban. Admins
+// Admin only: look up accounts, make or remove moderators and supporters
+// (people who donated and asked to be shown), and ban or unban. Admins
 // themselves are set in ADMIN_UUIDS in the server's .env.
 const fetchAccounts = (q, offset) => adminFetch(`/api/admin/accounts?q=${encodeURIComponent(q)}&offset=${offset}`)
   .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Could not load accounts.'))));
@@ -65,6 +66,20 @@ function AdminAccounts() {
     setAccounts((prev) => prev.map((a) => (a.id === data.id ? data : a)));
   };
 
+  const setSupporter = async (account, supporter) => {
+    setBusyId(account.id);
+    setError(null);
+    const res = await adminFetch(`/api/admin/accounts/${account.id}/supporter`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ supporter }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) return setError(data.error || 'Could not change supporter.');
+    setAccounts((prev) => prev.map((a) => (a.id === data.id ? data : a)));
+  };
+
   // Ban (PUT) or unban (DELETE); the server returns the updated account.
   const sendBan = async (account, ban) => {
     setBusyId(account.id);
@@ -106,6 +121,7 @@ function AdminAccounts() {
             <div className="admin-accounts__who">
               <strong>{a.name}</strong>
               <span className={`admin-accounts__role admin-accounts__role--${a.role}`}>{ROLE_LABELS[a.role]}</span>
+              {a.supporter && <span className="admin-accounts__role admin-accounts__role--supporter">Supporter</span>}
               {a.banned_at && <span className="admin-accounts__role admin-accounts__role--banned">Banned</span>}
               <span className="coord admin-accounts__uuid">{a.uuid}</span>
               <span className="admin-comments__muted">
@@ -129,6 +145,9 @@ function AdminAccounts() {
                   Make moderator
                 </button>
               )}
+              <button type="button" disabled={busyId === a.id} onClick={() => setSupporter(a, !a.supporter)}>
+                {a.supporter ? 'Remove supporter' : 'Make supporter'}
+              </button>
               {a.role !== 'admin' && (a.banned_at ? (
                 <button type="button" disabled={busyId === a.id} onClick={() => sendBan(a, false)}>Unban</button>
               ) : banningId !== a.id && (

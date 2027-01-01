@@ -1,0 +1,57 @@
+/* A supporter's sparkles (Sparkles.jsx). */
+.sparkle-host,
+.sparkle-burst {
+  position: relative;
+}
+
+/* A little wider than what they're on, so they start around its edges. */
+.sparkles {
+  position: absolute;
+  inset: -0.75rem;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* A burst: over the whole wrapper. */
+.sparkles--burst {
+  inset: 0;
+}
+
+/* Only near the start of a wide line. */
+.sparkles--start {
+  inset-inline-end: auto;
+  inline-size: 7rem;
+}
+
+.sparkles__layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* Where each starts (left, bottom) and its color are set when it's made;
+   its float is a Web Animation (Sparkles.jsx). */
+.sparkles__spark {
+  position: absolute;
+  translate: -50% 50%;
+  display: block;
+  line-height: 0;
+}
+
+/* The star's parts (Sparkles.jsx star()): a light center, colored rays with
+   dotted tips, and a checkered glow, see-through so it reads as dithered. */
+.sparkles__spark rect { fill: currentColor; }
+.sparkles__spark .sparkles__W { fill: var(--text); }
+.sparkles__spark .sparkles__w { fill: color-mix(in oklch, currentColor 45%, var(--text)); }
+.sparkles__spark .sparkles__h { opacity: 0.5; }
+
+/* Reduced motion: three still ones, in set places. Hidden otherwise. */
+.sparkles__spark--still {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkles__spark--still { display: block; }
+  .sparkles__spark--still-0 { left: 8%; bottom: 78%; color: oklch(0.82 0.11 75); }
+  .sparkles__spark--still-1 { left: 92%; bottom: 70%; color: oklch(0.82 0.11 355); }
+  .sparkles__spark--still-2 { left: 85%; bottom: 14%; color: oklch(0.82 0.11 45); }
+}
