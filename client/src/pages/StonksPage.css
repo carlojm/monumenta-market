@@ -435,6 +435,7 @@
 .stonks__chart--green {
   --stonk-up: oklch(0.76 0.16 150);
   --stonk-down: oklch(0.66 0.19 25);
+  --stonk-down-fill: var(--stonk-down);
 }
 
 /* --- The item list (1/1): a card like the chart's, beside it on desktop,

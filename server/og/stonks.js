@@ -54,7 +54,9 @@ function sizeFits(size, days, item) {
 // down and sold. The line stays gold in both.
 const SCHEMES = {
   gold: { up: C.gold, down: C.copper },
-  green: { up: '#58cd78', down: '#f05653' }, // the page's oklch(0.76 0.16 150) and oklch(0.66 0.19 25)
+  // The page's oklch(0.76 0.16 150) and oklch(0.66 0.19 25). Down candles
+  // filled, not hollow, like the page.
+  green: { up: '#58cd78', down: '#f05653', fillDown: true },
 };
 
 export function chartOptions(item, query) {
@@ -118,8 +120,10 @@ function ticks(lo, hi, count = 4) {
 
 // The chart's SVG: price (line or candles) with its grid and labels, the
 // volume under it, and dates along the bottom.
-function chartSvg(points, seconds, candles, { up: upColor, down: downColor }) {
-  const box = { x: PAD, w: W - PAD * 2 - 88, top: 236, price: 224, gap: 18, volume: 72 };
+function chartSvg(points, seconds, candles, { up: upColor, down: downColor, fillDown }) {
+  // Starts 56px under the header's price row; its dates end on the bottom
+  // margin (H - PAD), like the name starts on the top one.
+  const box = { x: PAD, w: W - PAD * 2 - 88, top: 224, price: 226, gap: 18, volume: 72 };
   const t0 = points[0].t;
   const t1 = points.at(-1).t + seconds;
   const x = (t) => box.x + ((t - t0) / (t1 - t0)) * box.w;
@@ -136,7 +140,7 @@ function chartSvg(points, seconds, candles, { up: upColor, down: downColor }) {
   const out = [];
   for (const v of grid) {
     out.push(`<line x1="${box.x}" x2="${box.x + box.w}" y1="${y(v)}" y2="${y(v)}" stroke="${C.line}" stroke-width="1.5"/>`);
-    out.push(`<text x="${W - PAD}" y="${y(v) + 8}" text-anchor="end" font-family="${SANS}" font-size="22" fill="${C.muted}">${esc(formatPrice(v))}</text>`);
+    out.push(`<text x="${W - PAD}" y="${y(v) + 9}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(formatPrice(v))}</text>`);
   }
   if (candles) {
     const body = Math.max(1, step * 0.66);
@@ -154,7 +158,7 @@ function chartSvg(points, seconds, candles, { up: upColor, down: downColor }) {
       out.push(`<line x1="${mid}" x2="${mid}" y1="${y(p.h)}" y2="${y(p.l)}" stroke="${color}" stroke-width="1.5"/>`);
       out.push(up
         ? `<rect x="${mid - body / 2}" y="${top}" width="${body}" height="${height}" fill="${color}"/>`
-        : `<rect x="${mid - body / 2}" y="${top}" width="${body}" height="${height}" fill="${C.bg}" stroke="${color}" stroke-width="1.5"/>`);
+        : `<rect x="${mid - body / 2}" y="${top}" width="${body}" height="${height}" fill="${fillDown ? color : C.bg}" stroke="${color}" stroke-width="1.5"/>`);
     }
   } else {
     const line = points.map((p) => `${(x(p.t) + step / 2).toFixed(1)},${y(p.c).toFixed(1)}`).join(' ');
@@ -182,7 +186,7 @@ function chartSvg(points, seconds, candles, { up: upColor, down: downColor }) {
   const dateY = box.top + box.price + box.gap + box.volume + 34;
   [[t0, 'start'], [(t0 + t1) / 2, 'middle'], [t1 - seconds, 'end']].forEach(([t, anchor]) => {
     const at = anchor === 'start' ? box.x : anchor === 'end' ? box.x + box.w : x(t);
-    out.push(`<text x="${at}" y="${dateY}" text-anchor="${anchor}" font-family="${SANS}" font-size="22" fill="${C.muted}">${esc(dayText(t))}</text>`);
+    out.push(`<text x="${at}" y="${dateY}" text-anchor="${anchor}" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(dayText(t))}</text>`);
   });
   return out.join('');
 }
@@ -197,11 +201,17 @@ export async function stonkImage(name, query) {
   const points = chart?.points ?? [];
   const traded = points.some((p) => p.n > 0);
 
+  // Sizes: the name above the price. The sprites are 16px: whole multiples
+  // keep their pixels even (the coin, 2.5x, matches the digits instead).
+  const NAME = 52, ICON = 80, PRICE = 48, UNIT = 40;
+  // The wordmark's "l" as tall as the name's capitals, on the same baseline
+  // (measured: 55px Gemunu Libre's l = 52px Open Runde's capitals).
+  const LOGO = 55, LOGO_BASE = Math.round(PAD + NAME * 0.72);
   const label = itemLabel(item);
   const price = formatPrice(item.price);
   const [icon, unit, priceW, priceIn, wordW] = await Promise.all([
-    sprite(item.icon, 96), sprite(item.currency && `currency-${item.currency}.png`, 36),
-    textWidth(price, 64, 600), inkLeft(price, 64, 600), textWidth('lofy', 52, 800, WORDMARK),
+    sprite(item.icon, ICON), sprite(item.currency && `currency-${item.currency}.png`, UNIT),
+    textWidth(price, PRICE, 600), inkLeft(price, PRICE, 600), textWidth('lofy', LOGO, 800, WORDMARK),
   ]);
 
   // Two rows on the left, each lined up by its ink: the name's capitals
@@ -211,30 +221,33 @@ export async function stonkImage(name, query) {
   const CAP = 0.72; // Open Runde's capital height, per font size
   const nameX = PAD + (icon ? icon.w + 24 : 0);
   const room = W - PAD - wordW - 48 - nameX;
-  const nameW = await textWidth(label, 64, 600);
-  const nameSize = nameW > room ? Math.floor((64 * room) / nameW) : 64;
+  const nameW = await textWidth(label, NAME, 600);
+  const nameSize = nameW > room ? Math.floor((NAME * room) / nameW) : NAME;
   const nameBase = Math.round(PAD + nameSize * CAP);
   const capMid = PAD + (nameSize * CAP) / 2;
-  const BASE = 184;
+  // The price's digits 40px under the name's capitals: closer than the
+  // chart below (56px), so name and price read as one group.
+  const BASE = 168;
 
+  // The coin centred on the price's digits.
   const unitX = PAD + priceW + 12;
   let changeX = unitX + (unit ? unit.w + 24 : 12);
   const changeTexts = [];
   const changes = [[item.change_7d, 'last week'], [item.change_30d, 'last month']]
     .map(([v, than]) => formatChange(v) && `${formatChange(v)} vs ${than}`).filter(Boolean);
   for (const text of changes) {
-    changeTexts.push(`<text x="${changeX}" y="${BASE}" font-family="${SANS}" font-size="26" fill="${C.muted}">${esc(text)}</text>`);
-    changeX += (await textWidth(text, 26)) + 24;
+    changeTexts.push(`<text x="${changeX}" y="${BASE}" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(text)}</text>`);
+    changeX += (await textWidth(text, 24)) + 24;
   }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}">
   <rect width="${W}" height="${H}" fill="${C.bg}"/>
   ${icon ? `<image x="${PAD}" y="${Math.round(capMid - icon.h / 2)}" width="${icon.w}" height="${icon.h}" href="${icon.href}"/>` : ''}
   <text x="${nameX}" y="${nameBase}" font-family="${SANS}" font-weight="600" font-size="${nameSize}" fill="${C.text}">${esc(label)}</text>
-  <text x="${W - PAD}" y="92" text-anchor="end" font-family="${WORDMARK}" font-weight="800" font-size="52" fill="${C.text}">lofy</text>
+  <text x="${W - PAD + 2}" y="${LOGO_BASE}" text-anchor="end" font-family="${WORDMARK}" font-weight="800" font-size="${LOGO}" fill="${C.text}">lofy</text>
   ${asOf ? `<text x="${W - PAD}" y="${BASE - 30}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">Last updated ${esc(dayText(asOf))}</text>` : ''}
-  <text x="${PAD - priceIn}" y="${BASE}" font-family="${SANS}" font-weight="600" font-size="64" fill="${C.text}">${esc(price)}</text>
-  ${unit ? `<image x="${unitX}" y="${BASE - unit.h}" width="${unit.w}" height="${unit.h}" href="${unit.href}"/>` : ''}
+  <text x="${PAD - priceIn}" y="${BASE}" font-family="${SANS}" font-weight="600" font-size="${PRICE}" fill="${C.text}">${esc(price)}</text>
+  ${unit ? `<image x="${unitX}" y="${Math.round(BASE - (PRICE * CAP) / 2 - unit.h / 2)}" width="${unit.w}" height="${unit.h}" href="${unit.href}"/>` : ''}
   ${changeTexts.join('')}
   <text x="${W - PAD}" y="${BASE}" text-anchor="end" font-family="${SANS}" font-size="24" fill="${C.muted}">${esc(options.text)}</text>
   ${traded ? chartSvg(points, INTERVALS[chart.interval].size, options.candles, options.colors)
