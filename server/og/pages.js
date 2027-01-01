@@ -5,6 +5,7 @@
 import { listItems } from '../lib/stonks.js';
 import { OPTION_KEYS } from './stonks.js';
 import { shopCard } from './shop.js';
+import { versionOf } from './render.js';
 
 // Attribute-safe text.
 const attr = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,9 +22,10 @@ export function pageMeta(pathname, query, origin) {
     if (!item) return null;
     const keep = new URLSearchParams();
     for (const key of OPTION_KEYS) if (typeof query[key] === 'string') keep.set(key, query[key]);
-    // The newest trade's time: a new day's trades make a new address, so
-    // chat apps don't keep showing yesterday's image.
-    keep.set('v', String(asOf));
+    // From the newest trade's time and the drawing's date (render.js
+    // DESIGN): new trades or a new layout make a new address, so chat apps
+    // don't keep showing the old image.
+    keep.set('v', versionOf(asOf));
     // Only the small site name over the image (1/1): the image itself says
     // the item, price, change, range and date, big. No title, no description.
     return {

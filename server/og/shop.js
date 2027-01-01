@@ -13,7 +13,6 @@
 // The circle, arrow and sticker corner are picked by a random number seeded
 // with the plot's id: each shop gets its own, the same every time.
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +22,7 @@ import { TEST_MODE } from '../lib/env.js';
 import { TEST_UPLOADS } from '../lib/imageStore.js';
 import { R2_PUBLIC_URL } from '../lib/r2.js';
 import { tagsForShop } from '../lib/tags.js';
-import { SANS, WORDMARK, esc, textWidth, toPng } from './render.js';
+import { SANS, WORDMARK, esc, textWidth, toPng, versionOf } from './render.js';
 
 const W = 1200;
 const H = 630;
@@ -114,7 +113,7 @@ export function shopCard(plotId) {
   // Whether the postmark has gone gray: in the fingerprint too, so the
   // image's address changes the day it does.
   card.report.stale = !!card.report.at && Date.now() - utc(card.report.at) > STALE;
-  card.version = crypto.createHash('sha256').update(JSON.stringify(card)).digest('base64url').slice(0, 10);
+  card.version = versionOf(card);
   return card;
 }
 

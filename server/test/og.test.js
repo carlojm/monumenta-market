@@ -45,7 +45,9 @@ test("a Stonks page's tags: only the site's name, and an image with the page's o
   assert.equal(image.searchParams.get('range'), '7d');
   assert.equal(image.searchParams.get('style'), 'line');
   assert.equal(image.searchParams.get('colors'), 'green');
-  assert.ok(image.searchParams.get('v'), "the newest trade's time, so a new day makes a new address");
+  // From the newest trade's time and the design date: new trades or a new
+  // layout make a new address. Short, like a shop's.
+  assert.match(image.searchParams.get('v'), /^[\w-]{10}$/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
   // No <title> either: with no og:title, chat apps would show it instead.
   assert.doesNotMatch(html, /<title>/);
