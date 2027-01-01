@@ -121,7 +121,7 @@ test('a moderator approves it on the card; players see it, and the whole picture
   const picture = gallery().getByRole('button', { name: 'Screenshot 1 of 1, open full size' });
   await expect(picture, 'players see it').toBeVisible();
   // The caption is there for screen readers; on screen, on hover and in the viewer.
-  await expect(gallery().locator('figcaption')).toHaveText('By ShopOwner');
+  await expect(gallery().locator('figcaption')).toHaveText('Uploaded by ShopOwner');
   await expect(gallery().locator('.plot-detail__carousel-by')).toHaveCSS('opacity', '0');
   await picture.click();
   await expect(viewer().getByRole('img', { name: 'Screenshot 1 of 1' })).toBeVisible();
@@ -184,15 +184,27 @@ test("a moderator's screenshot is live at once; the banner keeps its size; Escap
   // The square one (the newest, third), whole in the viewer; Escape closes
   // the viewer only, not the card.
   await gallery().getByRole('button', { name: 'Previous screenshot' }).click();
+  await expect(viewer().locator('img'), 'no full size picture before opening').toHaveCount(0);
   await gallery().getByRole('button', { name: 'Screenshot 3 of 3, open full size' }).click();
   const whole = viewer().getByRole('img', { name: 'Screenshot 3 of 3' });
   await expect(whole).toBeVisible();
-  await expect.poll(async () => { const b = await whole.boundingBox(); return Math.round((b.width / b.height) * 10); }).toBe(10);
+  // 1/1: it really loaded (a lazy picture in the dialog stayed empty in some browsers).
+  await expect.poll(() => whole.evaluate((img) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  // Whole: fitted inside the frame, not trimmed.
+  await expect(whole).toHaveCSS('object-fit', 'contain');
+  // 1/1: one frame for every shape, so the arrows don't move.
+  const frame = viewer().locator('.shop-viewer__frame');
+  const sizeOf = async () => { const f = await frame.boundingBox(); return `${Math.round(f.width)}x${Math.round(f.height)}`; };
+  await page.waitForTimeout(400); // the viewer's opening grow
+  const before = await sizeOf();
   await page.keyboard.press('ArrowRight');
   await expect(viewer().getByRole('img', { name: 'Screenshot 1 of 3' }), 'arrow keys move').toBeVisible();
+  expect(await sizeOf(), 'the same frame for a square and a wide screenshot').toBe(before);
   await page.keyboard.press('Escape');
   await expect(viewer()).toBeHidden();
   await expect(page.locator('.plot-detail__meta').first(), 'the card stays open').toBeVisible();
+  // 1/1: the viewer moves on its own; the banner stays where it was.
+  await expect(gallery().getByRole('button', { name: 'Screenshot 3 of 3, open full size' })).toBeVisible();
   await expectNoProblems(page);
   await page.context().close();
 });

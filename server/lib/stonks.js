@@ -74,6 +74,7 @@ export const INTERVALS = {
 export const MAX_POINTS = 2000;
 
 const everyTrade = db.prepare('SELECT item, ts, price, volume FROM stonk_trades ORDER BY item, ts, id').raw();
+const tradeCounts = db.prepare('SELECT item, count(*) FROM stonk_trades GROUP BY item ORDER BY item').raw();
 const insertTrade = db.prepare('INSERT OR IGNORE INTO stonk_trades (item, ts, price, volume) VALUES (?, ?, ?, ?)');
 
 // --- What's worked out, dropped when the trades change. data_version
@@ -99,21 +100,30 @@ function current() {
   return state;
 }
 
-function readTrades() {
-  const rows = everyTrade.all();
+// Every item's trades, straight into Float64Arrays. 1/1: rows are read one
+// at a time (iterate), not all at once (all): 186k trades as row arrays were
+// 44 MB of throwaway objects for 4.5 MB of numbers, and with an upload on
+// top that ran the 512 MB server out of memory. The counts come first, to
+// size the arrays; both in one read transaction, so they agree.
+const readTrades = db.transaction(() => {
   const trades = new Map();
-  for (let i = 0; i < rows.length;) {
-    const item = rows[i][0];
-    let j = i;
-    while (j < rows.length && rows[j][0] === item) j++;
-    const n = j - i;
-    const series = { ts: new Float64Array(n), price: new Float64Array(n), volume: new Float64Array(n) };
-    for (let k = 0; k < n; k++) [, series.ts[k], series.price[k], series.volume[k]] = rows[i + k];
-    trades.set(item, series);
-    i = j;
+  for (const [item, n] of tradeCounts.iterate()) {
+    trades.set(item, { ts: new Float64Array(n), price: new Float64Array(n), volume: new Float64Array(n) });
+  }
+  let series = null;
+  let k = 0;
+  for (const [item, ts, price, volume] of everyTrade.iterate()) {
+    if (series !== trades.get(item)) {
+      series = trades.get(item);
+      k = 0;
+    }
+    series.ts[k] = ts;
+    series.price[k] = price;
+    series.volume[k] = volume;
+    k++;
   }
   return trades;
-}
+});
 
 // --- Candles ---
 
@@ -344,9 +354,15 @@ export function itemChart(name, interval, days, span = null) {
 }
 
 // Saves trades ([item, ts, price, volume] each); ones already saved are
-// skipped. Returns how many were new.
+// skipped. Returns how many were new. `trades` may be any iterable, like
+// the upload's generator (1/1: each trade is checked as it's saved, with no
+// second copy of the upload); if it throws, nothing from it is saved.
 export function addTrades(trades) {
-  const added = db.transaction(() => trades.reduce((n, row) => n + insertTrade.run(...row).changes, 0))();
+  const added = db.transaction(() => {
+    let n = 0;
+    for (const row of trades) n += insertTrade.run(...row).changes;
+    return n;
+  })();
   state = null;
   return added;
 }
