@@ -90,7 +90,6 @@ export const itemLabel = (item) => item.full ?? item.name;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ICONS = [path.join(here, '..', 'dist', 'stonk-icons'), path.join(here, '..', '..', 'client', 'public', 'stonk-icons')]
   .find((dir) => fs.existsSync(dir));
-// A sprite scaled up with sharp pixels, as a data: address for the SVG.
 // A sprite scaled so its whole square would be `size` wide, with its
 // transparent edges cut off, so its visible pixels can be lined up exactly
 // (each sprite has its own padding). { href, w, h }.

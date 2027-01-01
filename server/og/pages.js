@@ -1,9 +1,10 @@
 // Link previews (1/1): chat apps (Discord, …) read a page's og: tags
 // without running its JavaScript, so the server fills them in for pages
-// that have their own preview: a Stonks chart, with its image. Every other
+// that have their own preview: a Stonks chart or a shop, with its image. Every other
 // page keeps index.html's own title.
 import { listItems } from '../lib/stonks.js';
 import { OPTION_KEYS } from './stonks.js';
+import { shopCard } from './shop.js';
 
 // Attribute-safe text.
 const attr = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,6 +30,17 @@ export function pageMeta(pathname, query, origin) {
       site: 'lofy x StonkCo',
       image: `${origin}/og/stonks/${encodeURIComponent(name)}.png?${keep}`,
     };
+  }
+  // A shop (1/1): its postcard (og/shop.js). A plot with no shop keeps the
+  // plain page. The card's fingerprint is in the address, so an edit, a new
+  // report or screenshot makes a new image.
+  const plot = pathname.match(/^\/plot\/([^/]+)\/?$/);
+  if (plot) {
+    let id;
+    try { id = decodeURIComponent(plot[1]); } catch { return null; }
+    const card = shopCard(id);
+    if (!card) return null;
+    return { site: 'lofy', image: `${origin}/og/plot/${encodeURIComponent(id)}.png?v=${card.version}` };
   }
   return null;
 }
