@@ -40,6 +40,7 @@ import stonkRoutes from './routes/stonks.js';
 import stonkUploadRoutes from './routes/stonkUpload.js';
 import trafficRoutes from './routes/traffic.js';
 import { listItems } from './lib/stonks.js';
+import { isSupporterShop, supporterNames } from './lib/supporters.js';
 import { pageMeta, withMeta } from './og/pages.js';
 import { OPTION_KEYS, stonkImage } from './og/stonks.js';
 import { shopCard, shopImage } from './og/shop.js';
@@ -126,6 +127,7 @@ const COMMENT_COLUMNS = `
   c.id, c.shop_id, c.body, c.is_system, c.status, c.created_at, c.account_id,
   COALESCE(a.name, c.author) AS author,
   a.id IS NOT NULL AS verified,
+  COALESCE(a.supporter = 1 AND a.banned_at IS NULL, 0) AS author_supporter,
   ${ACCURACY_COLUMNS},
   ${VOTER_COLUMN}
 `;
@@ -192,8 +194,10 @@ function shopWithDetails(shop, account) {
     motd: liveMotd(shop)?.text ?? null,
     motd_info: motdForOwners(shop),
     motd_posted_at: undefined,
+    supporter: isSupporterShop(shop, !!plotIsGuild.get(shop.plot_id)?.is_guild),
   };
 }
+const plotIsGuild = db.prepare('SELECT is_guild FROM plots WHERE id = ?');
 
 // --- Public API ---
 
@@ -245,6 +249,7 @@ app.get('/api/plots', (req, res) => {
     ORDER BY p.id
   `).all();
   const shopTags = tagsByShop(); // one query for every shop's tags
+  const supporters = supporterNames(); // and one for every supporter
   const visits = plotTraffic(); // foot traffic (12/23; from the visit history since 12/31)
 
   res.json(rows.map((r) => ({
@@ -262,6 +267,7 @@ app.get('/api/plots', (req, res) => {
       motd: liveMotd(r)?.text ?? null, // while it shows (7.31)
       motd_at: liveMotd(r)?.posted_at ?? null, // for the card's "1h"
       icon: r.icon,
+      supporter: isSupporterShop(r, !!r.is_guild, supporters), // sparkles (lib/supporters.js)
       icon_is_head: !!r.icon_is_head, // the owner's Minecraft head, not an upload (the lander picks one, 12/28)
       image_count: r.image_count, // so the card keeps the screenshots' space while they load
       comment_text: r.comment_text,

@@ -26,6 +26,7 @@
 import express from 'express';
 import db from '../db/init.js';
 import { logRevision, shopName, snapshotDiff } from '../lib/revisionLog.js';
+import { isHeadCheck } from '../lib/headCopy.js';
 import { revisions as revisionLimit } from '../lib/rateLimits.js';
 import {
   ACTIONS, MAX_PENDING_PER_ACCOUNT, applyRevision, applyUndo, authorChanged, canPublishEdit, canReview, checkImages,
@@ -279,10 +280,12 @@ const earlierLines = db.prepare(`
   ORDER BY c.created_at DESC, c.id DESC LIMIT @limit
 `);
 
-// A saved change, as History and What's new show it.
+// A saved change, as History and What's new show it. `automatic`: the site's
+// own head check made it (no author, but not a deleted account: "Lofy").
 function savedChange(r) {
   return {
     id: r.id, action: r.action, direct: !!r.direct, author: r.author_name ?? null,
+    automatic: !r.author_id && isHeadCheck(r.summary),
     reviewer: r.direct ? null : r.reviewer_name ?? null, summary: r.summary, note: r.review_note,
     saved_at: r.reviewed_at ?? r.created_at, part_of: r.part_of,
     ...made(r.action, { old_values: parse(r.old_values), new_values: parse(r.new_values) }),

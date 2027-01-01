@@ -14,7 +14,7 @@ function Footer() {
         <li><Link to="/terms">Terms</Link></li>
         <li><Link to="/privacy">Privacy</Link></li>
         <li><Link to="/report">Report a problem</Link></li>
-        <li><a href="https://ko-fi.com/carlojm">Ko-fi</a></li>
+        <li><Link to="/about#support">Become a Supporter</Link></li>
       </ul>
       {/* The other enemy-themed sites, together. */}
       <div className="site-footer__also">

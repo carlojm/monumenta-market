@@ -742,6 +742,12 @@
   border-color: var(--accent);
 }
 
+/* A supporter: the sky fade's color, like their "(Lofy Supporter)". */
+.admin-accounts__role--supporter {
+  color: var(--sky);
+  border-color: var(--sky);
+}
+
 .admin-accounts__actions button {
   font-size: 0.8rem;
   padding: 0.2rem 0.6rem;
@@ -1202,6 +1208,21 @@
   margin-left: 0.3rem;
   font-size: 0.7rem;
   opacity: 0.75;
+}
+
+/* Admin → Tools → Mark old comments as outdated: the tick box and its line. */
+.admin-old-comments__pick {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.admin-old-comments__pick input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--accent);
 }
 
 /* Wraps the desktop card, and the list in its own column, only so App can

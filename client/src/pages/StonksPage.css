@@ -22,7 +22,7 @@
 }
 
 /* The two notes (1/1), folded away under hairlines (.fold, index.css: the
-   chevron and colours). */
+   chevron, colours and sliding open). */
 .stonks__notes {
   border-block: 1px solid var(--border);
 }
@@ -49,24 +49,6 @@
 
 .stonks__note li::marker {
   color: var(--copper);
-}
-
-/* Opening slides down where the browser can animate to "auto"; elsewhere
-   it just opens. */
-@media (prefers-reduced-motion: no-preference) {
-  .stonks__note {
-    interpolate-size: allow-keywords;
-  }
-
-  .stonks__note::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition: block-size 200ms ease-out, content-visibility 200ms allow-discrete;
-  }
-
-  .stonks__note[open]::details-content {
-    block-size: auto;
-  }
 }
 
 .stonks__muted {

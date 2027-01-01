@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { trafficLine, trafficRanks, trafficRows } from '../lib/traffic';
 import { cardNames } from '../lib/plots';
+import { CardBody } from './PlotCards';
+import Sparkles from './Sparkles';
 import { shortDuration } from '../lib/visits';
 import './PlotCards.css';
 import './TrafficList.css';
@@ -61,22 +63,30 @@ function TrafficList({ plots, place, range, sort, query, onQuery, data, loading,
               const { title } = cardNames(plot.shop);
               const current = plot.id === place;
               const rank = ranks.get(plot.id);
+              const titleLink = (
+                <p className="plot-card__title">
+                  <Link to={`/traffic/${plot.id}`} replace={!!place} className="plot-card__open" data-plot-id={plot.id}
+                    aria-current={current ? 'page' : undefined}>
+                    {title}
+                  </Link>
+                </p>
+              );
               const stats = [[visitsLabel, visits.toLocaleString('en')], ['Time', shortDuration(seconds)]];
               if (sort === 'time') stats.reverse();
               return (
                 <li key={plot.id}
                   className={`plot-card plot-card--board${plot.shop ? '' : ' plot-card--vacant'}${current ? ' traffic__card--current' : ''}`}>
                   {rank && <span className="plot-card__rank"><span className="visually-hidden">Rank </span>#{rank}</span>}
-                  <div className="plot-card__body">
+                  <CardBody burst={!!plot.shop?.supporter}>
                     <div className="plot-card__row">
-                      {plot.shop?.icon && <img className="plot-card__icon" src={plot.shop.icon} alt="" width={40} height={40} loading="lazy" />}
+                      {/* A supporter's sparkles (Sparkles.jsx), like the market's cards. */}
+                      {plot.shop?.icon && (plot.shop.supporter ? (
+                        <Sparkles small className="plot-card__icon-host">
+                          <img className="plot-card__icon" src={plot.shop.icon} alt="" width={40} height={40} loading="lazy" />
+                        </Sparkles>
+                      ) : <img className="plot-card__icon" src={plot.shop.icon} alt="" width={40} height={40} loading="lazy" />)}
                       <div className="plot-card__names">
-                        <p className="plot-card__title">
-                          <Link to={`/traffic/${plot.id}`} replace={!!place} className="plot-card__open" data-plot-id={plot.id}
-                            aria-current={current ? 'page' : undefined}>
-                            {title}
-                          </Link>
-                        </p>
+                        {plot.shop?.supporter && !plot.shop.icon ? <Sparkles small start as="div">{titleLink}</Sparkles> : titleLink}
                         <p className="plot-card__age">{trafficLine(plot)}</p>
                       </div>
                       {/* Nobody came in the range: no numbers, like the leaderboards. */}
@@ -88,7 +98,7 @@ function TrafficList({ plots, place, range, sort, query, onQuery, data, loading,
                         </dl>
                       )}
                     </div>
-                  </div>
+                  </CardBody>
                 </li>
               );
             })}

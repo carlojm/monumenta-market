@@ -312,6 +312,10 @@ export function createSchema() {
 
   // Oct 2026: accounts can be banned.
   addColumnIfMissing('accounts', 'banned_at', 'TEXT');
+  // Jan 2027: people who donated, set by the admin by hand (Accounts), only
+  // when they ask to be shown. Their shops sparkle and their name gets
+  // "(Lofy Supporter)" (lib/supporters.js).
+  addColumnIfMissing('accounts', 'supporter', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfMissing('accounts', 'ban_reason', 'TEXT');
 
   // Oct 2026: a suggested tag remembers which shop it was suggested for.

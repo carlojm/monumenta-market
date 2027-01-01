@@ -1,14 +1,23 @@
-import { Star } from 'lucide-react';
+import { Megaphone, Star } from 'lucide-react';
 import { memo, useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { cardNames as names } from '../lib/plots';
 import { rollIn } from '../lib/rollIn';
 import { timeAgo } from '../lib/reports';
+import Sparkles, { SparkleBurst } from './Sparkles';
 import StatusLabel from './StatusLabel';
 import { shortDuration } from '../lib/visits';
 import './PlotCards.css';
 import './TagChips.css';
 
+
+// A card's body; a burst area for a supporter (Sparkles.jsx). TrafficList
+// uses it too.
+export function CardBody({ burst, children }) {
+  return burst
+    ? <SparkleBurst small className="plot-card__body">{children}</SparkleBurst>
+    : <div className="plot-card__body">{children}</div>;
+}
 
 function Snippet({ snippet }) {
   return (
@@ -38,11 +47,8 @@ function boxTags(shop, found) {
 // `preview` (12/28, the lander's search demo): a picture of a card, so the
 // name is plain text, not a button, nothing opens, and no status.
 // memo: while searching, a card whose props didn't change isn't redrawn.
-// "1h", "2d": timeAgo without "ago", after the MOTD's closing quote.
 // MOTDs longer than this (of 40) get the smaller size.
 const MOTD_SMALL_AFTER = 24;
-
-const shortAgo = (at) => timeAgo(at).replace(/ ago$/, '');
 
 const EMPTY = new Set(); // one shared empty set, so cards keep equal props
 
@@ -81,36 +87,47 @@ export const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet,
   const listing = !dimmed && (searchTags || filterTags);
   const tags = listing ? boxTags(shop, new Set([...(searchTags ?? []), ...(filterTags ?? [])])) : [];
   const hasMatch = snippet || context || about || tags.length > 0;
+  // The name and owner. data-plot-id: the page puts focus back here after
+  // the card closes (App.jsx).
+  const titleLine = (
+    <p className="plot-card__title">
+      {preview ? <span className="plot-card__open">{title}</span> : (
+        <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
+          {title}
+          {shop && starred && <span className="visually-hidden">, starred</span>}
+        </button>
+      )}
+      {owner && <span className="plot-card__owner">{owner}</span>}
+    </p>
+  );
   return (
     <li className={`plot-card${dimmed ? ' plot-card--dimmed' : ''}${shop ? '' : ' plot-card--vacant'}${board ? ' plot-card--board' : ''}${preview ? ' plot-card--preview' : ''}`}>
       {shop && starred && <Star className="plot-card__star" size={18} aria-hidden="true" fill="currentColor" />}
       {/* Its place on the leaderboard (12/24): a badge on the top edge, beside
           where the star goes. Read first, before the name. */}
       {board && rank && <span className="plot-card__rank"><span className="visually-hidden">Rank </span>#{rank}</span>}
-      <div className="plot-card__body">
+      {/* A supporter's card: more sparkles burst over it when the pointer
+          comes on (Sparkles.jsx). */}
+      <CardBody burst={!!shop?.supporter}>
         <div className="plot-card__row">
-          {shop?.icon && (
-            // Beside the name, so screen readers skip it (alt="").
-            <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
-          )}
+          {/* Beside the name, so screen readers skip it (alt=""). A supporter's
+              sparkles (Sparkles.jsx) go around it, or the name without one. */}
+          {shop?.icon && (shop.supporter ? (
+            <Sparkles small className="plot-card__icon-host">
+              <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />
+            </Sparkles>
+          ) : <img className="plot-card__icon" src={shop.icon} alt="" width={40} height={40} loading="lazy" />)}
           <div className="plot-card__names">
-            {/* data-plot-id: the page puts focus back here after the card closes (App.jsx). */}
-            <p className="plot-card__title">
-              {preview ? <span className="plot-card__open">{title}</span> : (
-                <button type="button" className="plot-card__open" data-plot-id={plot.id} onClick={() => onSelectPlot(plot)}>
-                  {title}
-                  {shop && starred && <span className="visually-hidden">, starred</span>}
-                </button>
-              )}
-              {owner && <span className="plot-card__owner">{owner}</span>}
-            </p>
-            {/* The MOTD (7.31) while it shows, under the name: in quotes (the
-                owner's voice), then how long ago. No label: the page has one. A
+            {/* A supporter with no icon: sparkles around the name's line (the
+                name's button clips what's outside it). */}
+            {shop?.supporter && !shop.icon ? <Sparkles small start as="div">{titleLine}</Sparkles> : titleLine}
+            {/* The MOTD (7.31) while it shows, under the name, after a small
+                megaphone (1/1: no quotes or time). No label: the page has one. A
                 longer one is a step smaller, so more of them fit on one line. */}
             {shop?.motd && (
               <p className={`plot-card__motd${shop.motd.length > MOTD_SMALL_AFTER ? ' plot-card__motd--long' : ''}`}>
-                <q>{shop.motd}</q>
-                {shop.motd_at && <span className="plot-card__age">{shortAgo(shop.motd_at)}</span>}
+                <Megaphone size={14} aria-hidden="true" className="plot-card__motd-icon" />
+                <span>{shop.motd}</span>
               </p>
             )}
           </div>
@@ -127,7 +144,7 @@ export const PlotCard = memo(function PlotCard({ plot, dimmed, starred, snippet,
             </div>
           )}
         </div>
-      </div>
+      </CardBody>
       {hasMatch && (
         <div className="plot-card__match">
           {snippet && <Snippet snippet={snippet} />}

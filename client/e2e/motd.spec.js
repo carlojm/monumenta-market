@@ -34,8 +34,10 @@ test('the owner posts a MOTD from the row; it shows on the page and the card', a
 
   await page.keyboard.press('Escape');
   const card = page.locator('.plot-card', { has: page.locator(`[data-plot-id="${P}"]`) });
-  await expect(card.locator('.plot-card__motd q')).toHaveText('~*~ Holiday Sale! ~*~');
-  await expect(card.locator('.plot-card__motd .plot-card__age')).toHaveText(/^ ?just now$/);
+  // On the list card (1/1): after a megaphone, no quotes, no time.
+  await expect(card.locator('.plot-card__motd')).toHaveText('~*~ Holiday Sale! ~*~');
+  await expect(card.locator('.plot-card__motd .plot-card__motd-icon')).toHaveAttribute('aria-hidden', 'true');
+  await expect(card.locator('.plot-card__motd .plot-card__age')).toHaveCount(0);
   await expectNoProblems(page);
   await page.context().close();
 });
