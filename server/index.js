@@ -42,6 +42,7 @@ import trafficRoutes from './routes/traffic.js';
 import { listItems } from './lib/stonks.js';
 import { pageMeta, withMeta } from './og/pages.js';
 import { OPTION_KEYS, stonkImage } from './og/stonks.js';
+import { shopCard, shopImage } from './og/shop.js';
 import fs from 'node:fs';
 import { liveMotd, motdForOwners } from './lib/motd.js';
 import { reliability } from './lib/reliability.js';
@@ -588,6 +589,22 @@ app.get('/og/stonks/:file', limits.previewImages, async (req, res) => {
   if (!png) {
     png = await stonkImage(name, options);
     if (!png) return res.status(404).json({ error: 'No such item.' });
+    previews.set(key, png);
+    if (previews.size > PREVIEWS_KEPT) previews.delete(previews.keys().next().value);
+  }
+  res.set('Cache-Control', 'public, max-age=86400').type('png').send(png);
+});
+
+// A shop's postcard (og/shop.js), kept by its fingerprint: an edit makes a
+// new one. 404 for a plot with no shop.
+app.get('/og/plot/:file', limits.previewImages, async (req, res) => {
+  const id = req.params.file.replace(/\.png$/, '');
+  const card = shopCard(id);
+  if (!card) return res.status(404).json({ error: 'No shop on that plot.' });
+  const key = `plot|${id}|${card.version}`;
+  let png = previews.get(key);
+  if (!png) {
+    png = await shopImage(id);
     previews.set(key, png);
     if (previews.size > PREVIEWS_KEPT) previews.delete(previews.keys().next().value);
   }

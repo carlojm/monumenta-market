@@ -52,10 +52,12 @@
   color: var(--stonk-down, var(--copper));
 }
 
-/* Down candles are hollow, so up and down don't rest on color alone; sold
-   bars also hang below the line. */
+/* Down candles are hollow in gold and copper, so up and down don't rest on
+   color alone; red and green fill them, the way traders read them
+   (StonksPage.css sets --stonk-down-fill). Sold bars also hang below the
+   line. */
 .stonk-plot__down rect {
-  fill: var(--sheet-bg);
+  fill: var(--stonk-down-fill, var(--sheet-bg));
 }
 
 .stonk-plot__up rect,

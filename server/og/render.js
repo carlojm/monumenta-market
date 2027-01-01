@@ -5,6 +5,7 @@
 // the site's; Gemunu Libre unpacked from the site's .woff). A config file
 // written at startup points fontconfig at that folder and nothing else, so
 // images look the same everywhere, system fonts or not.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,6 +27,16 @@ fs.writeFileSync(conf, `<?xml version="1.0"?>
 process.env.FONTCONFIG_FILE = conf;
 
 // The families as fontconfig names them, for font-family in the SVGs.
+// When the previews' drawing last changed (yymmdd). It's part of every
+// image's version (?v=), so a deploy that changes a layout gives every
+// preview a new address, and chat apps fetch the new look instead of
+// keeping the old one. Change it with any change to how an image looks.
+export const DESIGN = '261231';
+
+// A short version for an image's address: the same 10 characters until
+// what it's made from (with DESIGN) changes.
+export const versionOf = (...parts) => crypto.createHash('sha256').update(JSON.stringify([DESIGN, ...parts])).digest('base64url').slice(0, 10);
+
 export const SANS = 'Open Runde';
 export const WORDMARK = 'Gemunu Libre';
 
